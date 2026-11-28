@@ -990,6 +990,27 @@ void rac2_game_ui_probe_hud(int tex, int x, int y, int w, int h) {
 
 #else /* another release: not written for it yet */
 
+int rac2_gui_screen(void) {
+    return OPENRAC_GUI_SCREEN_PLAY;
+}
+int rac2_moby_sound_play(uint32_t moby, int sound, int loop) {
+    (void)moby;
+    (void)sound;
+    (void)loop;
+    return -1;
+}
+void rac2_moby_sound_stop(uint32_t moby, int voice) {
+    (void)moby;
+    (void)voice;
+}
+int rac2_hero_sound_play(int sound, int loop) {
+    (void)sound;
+    (void)loop;
+    return -1;
+}
+void rac2_hero_sound_stop(int voice) {
+    (void)voice;
+}
 int rac2_help_box_show(const openrac_game_help_box* box) {
     (void)box;
     return -1;
