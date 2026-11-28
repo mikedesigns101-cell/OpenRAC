@@ -19,7 +19,8 @@ Steps (each stops the run if it fails):
 6. No user name and no C:\\Users\\<user> path (ASCII or UTF-16) in the launcher's program, its copy and --salida.
 
 --exe-dir: the game build (openrac-rac2-ntsc.exe, openrac-shaders.dll and COMMIT.txt, whose first word is its
-commit in --port-repo). Default: the one validated for 0.2.1, <proyecto>/build/commando-port/arreglos-78195faa3.
+commit in --port-repo). Default: the new engine validated for the next release, <proyecto>/build/commando-port/app-8b23c0cde
+(commit 8b23c0cde of openrac-cmd-app, branch commando/app: interface 1.135).
 """
 import argparse
 import json
@@ -75,7 +76,7 @@ def main() -> int:
     ap.add_argument("--proyecto", type=Path, default=PROYECTO)
     ap.add_argument("--exe-dir", type=Path)
     ap.add_argument("--port-repo", type=Path, help="the port's checkout with the game build's commit "
-                    "(default <proyecto>/openrac-cmd-gadgets)")
+                    "(default <proyecto>/openrac-cmd-app)")
     ap.add_argument("--python", type=Path,
                     default=Path(os.environ.get("LOCALAPPDATA", "")) / "Python" / "pythoncore-3.14-64" / "python.exe",
                     help="a Windows Python with Pillow (the mod's effects) and numpy 2.5.4 / Pillow 12.3.0")
@@ -84,8 +85,8 @@ def main() -> int:
     a = ap.parse_args()
 
     proyecto = a.proyecto.resolve()
-    exe_dir = (a.exe_dir or proyecto / "build" / "commando-port" / "arreglos-78195faa3").resolve()
-    port = (a.port_repo or proyecto / "openrac-cmd-gadgets").resolve()
+    exe_dir = (a.exe_dir or proyecto / "build" / "commando-port" / "app-8b23c0cde").resolve()
+    port = (a.port_repo or proyecto / "openrac-cmd-app").resolve()
     exe_commit = (exe_dir / "COMMIT.txt").read_text(encoding="utf-8", errors="replace").split()[0]
     exe_commit = git(port, "rev-parse", "--short=9", exe_commit)
     main_commit = git(proyecto, "rev-parse", "--short=7", a.main)

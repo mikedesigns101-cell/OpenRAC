@@ -55,8 +55,9 @@ It makes a worktree of the project at that commit, compiles the mod against the 
 commit, builds the beta download, the launcher's copy and the signed installer, and checks them (nothing from the
 disc, no user name or `C:\Users` path). The files land in `<project>/build/launcher-commando/<version>/` with a
 `RELEASE.txt` that says which main and which game build went in. `--exe-dir` picks the game build
-(default: the one validated for 0.2.1, `build/commando-port/arreglos-78195faa3`, commit 78195faa3 of
-`openrac-cmd-gadgets`, branch `commando/arreglos`). Then step 6.
+(default: the new engine, `build/commando-port/app-8b23c0cde`, commit 8b23c0cde of `openrac-cmd-app`, branch
+`commando/app`, interface 1.135; the one of 0.2.1 to 0.2.5 was `arreglos-78195faa3` of `openrac-cmd-gadgets`: pass
+it with `--exe-dir` and `--port-repo` to build those again). Then step 6.
 
 ## Steps
 
