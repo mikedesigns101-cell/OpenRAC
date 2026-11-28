@@ -41,6 +41,7 @@ Mods of textures, models and levels are made with the level editor instead
 15. [Layers](layers.md): meshes a moby wears over its own model (armour pieces), put on and taken off one by one, the parts they cover hidden (native mods, OpenRAC Commando's interface 1.126).
 16. [X-ray](xray.md): a moby's silhouette drawn through what covers it, and HUD marks pinned on a point of the world (world_to_screen, camera_lens) (native mods, OpenRAC Commando's interface 1.128).
 17. [The game's own 2D](game-ui.md): a mod's interface drawn with Going Commando's font (colour bytes, accents, button icons), its help box, the sprites of its menus, its HUD icons and its loaded sounds (native mods, OpenRAC Commando's interface 1.129).
+18. [A level editor's recipes](bench.md): props that are floor and wall, mobys of the level's classes made anywhere, the level's own mobys and ties changed at each load, any moby's animations played or posed (native mods, OpenRAC Commando's interfaces 1.130 to 1.134).
 
 ## Reference
 

@@ -25,6 +25,7 @@ evaluator (fun_0020e0e0) and its per-tick step (fun_0020d580).
 
 from dataclasses import dataclass, field
 import math
+import struct
 
 from formats import FormatError, span, unpack
 
@@ -174,6 +175,108 @@ def bind_pose(data: bytes, joint_count: int, skeleton: int, common: int,
     return joints, rest
 
 
+def _s16(v: int) -> int:
+    v &= 0xFFFF
+    return v - 0x10000 if v & 0x8000 else v
+
+
+def _s8(v: int) -> int:
+    return v - 0x100 if v & 0x80 else v
+
+
+def unpack_frame(base: bytes, src: int, ref: int, count: int) -> bytes:
+    """Going Commando's packed frame, as its decoder (func_002A1130, the hero's pose layers'
+    AdvanceAndDecodeAnimationFrames) unpacks it into a frame of the plain layout keys() reads.
+
+    SRC: the sequence's key block (after its frame words, at the sequence's +0x13 byte times 4);
+    REF: the frame's word, its low 28 bits the offset in BASE of the frame's own part. The key
+    block holds `count` records of three s16 (each one's low two bits: keep it, add a signed byte
+    times 4, add a packed 10-bit value times 4, or take the next halfword), then the extra records'
+    counts (+4: scales, +5: translations) and records; the frame's part, a u16 rate divisor, the
+    header's u16, then its byte, 10-bit and halfword streams (placed by the key block's first
+    word) and the w signs. Written from the decompilation's functional C (nonmatching/functional/
+    func_002A1130.c): the w of each quaternion is sqrt(1 - x^2 - y^2 - z^2), truncated."""
+    part = ref & 0x0FFFFFFF
+    frames, = unpack("<H", base, part)
+    head, = unpack("<H", base, part + 2)
+    c1, c2 = base[src + count * 6 + 4], base[src + count * 6 + 5]
+    n = count + c1 + c2
+    out = bytearray(16 + 16 * ((n + 1) >> 1))  # whole qwords, as the header counts them
+    rate = 1.0 / frames if frames else 0.0
+    out[0:16] = struct.pack("<fHHHHHH", rate, head, (n + 1) >> 1, count * 8, c1, (c1 + count) * 8, c2)
+    word, = unpack("<I", base, src)
+    packed = part + 4
+    bytes_at = packed + ((word >> 10) & 0x7FF)
+    halves = packed + (word & 0x3FF)
+    shift = 22
+    at = src + 4
+    for j in range(count):
+        comp = []
+        for k in range(3):
+            v, = unpack("<h", base, at + 2 * k)
+            mode = v & 3
+            if mode == 1:
+                v += _s8(base[bytes_at]) << 2
+                bytes_at += 1
+            elif mode == 2:
+                w32, = unpack("<I", base, packed)
+                bits = ((w32 << shift) & 0xFFFFFFFF)
+                bits = (bits - 0x100000000 if bits & 0x80000000 else bits) >> 22
+                shift -= 10
+                if shift <= 0:
+                    shift = 22
+                    packed += 4
+                v += bits << 2
+            elif mode == 3:
+                v, = unpack("<h", base, halves)
+                halves += 2
+            comp.append(_s16(v))
+        struct.pack_into("<3h", out, 16 + 8 * j, *comp)
+        at += 6
+    # The quaternions' w and their signs (8 a byte, the low bit first).
+    flags = part + 4 + (word >> 21)
+    bits, left = base[flags], 8
+    flags += 1
+    for j in range(count):
+        x, y, z = (c / 32768.0 for c in struct.unpack_from("<3h", out, 16 + 8 * j))
+        w2 = max(0.0, 1.0 - x * x - y * y - z * z)
+        val = int(math.sqrt(w2) * 32768.0)
+        if left <= 0:
+            bits, left = base[flags], 7
+            flags += 1
+        else:
+            left -= 1
+        val = min(val, 0x7FFF)
+        if bits & 1:
+            val = -val
+        bits >>= 1
+        struct.pack_into("<h", out, 16 + 8 * j + 6, val)
+    # The scale and translation records: each a key (three s16, its joint and flags as they are),
+    # its shorts kept, moved by a signed byte times 4, or replaced by the next two bytes.
+    rec = src + count * 6 + 6
+    dst = 16 + 8 * count
+    s = flags
+    for left_n in (c1, c2):
+        for _ in range(left_n):
+            code = base[s]
+            s += 1
+            out[dst + 6:dst + 8] = base[rec + 6:rec + 8]
+            for k in range(3):
+                v, = unpack("<h", base, rec + 2 * k)
+                mode = code & 3
+                if mode == 1:
+                    v += _s8(base[s]) << 2
+                    s += 1
+                elif mode == 2:
+                    v = (_s8(base[s + 1]) << 8) | base[s]
+                    s += 2
+                struct.pack_into("<h", out, dst + 2 * k, _s16(v))
+                code >>= 2
+            rec += 8
+            dst += 8
+    return bytes(out)
+
+
 def keys(base: bytes, at: int, joint_count: int, rest: list[Vec3]) -> tuple[list[float], list[dict], bool]:
     """A sequence's key times in ticks, each key's channel values, and whether it loops.
 
@@ -189,13 +292,24 @@ def keys(base: bytes, at: int, joint_count: int, rest: list[Vec3]) -> tuple[list
     if not count or not (override == 0 or 0 < override < math.inf):
         raise FormatError("invalid moby sequence frame count or rate")
     times, values, tick = [], [], 0.0
+    # Going Commando's hero keeps his frames packed (flags in a frame word's top four bits): the key
+    # block past the frame words, at the sequence's +0x13 byte (0xFF: plain frames) times 4.
+    extra = base[at + 0x13]
+    keyblock = at + 0x1c + 4 * count + 4 * extra
     for k in range(count):
         frame, = unpack("<I", base, at + 0x1c + 4 * k)
-        rate, _, qwc, quat_bytes, scales, translations_at, translations = unpack("<fh5H", base, frame)
+        blob, start = base, frame
+        if frame >> 28 and extra != 0xFF:
+            try:
+                blob, start = unpack_frame(base, keyblock, frame, joint_count), 0
+            except (IndexError, struct.error, ZeroDivisionError) as exc:
+                raise FormatError(f"packed moby frame: {exc}") from exc
+            frame = 0
+        rate, _, qwc, quat_bytes, scales, translations_at, translations = unpack("<fh5H", blob, start)
         if (frame >> 28 or quat_bytes != 8 * joint_count or translations_at != quat_bytes + 8 * scales
                 or qwc != (translations_at + 8 * translations + 15) >> 4):
             raise FormatError("unexpected moby frame layout")
-        payload = span(base, frame + 16, qwc * 16)
+        payload = span(blob, start + 16, qwc * 16)
         key = {}
         for j in range(joint_count):
             x, y, z, w = unpack("<4h", payload, j * 8)
