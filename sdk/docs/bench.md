@@ -41,8 +41,8 @@ int slot = mod.moby_create(2501, at, 3.14f, OPENRAC_CREATE_ON_FLOOR | OPENRAC_CR
 
 - A copy of a placed moby of the class (`like`: its slot, or -1 for the first one that may be copied), with
   its data and its parts, as `moby_copy` makes one, of any kind (enemies, crates, objects), then moved to the
-  place (`moby_relocate`'s path: its sphere, cells and own places) and turned and scaled. A copy is drawn
-  where it is put (the scene chunks show and hide only the placed mobys).
+  place (`moby_relocate`'s path: its sphere, cells and own places) and turned and scaled. The template's
+  scene-chunk bit (+0x34's 0x80) is cleared on the copy (the chunks show and hide only placed mobys).
 - `OPENRAC_CREATE_BARE`: when the level places none of the class, a bare moby of a loaded class (pvars
   zeroed): a class whose update reads its level data may stand still or misbehave.
 - Answers: the slot, or `OPENRAC_CREATE_NO_CLASS` (not loaded), `_NO_TEMPLATE` (none placed),
@@ -101,7 +101,8 @@ mod.moby_edit(e);
   solid, the floor: +0.000); walking east into a 0.5-wide wall he stops at +2.273 (its face at +2.75) and
   slides along it (without: on to +8.4); the platform posed 6 units north, he lands on its new place.
 - `moby_create`: a Brute copied 6 units east on the floor walks (state 2, then 5, 2 units moved in 3 s); a
-  crate (class 511) copied and drawn; class 9999: `_NO_TEMPLATE`, bare: `_NO_CLASS`.
+  crate (class 511) copied, live at its place, not hidden, but its drawn flag (+0x31) stays 0 and the
+  pictures do not show it clearly: not confirmed drawn; class 9999: `_NO_TEMPLATE`, bare: `_NO_CLASS`.
 - `moby_edit` on four crates (hide, move 4 + turn, scale 2, remove): all made, and made again after the level
   loaded again.
 - `tie_edit` on tie 329 (Maktar's block by the tower): hidden, and drawn 7 units away turned.
