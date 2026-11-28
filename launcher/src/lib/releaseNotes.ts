@@ -223,6 +223,9 @@ export async function fetchReleases(
     res = await fetcher(`https://api.github.com/repos/${repo}/releases?per_page=100`, {
       headers: { Accept: "application/vnd.github+json" },
       credentials: "omit",
+      // Asked again each time (GitHub's answer is kept a minute by the webview otherwise: Refresh would
+      // show it as new even offline); an answer that did not change comes back as 304, from the cache.
+      cache: "no-cache",
       referrerPolicy: "no-referrer",
       signal: AbortSignal.timeout(6000),
     });
