@@ -2468,6 +2468,130 @@ public:
       return m_api->game_sound_play(m_handle, bank, index, volume);
     }
 
+    // Since 1.130: whether the port makes props solid (prop_solid).
+    bool has_prop_solid() const {
+      return m_api->api_minor >= 130 &&
+             m_api->size >= offsetof(openrac_api, prop_solid) + sizeof(void *);
+    }
+
+    // Since 1.130: prop `id` made solid (openrac_solid; null: no longer solid), following its pose.
+    // Returns OPENRAC_HOOK_OK, _FULL or _UNKNOWN.
+    int prop_solid(int id, const openrac_solid *solid) const {
+      if (!has_prop_solid()) {
+        return OPENRAC_HOOK_UNKNOWN;
+      }
+      return m_api->prop_solid(m_handle, id, solid);
+    }
+
+    // Since 1.130: prop `id` made a solid box from `lo` to `hi` in its mesh's coordinates.
+    int prop_solid_box(int id, const float lo[3], const float hi[3], bool two_sided = false,
+                       int surface = -1) const {
+      openrac_solid s{};
+      s.size = sizeof s;
+      s.flags = OPENRAC_SOLID_BOX | (two_sided ? OPENRAC_SOLID_TWO_SIDED : 0u);
+      for (int k = 0; k < 3; ++k) {
+        s.box_min[k] = lo[k];
+        s.box_max[k] = hi[k];
+      }
+      s.surface = surface;
+      return prop_solid(id, &s);
+    }
+
+    // Since 1.131: whether the port makes mobys anywhere (moby_create).
+    bool has_moby_create() const {
+      return m_api->api_minor >= 131 &&
+             m_api->size >= offsetof(openrac_api, moby_create) + sizeof(void *);
+    }
+
+    // Since 1.131: a moby of class `oclass` at `position` (a copy of a placed one of the class, or
+    // with OPENRAC_CREATE_BARE a bare one). Returns its slot, an OPENRAC_CREATE_* answer,
+    // OPENRAC_RELOCATE_NO_FLOOR or OPENRAC_HOOK_UNKNOWN.
+    int moby_create(int oclass, const float position[3], float yaw = 0.0f, std::uint32_t flags = 0,
+                    float scale = 0.0f, int like = -1) const {
+      if (!has_moby_create()) {
+        return OPENRAC_HOOK_UNKNOWN;
+      }
+      openrac_moby_create c{};
+      c.size = sizeof c;
+      c.oclass = oclass;
+      c.flags = flags;
+      c.like = like;
+      for (int k = 0; k < 3; ++k) {
+        c.position[k] = position[k];
+      }
+      c.rotation[2] = yaw;
+      c.scale = scale;
+      return m_api->moby_create(m_handle, &c);
+    }
+
+    // Since 1.132: whether the port edits a level's own mobys at its loads (moby_edit).
+    bool has_moby_edit() const {
+      return m_api->api_minor >= 132 &&
+             m_api->size >= offsetof(openrac_api, moby_edit) + sizeof(void *);
+    }
+
+    // Since 1.132: placed moby `uid` of level `level` edited at each of its loads
+    // (openrac_level_edit, OPENRAC_EDIT_*; flags 0 takes the edit away).
+    int moby_edit(const openrac_level_edit &edit) const {
+      if (!has_moby_edit()) {
+        return OPENRAC_HOOK_UNKNOWN;
+      }
+      return m_api->moby_edit(m_handle, &edit);
+    }
+
+    // Since 1.133: whether the port edits a level's ties at its loads (tie_edit).
+    bool has_tie_edit() const {
+      return m_api->api_minor >= 133 &&
+             m_api->size >= offsetof(openrac_api, tie_edit) + sizeof(void *);
+    }
+
+    // Since 1.133: tie `index` of level `level` hidden or drawn elsewhere at each of its loads.
+    int tie_edit(const openrac_level_edit &edit) const {
+      if (!has_tie_edit()) {
+        return OPENRAC_HOOK_UNKNOWN;
+      }
+      return m_api->tie_edit(m_handle, &edit);
+    }
+
+    // Since 1.134: whether the port plays any moby's own seqs (moby_anim_info, moby_play_anim).
+    bool has_moby_anim() const {
+      return m_api->api_minor >= 134 &&
+             m_api->size >= offsetof(openrac_api, moby_play_anim) + sizeof(void *);
+    }
+
+    // Since 1.134: the seqs of the moby in `slot` and seq `seq`'s frames (openrac_moby_anim).
+    int moby_anim_info(int slot, int seq, openrac_moby_anim &out) const {
+      if (!has_moby_anim()) {
+        return OPENRAC_HOOK_UNKNOWN;
+      }
+      out.size = sizeof out;
+      return m_api->moby_anim_info(slot, seq, &out);
+    }
+
+    // Since 1.134: seq `seq` of the moby in `slot` started at `frame`, blended over `blend_ticks`, at
+    // `speed` (OPENRAC_MOBY_ANIM_KEEP: started again when its own update starts another).
+    int moby_play_anim(int slot, int seq, int frame = 0, float blend_ticks = 4.0f,
+                       float speed = 0.25f, std::uint32_t flags = 0) const {
+      if (!has_moby_anim()) {
+        return OPENRAC_HOOK_UNKNOWN;
+      }
+      return m_api->moby_play_anim(m_handle, slot, seq, frame, blend_ticks, speed, flags);
+    }
+
+    // Since 1.35 (documented for OpenRAC Commando's 1.134, any moby of Going Commando: enemies, the
+    // weapon in the hero's hand, the hero): the pose of joints of the moby in `slot` set for this
+    // tick, each joint's turn from its parent as the game stores it (glTF's quaternion with x, y and
+    // z negated) and its place in the parent (model units: the class's rest place of the joint, its
+    // class +0x18 entry / 1024, for a joint that does not move). The mod sends it again each tick it
+    // changes; the moby's other joints keep its own animation. An empty list gives the moby back.
+    // Draws only: its collision and state are the game's. Shares moby_set_joints' list (at most
+    // OPENRAC_JOINT_OFFSETS_MAX joints for all mods). False outside a level or for an empty slot.
+    bool moby_set_pose(int slot, const openrac_joint_offset *joints, int count) const {
+      return m_api->api_minor >= 35 &&
+             m_api->size >= offsetof(openrac_api, moby_set_joint_poses) + sizeof(void *) &&
+             m_api->moby_set_joint_poses(m_handle, slot, joints, count) == OPENRAC_HOOK_OK;
+    }
+
     // Since 1.126: takes off the mod's layer `index` of the moby at `address`.
     int moby_layer_off(std::uint32_t address, int index) const {
       openrac_moby_layer layer{};

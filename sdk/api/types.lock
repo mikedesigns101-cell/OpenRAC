@@ -195,6 +195,14 @@ openrac_joint_offset	(size)	32	-
 openrac_joint_offset	joint	0	uint32_t
 openrac_joint_offset	rotation	4	float[4]
 openrac_joint_offset	translation	20	float[3]
+openrac_level_edit	(size)	44	-
+openrac_level_edit	size	0	uint32_t
+openrac_level_edit	level	4	int32_t
+openrac_level_edit	index	8	int32_t
+openrac_level_edit	flags	12	uint32_t
+openrac_level_edit	position	16	float[3]
+openrac_level_edit	rotation	28	float[3]
+openrac_level_edit	scale	40	float
 openrac_line_hit	(size)	40	-
 openrac_line_hit	size	0	uint32_t
 openrac_line_hit	hit	4	int32_t
@@ -238,6 +246,22 @@ openrac_moby2	frame	60	uint32_t
 openrac_moby2	next_frame	64	uint32_t
 openrac_moby2	anim_time	68	float
 openrac_moby2	anim_speed	72	float
+openrac_moby_anim	(size)	28	-
+openrac_moby_anim	size	0	uint32_t
+openrac_moby_anim	seqs	4	int32_t
+openrac_moby_anim	frames	8	int32_t
+openrac_moby_anim	playable	12	int32_t
+openrac_moby_anim	seq	16	int32_t
+openrac_moby_anim	frame	20	int32_t
+openrac_moby_anim	speed	24	float
+openrac_moby_create	(size)	44	-
+openrac_moby_create	size	0	uint32_t
+openrac_moby_create	oclass	4	int32_t
+openrac_moby_create	flags	8	uint32_t
+openrac_moby_create	like	12	int32_t
+openrac_moby_create	position	16	float[3]
+openrac_moby_create	rotation	28	float[3]
+openrac_moby_create	scale	40	float
 openrac_moby_deletion	(size)	24	-
 openrac_moby_deletion	size	0	uint32_t
 openrac_moby_deletion	by	4	int32_t
@@ -493,6 +517,16 @@ openrac_shot_end	serial	24	uint32_t
 openrac_shot_end	flags	28	uint32_t
 openrac_shot_end	reason	32	int32_t
 openrac_shot_end	position	36	float[3]
+openrac_solid	(size)	64	-
+openrac_solid	size	0	uint32_t
+openrac_solid	flags	4	uint32_t
+openrac_solid	box_min	8	float[3]
+openrac_solid	box_max	20	float[3]
+openrac_solid	vertices	32	const float *
+openrac_solid	vertex_count	40	int32_t
+openrac_solid	triangles	48	const uint16_t *
+openrac_solid	triangle_count	56	int32_t
+openrac_solid	surface	60	int32_t
 openrac_spawn_live	(size)	48	-
 openrac_spawn_live	size	0	uint32_t
 openrac_spawn_live	oclass	4	int32_t

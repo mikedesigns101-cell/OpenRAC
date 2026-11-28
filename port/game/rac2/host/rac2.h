@@ -141,6 +141,19 @@ int rac2_help_box_state(int id);
 float rac2_ui_text_width(const char* text, uint32_t flags, float scale);
 int rac2_game_sound_play(int bank, int index, float volume);
 void rac2_game_ui_tick(void);
+/* OpenRAC Commando's 1.130 to 1.134 (bench.c): solids, mobys made anywhere, the level's mobys turned,
+ * scaled and hidden, any moby's own animations; openrac_game_play's calls of the same names, and
+ * the kept animations' tick (rac2_play_frame). */
+int rac2_solid_set(int id, const float origin[3], const float* vertices, int vertex_count,
+                   const uint16_t* triangles, int triangle_count, int surface);
+int rac2_solid_alive(int id);
+int rac2_solid_remove(int id);
+int32_t rac2_moby_create(int32_t oclass, int32_t like, const float position[3],
+                         const float rotation[3], float scale, uint32_t flags);
+int rac2_moby_transform(int32_t slot, uint32_t flags, const float rotation[3], float scale);
+int rac2_moby_anim_info(int32_t slot, int seq, int32_t out[5], float* speed);
+int rac2_moby_play_anim(int32_t slot, int seq, int frame, float blend, float speed, uint32_t flags);
+void rac2_bench_tick(void);
 void rac2_game_ui_probe_sprite(uint32_t element);
 void rac2_game_ui_probe_icon(int key, int index, int tex);
 void rac2_game_ui_probe_hud(int tex, int x, int y, int w, int h);

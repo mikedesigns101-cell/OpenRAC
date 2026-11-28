@@ -868,5 +868,16 @@ int api_help_box_show(openrac_mod* mod, const openrac_help_box* box);
 int api_help_box_close(openrac_mod* mod, int box);
 int api_help_box_state(openrac_mod* mod, int box);
 int api_game_sound_play(openrac_mod* mod, int bank, int index, float volume);
+// A level editor's recipes (1.130 to 1.134, bench.cpp): solid props, mobys made anywhere, a level's
+// mobys and ties edited at its loads, a moby's own seqs.
+int api_prop_solid(openrac_mod* mod, int id, const openrac_solid* solid);
+int api_moby_create(openrac_mod* mod, const openrac_moby_create* create);
+int api_moby_edit(openrac_mod* mod, const openrac_level_edit* edit);
+int api_tie_edit(openrac_mod* mod, const openrac_level_edit* edit);
+int api_moby_anim_info(int slot, int seq, openrac_moby_anim* out);
+int api_moby_play_anim(
+    openrac_mod* mod, int slot, int seq, int frame, float blend_ticks, float speed, std::uint32_t flags
+);
+Prop* own_prop(const openrac_mod* mod, int id);
 
 }  // namespace openrac::mods::detail

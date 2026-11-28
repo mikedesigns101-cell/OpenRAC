@@ -886,6 +886,17 @@ static int32_t moby_slot(int32_t key) {
     return -1;
 }
 
+/* openrac_api.moby_uid (1.35) on this game: a placed moby's id in the level's file (+0xB2), the
+ * key moby_slot takes (OpenRAC Commando's moby_edit, 1.132, names mobys by it). */
+static int moby_uid(int32_t slot) {
+    gaddr base, dynamic, end;
+    const gaddr m = moby_at(slot);
+    if (m == 0 || !moby_table(&base, &dynamic, &end)) {
+        return -1;
+    }
+    return moby_key(m, dynamic);
+}
+
 static void moby_kill(gaddr moby) {
     if (slot_of(moby) >= 0 && GREF(uint8_t, moby + MOBY_STATE) < 0x80 && moby != hero_moby()) {
         func_0029F338(moby);
@@ -1077,6 +1088,7 @@ void rac2_play_frame(void) {
     follow_motion();
     play_trace();
     rac2_game_ui_tick();
+    rac2_bench_tick();
 }
 
 static openrac_game_play play = {
@@ -1103,6 +1115,7 @@ static openrac_game_play play = {
     .save_slot_current = save_slot_current,
     .mobys = mobys,
     .moby_slot = moby_slot,
+    .moby_uid = moby_uid,
     .moby_at = moby_at,
     .slot_of = slot_of,
     .moby_class_at = moby_class_at,
@@ -1154,6 +1167,13 @@ static openrac_game_play play = {
     .help_box_state = rac2_help_box_state,
     .gui_text_width = rac2_ui_text_width,
     .game_sound_play = rac2_game_sound_play,
+    .solid_set = rac2_solid_set,
+    .solid_alive = rac2_solid_alive,
+    .solid_remove = rac2_solid_remove,
+    .moby_create = rac2_moby_create,
+    .moby_transform = rac2_moby_transform,
+    .moby_anim_info = rac2_moby_anim_info,
+    .moby_play_anim = rac2_moby_play_anim,
 };
 
 void rac2_install_play(void) {

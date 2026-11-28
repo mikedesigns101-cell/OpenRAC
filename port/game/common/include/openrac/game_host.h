@@ -1082,6 +1082,26 @@ typedef struct openrac_game_play {
     int (*help_box_state)(int id);
     float (*gui_text_width)(const char* text, uint32_t flags, float scale);
     int (*game_sound_play)(int bank, int index, float volume);
+    /* OpenRAC Commando's 1.130 to 1.134 (Going Commando: rac2/host/bench.c). solid_set makes or
+     * changes solid `id` (-1 a new one): faces of the game's moby collision at `origin`, the
+     * vertices (x, y, z each) in the world's axes around it, each within 32 units, the triangles
+     * three indices each, counter-clockwise seen from their solid side, every face of type byte
+     * `surface`; its id, or -1. solid_alive whether it is still in the level (a load frees it);
+     * solid_remove takes it away. moby_create a moby of class `oclass` at `position`: a copy of a
+     * placed one (`like` its slot, -1 any), or bare (flags 1); its slot, or a negative
+     * OPENRAC_CREATE_* answer. moby_transform turns (flags 2), scales (4) or hides (1: no drawing,
+     * collision or update) the live moby in `slot`: 0, or -1. moby_anim_info fills out[5] (seq
+     * slots, seq's frames, plain, the seq and frame shown) and its step a tick: 0, or -1. moby_play_anim starts seq
+     * `seq`: 0, -1, or -2 for packed frames (the hero's). NULLs for a game without them. */
+    int (*solid_set)(int id, const float origin[3], const float* vertices, int vertex_count,
+                     const uint16_t* triangles, int triangle_count, int surface);
+    int (*solid_alive)(int id);
+    int (*solid_remove)(int id);
+    int32_t (*moby_create)(int32_t oclass, int32_t like, const float position[3],
+                           const float rotation[3], float scale, uint32_t flags);
+    int (*moby_transform)(int32_t slot, uint32_t flags, const float rotation[3], float scale);
+    int (*moby_anim_info)(int32_t slot, int seq, int32_t out[5], float* speed);
+    int (*moby_play_anim)(int32_t slot, int seq, int frame, float blend, float speed, uint32_t flags);
 } openrac_game_play;
 
 /* Set by the mods' layer (interface 1.125), called by the game each time the hero's state starts an

@@ -1190,6 +1190,12 @@ void fill_api(const Host& host) {
     g_api.help_box_close = api_help_box_close;
     g_api.help_box_state = api_help_box_state;
     g_api.game_sound_play = api_game_sound_play;
+    g_api.prop_solid = api_prop_solid;
+    g_api.moby_create = api_moby_create;
+    g_api.moby_edit = api_moby_edit;
+    g_api.tie_edit = api_tie_edit;
+    g_api.moby_anim_info = api_moby_anim_info;
+    g_api.moby_play_anim = api_moby_play_anim;
     g_api.moby_skin_at = api_moby_skin_at;
     g_api_without_native_vulkan = g_api;
     g_api_without_native_vulkan.graphics = api_graphics_without_native_vulkan;
@@ -1959,6 +1965,8 @@ void run_frame_callbacks() {
     glider_frame();
     // The mods' x-ray marks (1.128): their ticks, and the ones whose moby went.
     xray_frame();
+    // The level editor's recipes (1.130 to 1.134): solids posed from their props, edits at a load.
+    bench_frame();
     update_native_weapons();
     for (const FrameCallback& c : g_frames) {
         c.fn(c.user);
@@ -2253,6 +2261,7 @@ void reset() {
     gadgets_reset();
     glider_reset();
     xray_reset();
+    bench_reset();
     ui_reset();
     detail::hero_anim_reset();
     reset_save_data();

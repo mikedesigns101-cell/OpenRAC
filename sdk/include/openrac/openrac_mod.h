@@ -179,9 +179,16 @@ extern "C" {
  * drawn with the game's own 2D: its font with its colour bytes, its help box
  * opened with a mod's text, the sprites of its menus, its HUD icons, and its
  * loaded sounds by number (gui_draw, gui_text_width, help_box_show,
- * help_box_close, help_box_state, game_sound_play).
+ * help_box_close, help_box_state, game_sound_play), and for a level editor's
+ * recipes: 1.130 a prop made solid, the hero standing on it and running into
+ * it (prop_solid, openrac_solid), 1.131 a moby of a loaded class made at any
+ * place, a copy of a placed one or bare (moby_create, openrac_moby_create),
+ * 1.132 a level's placed mobys hidden, taken out, moved, turned or scaled at
+ * each of its loads (moby_edit, openrac_level_edit), 1.133 its ties hidden or
+ * drawn elsewhere at each load (tie_edit), and 1.134 a moby's own seqs asked
+ * for and played (moby_anim_info, openrac_moby_anim, moby_play_anim).
  */
-#define OPENRAC_MOD_API_MINOR 129
+#define OPENRAC_MOD_API_MINOR 134
 
 /* OpenRAC Commando's block of minors: the last minor it shares with OpenRAC's interface, and its
  * own first. OpenRAC Commando (the fork mikedesigns101-cell/OpenRAC) shares OpenRAC's interface up
@@ -2437,6 +2444,137 @@ typedef struct openrac_camera_lens {
     float picture_scale;
 } openrac_camera_lens;
 
+/* A prop's solid (openrac_api.prop_solid): faces the game's collision tests as it tests a crate's
+ * (the hero stands on them and runs into them, shots and the camera stop at them), placed by the
+ * prop's pose. OPENRAC_SOLID_BOX: the box from box_min to box_max; otherwise `triangle_count`
+ * triangles of `vertices` (x, y, z each, `vertex_count` of them), three indices each into them,
+ * counter-clockwise seen from the solid's outside (glTF's order); one-sided unless
+ * OPENRAC_SOLID_TWO_SIDED. In the prop's mesh coordinates: the pose's matrix (its scale included)
+ * takes them to the world. Since 1.130. */
+typedef struct openrac_solid {
+    /* sizeof(openrac_solid), set by the mod. */
+    uint32_t size;
+    /* OPENRAC_SOLID_* bits. */
+    uint32_t flags;
+    float box_min[3];
+    float box_max[3];
+    const float* vertices;
+    int32_t vertex_count;
+    const uint16_t* triangles;
+    int32_t triangle_count;
+    /* The faces' type byte as the level's own faces carry it (surface id in bits 0 to 4, footstep
+     * class in bits 5 and 6), or -1 for the port's (OPENRAC_SOLID_SURFACE). Type 0 is water to the
+     * game (the hero's capsule passes through it). */
+    int32_t surface;
+} openrac_solid;
+
+/* openrac_solid.flags: a box (box_min, box_max), not triangles. Since 1.130. */
+#define OPENRAC_SOLID_BOX 0x1u
+/* openrac_solid.flags: each triangle solid from both of its sides. Since 1.130. */
+#define OPENRAC_SOLID_TWO_SIDED 0x2u
+/* The most vertices and triangles one solid has (two-sided triangles count twice), and how far from
+ * the prop's place (its matrix's [12..14]) any vertex may be on each of the world's axes once
+ * posed, in the game's units. Since 1.130. */
+#define OPENRAC_SOLID_VERTICES_MAX 256
+#define OPENRAC_SOLID_TRIANGLES_MAX 1024
+#define OPENRAC_SOLID_REACH 31.0f
+/* The most solids the mods have at once. Since 1.130. */
+#define OPENRAC_SOLIDS_MAX 64
+/* The type byte of a solid's faces when the mod gives -1. Since 1.130. */
+#define OPENRAC_SOLID_SURFACE 0x02
+
+/* A moby a mod makes (openrac_api.moby_create): of class `oclass`, a class the level has loaded, at
+ * `position` (the game's units), turned by `rotation` (the game's turn in radians, as
+ * openrac_moby.rotation; all 0: the template's) and at `scale` (0: the template's). Since 1.131. */
+typedef struct openrac_moby_create {
+    /* sizeof(openrac_moby_create), set by the mod. */
+    uint32_t size;
+    int32_t oclass;
+    /* OPENRAC_CREATE_* bits. */
+    uint32_t flags;
+    /* The placed moby (its slot, as moby_list names it) copied for the new one's data, or -1 for the
+     * first placed moby of the class that may be copied. */
+    int32_t like;
+    float position[3];
+    float rotation[3];
+    float scale;
+} openrac_moby_create;
+
+/* openrac_moby_create.flags: with no placed moby of the class to copy, a bare one of the class (its
+ * pvars zeroed: a class whose update reads its level's data may not run right). Since 1.131. */
+#define OPENRAC_CREATE_BARE 0x1u
+/* ...set on the floor under `position` (moby_relocate's search), not at it. Since 1.131. */
+#define OPENRAC_CREATE_ON_FLOOR 0x2u
+/* ...its level's route, area and target let go (OPENRAC_RELOCATE_FREE). Since 1.131. */
+#define OPENRAC_CREATE_FREE 0x4u
+/* ...started at once if it waits (OPENRAC_RELOCATE_WAKE). Since 1.131. */
+#define OPENRAC_CREATE_WAKE 0x8u
+/* moby_create's answers past a slot: the class is not loaded in this level; no placed moby of the
+ * class to copy (and no OPENRAC_CREATE_BARE); the placed ones may not be copied (scripted: a
+ * group's, named by the level's data; or listed: bosses, turrets, spawners); no free slot or no
+ * room for its pvars. And OPENRAC_RELOCATE_NO_FLOOR with OPENRAC_CREATE_ON_FLOOR. Since 1.131. */
+#define OPENRAC_CREATE_NO_CLASS (-30)
+#define OPENRAC_CREATE_NO_TEMPLATE (-31)
+#define OPENRAC_CREATE_NOT_COPYABLE (-32)
+#define OPENRAC_CREATE_NO_ROOM (-33)
+
+/* An edit of one of a level's own mobys or ties (openrac_api.moby_edit, tie_edit), made again at
+ * each load of `level` (the game's level number, as phase gives it), after a death too. Since
+ * 1.132. */
+typedef struct openrac_level_edit {
+    /* sizeof(openrac_level_edit), set by the mod. */
+    uint32_t size;
+    int32_t level;
+    /* moby_edit: the placed moby's uid (moby_uid; its id in the level's file, which stays when the
+     * level is edited). tie_edit: the tie's index in the level, as tie_hide and the editor number
+     * them. */
+    int32_t index;
+    /* OPENRAC_EDIT_* bits; 0 takes the mod's edit of that moby or tie away (from the next load). */
+    uint32_t flags;
+    float position[3];
+    /* moby_edit: the game's turn in radians, as openrac_moby.rotation. tie_edit: turns about x, then
+     * y, then z (Z·Y·X), in radians. */
+    float rotation[3];
+    float scale;
+} openrac_level_edit;
+
+/* openrac_level_edit.flags: hidden. A moby: not drawn, no collision, its update stopped (its slot
+ * kept); a tie: not drawn (its collision is the level's: it stays). Since 1.132. */
+#define OPENRAC_EDIT_HIDE 0x1u
+/* ...a moby taken out of the level (freed, as a mod's moby_kill; not a death). Since 1.132. */
+#define OPENRAC_EDIT_REMOVE 0x2u
+/* ...moved to `position`: a moby with its sphere, cells and own places (OPENRAC_RELOCATE_HOMES |
+ * OPENRAC_RELOCATE_ANYWHERE). Since 1.132. */
+#define OPENRAC_EDIT_MOVE 0x4u
+/* ...turned to `rotation`. Since 1.132. */
+#define OPENRAC_EDIT_TURN 0x8u
+/* ...at `scale` (a moby: its collision and sphere with it). Since 1.132. */
+#define OPENRAC_EDIT_SCALE 0x10u
+/* The most edits the mods keep. Since 1.132. */
+#define OPENRAC_LEVEL_EDITS_MAX 4096
+
+/* A moby's own animations (openrac_api.moby_anim_info). Since 1.134. */
+typedef struct openrac_moby_anim {
+    /* sizeof(openrac_moby_anim), set by the mod. */
+    uint32_t size;
+    /* The class's seq slots (some may be empty), and the frames of the seq asked for (0: none in
+     * this level). */
+    int32_t seqs;
+    int32_t frames;
+    /* 1 when moby_play_anim plays that seq; 0 for packed frames (the hero's: hero_play_anim). */
+    int32_t playable;
+    /* The seq the moby shows now (the one a blend goes to), its frame and its step a tick. */
+    int32_t seq;
+    int32_t frame;
+    float speed;
+} openrac_moby_anim;
+
+/* moby_play_anim's flags: started again whenever the moby's own update starts another (until the
+ * level loads, the moby goes or moby_play_anim is asked again). Since 1.134. */
+#define OPENRAC_MOBY_ANIM_KEEP 0x1u
+/* ...nothing started: the mod's kept seq let go. Since 1.134. */
+#define OPENRAC_MOBY_ANIM_RELEASE 0x2u
+
 /* What happened at one of the mod's pads (openrac_api.on_glider): which, and where the hero (or the
  * glider) was. Since 1.127. */
 typedef struct openrac_glider_event {
@@ -4282,6 +4420,45 @@ typedef struct openrac_api {
      * voice (0 or more), or OPENRAC_HOOK_UNKNOWN (no such bank or entry, no free voice, outside a
      * level, a game without it). Since 1.129. */
     int (*game_sound_play)(openrac_mod* mod, int bank, int index, float volume);
+
+    /* Makes the mod's prop `id` solid (openrac_solid; null: no longer solid). The solid follows the
+     * pose prop_pose gives the prop (not a joint prop_attach fixes it to), each tick it changes, and
+     * stays while the prop is hidden; it goes with the prop (prop_remove, its level). The hero stands
+     * on it and runs into it as on a crate, but a moving one does not carry him. Every vertex once
+     * posed within OPENRAC_SOLID_REACH of the prop's place on each axis. Returns OPENRAC_HOOK_OK,
+     * OPENRAC_HOOK_FULL with OPENRAC_SOLIDS_MAX solids, or OPENRAC_HOOK_UNKNOWN (not the mod's prop,
+     * past the limits, a value that is not a number, a game without it). Since 1.130. */
+    int (*prop_solid)(openrac_mod* mod, int id, const openrac_solid* solid);
+    /* Makes a moby of a class the level has loaded (openrac_moby_create): a copy of a placed one of
+     * the class with its data and parts (as moby_copy makes one), or a bare one, at any place.
+     * Spare slots come from the level's pool (moby_pool_raise adds some); a copy's pvars past 0x80
+     * bytes from the port's room for copies. Returns its slot (0 or more), an OPENRAC_CREATE_*
+     * answer, OPENRAC_RELOCATE_NO_FLOOR, or OPENRAC_HOOK_UNKNOWN (outside a level, a bad value, a
+     * game without it). Since 1.131. */
+    int (*moby_create)(openrac_mod* mod, const openrac_moby_create* create);
+    /* Edits one of a level's placed mobys at each load of that level (openrac_level_edit): hidden,
+     * taken out, moved, turned or scaled, a few ticks into the load (once its own start has run)
+     * and again each tick while hidden. Replaces the mod's edit of that moby; flags 0 takes it away.
+     * Returns OPENRAC_HOOK_OK, OPENRAC_HOOK_FULL past OPENRAC_LEVEL_EDITS_MAX, or
+     * OPENRAC_HOOK_UNKNOWN (bad values, a game without it). Since 1.132. */
+    int (*moby_edit)(openrac_mod* mod, const openrac_level_edit* edit);
+    /* tie_hide and more at each load of a level (openrac_level_edit): a tie hidden, or drawn at
+     * another place, turn and scale (OPENRAC_EDIT_MOVE, _TURN and _SCALE together: the tie's matrix
+     * made from the three). Picture only: a tie's collision is baked into the level's, so it stays
+     * where the tie was (prop_solid gives the new place one). Returns OPENRAC_HOOK_OK,
+     * OPENRAC_HOOK_FULL past OPENRAC_LEVEL_EDITS_MAX, or OPENRAC_HOOK_UNKNOWN. Since 1.133. */
+    int (*tie_edit)(openrac_mod* mod, const openrac_level_edit* edit);
+    /* A moby's own seqs (openrac_moby_anim): the class's count, seq `seq`'s frames, what it shows.
+     * Returns OPENRAC_HOOK_OK, or OPENRAC_HOOK_UNKNOWN (no moby in `slot`, a game without it).
+     * Since 1.134. */
+    int (*moby_anim_info)(int slot, int seq, openrac_moby_anim* out);
+    /* Starts seq `seq` of the moby in `slot` at `frame`, blended over `blend_ticks` (0: at once), at
+     * `speed` (the moby's step through its keys a tick, as openrac_moby_anim.speed shows the game's
+     * own); the moby's own update may start another seq unless OPENRAC_MOBY_ANIM_KEEP. For a moby the mod poses joint by joint instead,
+     * moby_set_joint_poses (1.35). Returns OPENRAC_HOOK_OK, OPENRAC_HOOK_REFUSED for the hero's
+     * packed seqs (hero_play_anim), or OPENRAC_HOOK_UNKNOWN. Since 1.134. */
+    int (*moby_play_anim)(openrac_mod* mod, int slot, int seq, int frame, float blend_ticks,
+                          float speed, uint32_t flags);
 } openrac_api;
 
 /* ------------------------------------------------------------------------------------------ *

@@ -264,3 +264,9 @@ help_box_show	visuals	1.129	experimental
 help_box_close	visuals	1.129	experimental
 help_box_state	visuals	1.129	experimental
 game_sound_play	sound	1.129	experimental
+prop_solid	world	1.130	experimental
+moby_create	world	1.131	experimental
+moby_edit	world	1.132	experimental
+tie_edit	visuals	1.133	experimental
+moby_anim_info	world	1.134	experimental
+moby_play_anim	world	1.134	experimental

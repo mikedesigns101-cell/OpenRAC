@@ -1766,6 +1766,22 @@ std::optional<scene::GameScenery> scenery_matrices(
             settings::get().draw_distance
         );
     }
+    // The ties a mod draws elsewhere this load (OpenRAC Commando's tie_edit, 1.133): their matrices
+    // laid over the game's, which the scene then draws as ties the game moved (lit again there);
+    // the sphere the culls read goes with the place.
+    for (const auto& [tie, matrix] : mods::moved_ties()) {
+        auto& ties = captured.scenery.matrices[0];
+        const auto i = static_cast<std::size_t>(tie);
+        if (tie < 0 || i >= ties.size()) {
+            continue;
+        }
+        if (i < captured.scenery.tie_spheres.size()) {
+            for (std::size_t k = 0; k < 3; ++k) {
+                captured.scenery.tie_spheres[i][k] += matrix[9 + k] - ties[i][9 + k];
+            }
+        }
+        ties[i] = matrix;
+    }
     return std::move(captured.scenery);
 }
 

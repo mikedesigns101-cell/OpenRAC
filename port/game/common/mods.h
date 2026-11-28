@@ -627,6 +627,13 @@ void glider_reset();
 // once a tick, all forgotten at the mods' unload.
 void xray_frame();
 void xray_reset();
+// A level editor's recipes (interfaces 1.130 to 1.134, mod_api/bench.cpp): once a tick the solids
+// posed again from their props and the level edits made at a load; all forgotten at the mods'
+// unload. moved_ties: the ties the mods draw elsewhere this load (tie_edit), each its index and its
+// matrix as the game's tie records hold it (four columns of three), for the front end. Any thread.
+void bench_frame();
+void bench_reset();
+std::vector<std::pair<int, std::array<float, 12>>> moved_ties();
 // A mod's interface with the game's own 2D (interface 1.129, mod_api/game_ui.cpp): what the mods
 // draw and their help boxes forgotten at the mods' unload; a text in the game's bytes.
 void ui_reset();

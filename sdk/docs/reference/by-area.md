@@ -235,11 +235,16 @@ The members of `openrac_api` ([c-api.md](c-api.md)) grouped by what they do. The
 | `moby_joint_position` | 1.35 | experimental | yes | yes | yes |
 | `moby_joint_frame` | 1.35 | experimental | yes | yes | yes |
 | `moby_set_joint_poses` | 1.35 | experimental | yes | yes | yes |
-| `moby_uid` | 1.35 | experimental | yes | no | no |
+| `moby_uid` | 1.35 | experimental | yes | yes | no |
 | `moby_relocate` | 1.121 | experimental | part | yes | part |
 | `glider_pad_add` | 1.127 | experimental | no | yes | no |
 | `glider_pad_remove` | 1.127 | experimental | no | yes | no |
 | `on_glider` | 1.127 | experimental | no | yes | no |
+| `prop_solid` | 1.130 | experimental | part | yes | part |
+| `moby_create` | 1.131 | experimental | part | yes | part |
+| `moby_edit` | 1.132 | experimental | part | yes | part |
+| `moby_anim_info` | 1.134 | experimental | no | yes | no |
+| `moby_play_anim` | 1.134 | experimental | no | yes | no |
 
 ## visuals
 
@@ -283,6 +288,7 @@ The members of `openrac_api` ([c-api.md](c-api.md)) grouped by what they do. The
 | `help_box_show` | 1.129 | experimental | part | yes | part |
 | `help_box_close` | 1.129 | experimental | no | yes | no |
 | `help_box_state` | 1.129 | experimental | no | yes | no |
+| `tie_edit` | 1.133 | experimental | part | yes | part |
 
 ## camera
 

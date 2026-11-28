@@ -94,6 +94,14 @@ int rac2_copy_detail(const rac2_moby_table* table, gaddr moby);
  * room in the pool, a spawned moby it names that others share). */
 gaddr rac2_copy_make(const rac2_moby_table* table, gaddr moby, int index);
 
+/* Whether the placed moby at `moby` may be copied as rac2_copy_check says, but of any kind
+ * (OpenRAC Commando's moby_create, 1.131: crates, platforms): RAC2_COPY_NOT_ENEMY never. */
+int rac2_copy_check_any(const rac2_moby_table* table, gaddr moby);
+
+/* A copy of the placed moby at `moby` (rac2_copy_check_any's OK) at its own place, for the caller to
+ * move (rac2_moby_relocate): its address, or 0 (no room in the pool or the copies' room). */
+gaddr rac2_copy_make_at(const rac2_moby_table* table, gaddr moby);
+
 /* The `i`-th copy of this load (0 past the last), alive or not, and its original in *orig. */
 gaddr rac2_copy_at(int i, gaddr* orig);
 
