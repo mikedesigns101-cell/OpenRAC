@@ -853,7 +853,7 @@ void make(gaddr items) {
     m.rows = video.rows;
     m.values = video.values;
     // The mods' items' pages: their texts are mod_ui's.
-    const int mods_count = std::min(mods::ui_pause_item_count(), OPENRAC_UI_PAUSE_ITEMS_MAX);
+    const int mods_count = std::min(mods::ui_pause_item_count(), OPENRAC_UI_PAUSE_ITEMS_COMMANDO_MAX);
     for (int i = 0; i < mods_count; ++i) {
         m.mods.push_back(
             make_rows(camera, sound, mod_ui::pause_title_text(), mod_ui::pause_row_text())

@@ -477,7 +477,7 @@ void func_0033C378(gaddr object) {
 #define LIST_ICON_STEP OPENRAC_DATA(RAC2_ADDR(0x001AE128u))
 
 static gaddr video_page, video_items, video_icons;
-static gaddr mod_pages[OPENRAC_UI_PAUSE_ITEMS_MAX];
+static gaddr mod_pages[OPENRAC_UI_PAUSE_ITEMS_COMMANDO_MAX];
 static float list_steps[3];
 /* The mods' rows after Video (openrac_api.ui_pause_item, mod_pages.c), each opening a copy of the
  * Camera page's description that shows the mod's page; how many the list has, once it has them. */

@@ -189,7 +189,8 @@ extern "C" {
  * for and played (moby_anim_info, openrac_moby_anim, moby_play_anim), and
  * 1.135 the game's 2D drawn by a mod on the pause menu and the vendor's screen
  * too, the screen it is on asked for, and the Blitz Gun's own flash hidden
- * while a mod draws a shot of its own (gui_screen, weapon_flash_hide).
+ * while a mod draws a shot of its own (gui_screen, weapon_flash_hide), and up to four
+ * items on the pause menu's Options page (OPENRAC_UI_PAUSE_ITEMS_COMMANDO_MAX).
  */
 #define OPENRAC_MOD_API_MINOR 135
 
@@ -654,8 +655,12 @@ typedef int (*openrac_menu_fn)(void* user, const openrac_menu_frame* frame);
 #define OPENRAC_UI_MAIN_ITEMS_MAX 2
 
 /* The most items the mods together add to the pause menu's Options page (openrac_api.ui_pause_item).
- * Since 1.9. */
+ * Since 1.9. OpenRAC Commando's port takes OPENRAC_UI_PAUSE_ITEMS_COMMANDO_MAX since 1.135. */
 #define OPENRAC_UI_PAUSE_ITEMS_MAX 2
+/* The most items the mods together add to the pause menu's Options page on OpenRAC Commando's port
+ * since 1.135 (OPENRAC_UI_PAUSE_ITEMS_MAX before; a port older than 1.135 refuses the third). Since
+ * 1.135. */
+#define OPENRAC_UI_PAUSE_ITEMS_COMMANDO_MAX 4
 
 /* The main menu's own items, for openrac_api.ui_main_item's `after`. Since 1.7. */
 #define OPENRAC_UI_NEW_GAME "new_game"

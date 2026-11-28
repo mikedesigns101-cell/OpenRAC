@@ -1449,7 +1449,7 @@ constexpr int kRows = options_menu::kPauseRowsShown;
 // The texts' ids, past the main menu pages' (kTextFirst + kTexts) and below the port's Exit's
 // (0x7D80, exit_menu.cpp): the items' labels, the page's title, its rows' labels, then their values.
 constexpr int kItemText = 0x7D00;
-constexpr int kTitleText = kItemText + OPENRAC_UI_PAUSE_ITEMS_MAX;
+constexpr int kTitleText = kItemText + OPENRAC_UI_PAUSE_ITEMS_COMMANDO_MAX;
 constexpr int kRowText = kTitleText + 1;
 constexpr int kAllTexts = kRowText + 2 * kRows - kItemText;
 static_assert(kTextFirst + kTexts <= kItemText && kItemText + kAllTexts <= 0x7D80);
@@ -1658,7 +1658,7 @@ void reset() {
 
 // Once a tick in a level: the page current, the mod's page on it, its input and events.
 void update(const openrac_front_end& fe) {
-    const int count = std::min(mods::ui_pause_item_count(), OPENRAC_UI_PAUSE_ITEMS_MAX);
+    const int count = std::min(mods::ui_pause_item_count(), OPENRAC_UI_PAUSE_ITEMS_COMMANDO_MAX);
     // A menu over the level (the pause menu, the game's dialogs); its pages stay in memory after it.
     std::int32_t level = -1;
     const openrac_game_play* play = openrac_game_play_host;

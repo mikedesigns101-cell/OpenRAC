@@ -51,8 +51,8 @@
  * pause menu's labels and their descriptions, a pause page's title. */
 #define TEXT_FIRST 0x7E80
 #define TEXT_PAUSE (TEXT_FIRST + OPENRAC_UI_MAIN_ITEMS_MAX)
-#define TEXT_PAUSE_HELP (TEXT_PAUSE + OPENRAC_UI_PAUSE_ITEMS_MAX)
-#define TEXT_PAUSE_TITLE (TEXT_PAUSE_HELP + OPENRAC_UI_PAUSE_ITEMS_MAX)
+#define TEXT_PAUSE_HELP (TEXT_PAUSE + OPENRAC_UI_PAUSE_ITEMS_COMMANDO_MAX)
+#define TEXT_PAUSE_TITLE (TEXT_PAUSE_HELP + OPENRAC_UI_PAUSE_ITEMS_COMMANDO_MAX)
 #define LABEL_BYTES 48u
 
 /* func_002E5E58's sounds, as the menus' pages play them: the cursor, a choice, a refusal. */
@@ -79,7 +79,7 @@
 
 static gaddr main_items; /* the game's items and the mods', ended by a zero item */
 static gaddr pages[OPENRAC_UI_MAIN_ITEMS_MAX];
-static gaddr pause_pages[OPENRAC_UI_PAUSE_ITEMS_MAX];
+static gaddr pause_pages[OPENRAC_UI_PAUSE_ITEMS_COMMANDO_MAX];
 static gaddr labels;      /* each mod item's label, LABEL_BYTES apiece */
 static gaddr pause_texts; /* the pause items' labels, their descriptions, a page's title */
 static gaddr line;        /* a line being printed */
@@ -97,15 +97,15 @@ static int pause_up(void) {
 
 static gaddr pause_text(int id) {
     if (pause_texts == 0) {
-        pause_texts = openrac_guest_static(LABEL_BYTES * (2 * OPENRAC_UI_PAUSE_ITEMS_MAX + 1));
-        memset(G(pause_texts), 0, LABEL_BYTES * (2 * OPENRAC_UI_PAUSE_ITEMS_MAX + 1));
+        pause_texts = openrac_guest_static(LABEL_BYTES * (2 * OPENRAC_UI_PAUSE_ITEMS_COMMANDO_MAX + 1));
+        memset(G(pause_texts), 0, LABEL_BYTES * (2 * OPENRAC_UI_PAUSE_ITEMS_COMMANDO_MAX + 1));
     }
     return pause_texts + LABEL_BYTES * (gaddr)(id - TEXT_PAUSE);
 }
 
 int rac2_mod_pause_items(void) {
     const int n = openrac_mod_pages_items(1);
-    return n < OPENRAC_UI_PAUSE_ITEMS_MAX ? n : OPENRAC_UI_PAUSE_ITEMS_MAX;
+    return n < OPENRAC_UI_PAUSE_ITEMS_COMMANDO_MAX ? n : OPENRAC_UI_PAUSE_ITEMS_COMMANDO_MAX;
 }
 
 int rac2_mod_pause_label_text(int index) {
@@ -117,7 +117,7 @@ int rac2_mod_pause_help_text(int index) {
 }
 
 void rac2_mod_pause_page(int index, gaddr page) {
-    if (index >= 0 && index < OPENRAC_UI_PAUSE_ITEMS_MAX) {
+    if (index >= 0 && index < OPENRAC_UI_PAUSE_ITEMS_COMMANDO_MAX) {
         pause_pages[index] = page;
     }
 }
@@ -216,7 +216,7 @@ static int page_is(gaddr page, unsigned at) {
 
 static int shown(void) {
     if (pause_up()) {
-        for (int i = 0; i < OPENRAC_UI_PAUSE_ITEMS_MAX; ++i) {
+        for (int i = 0; i < OPENRAC_UI_PAUSE_ITEMS_COMMANDO_MAX; ++i) {
             if (page_is(pause_pages[i], 0x14u)) {
                 return OPENRAC_MOD_PAGES_PAUSE + i;
             }
@@ -237,7 +237,7 @@ static int shown(void) {
 /* A mod's page drawn now: shown, or the next (as it flies in). */
 static int drawn(void) {
     if (pause_up()) {
-        for (int i = 0; i < OPENRAC_UI_PAUSE_ITEMS_MAX; ++i) {
+        for (int i = 0; i < OPENRAC_UI_PAUSE_ITEMS_COMMANDO_MAX; ++i) {
             if (page_is(pause_pages[i], 0x14u) || page_is(pause_pages[i], 0x18u)) {
                 return OPENRAC_MOD_PAGES_PAUSE + i;
             }

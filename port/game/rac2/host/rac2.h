@@ -96,7 +96,7 @@ uint32_t rac2_mod_pages_text(int id);
 int rac2_mod_pages_tick(void);
 int rac2_mod_pages_draw(char* title, unsigned title_bytes);
 /* The pause menu's (options.c's Options list, after Video): the mods' items shown (at most
- * OPENRAC_UI_PAUSE_ITEMS_MAX), item `index`'s label's and description's text ids, its page (a copy
+ * OPENRAC_UI_PAUSE_ITEMS_COMMANDO_MAX), item `index`'s label's and description's text ids, its page (a copy
  * of the Camera page's description) made known, and the text a pause page's title is drawn from. */
 int rac2_mod_pause_items(void);
 int rac2_mod_pause_label_text(int index);

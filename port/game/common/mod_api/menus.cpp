@@ -274,7 +274,7 @@ int api_ui_pause_item(openrac_mod* mod, const char* label, int page) {
     }
     // A name, a page of the mod's own, and room on the page.
     if (label == nullptr || label[0] == '\0' || mod_page(mod, page) == nullptr
-        || g_ui_pause.size() >= OPENRAC_UI_PAUSE_ITEMS_MAX) {
+        || g_ui_pause.size() >= OPENRAC_UI_PAUSE_ITEMS_COMMANDO_MAX) {
         return OPENRAC_HOOK_UNKNOWN;
     }
     g_ui_pause.push_back({ui_text(label), page});
