@@ -479,8 +479,12 @@ void load_mods() {
         scene::set_extra_joint_modifiers(moby, std::move(mods));
     };
     // Ratchet & Clank's moby: its place at +0x10, its scale at +0x2C and its turn's rows at +0xC0;
-    // the pose's translations are in 1/1024 of the model's units.
-    if (std::string_view(openrac_game.game) == "rac1") {
+    // the pose's translations are in 1/1024 of the model's units. Going Commando's moby is laid out
+    // the same and its moby_transform_joint_to_world (func_0029FCC0) makes a joint's place the same
+    // way (the pose's place times +0x2C / 1024, turned by +0xC0's rows, plus +0x10): the same here,
+    // from the poses the frame draws (OpenRAC Commando 1.135; checked against the game's function
+    // with OPENRAC_JOINT_CHECK, rac2/host/game_ui.c).
+    if (std::string_view(openrac_game.game) == "rac1" || std::string_view(openrac_game.game) == "rac2") {
         host.joint_frame = [](std::uint32_t moby, int joint, float* out) -> int {
             const auto& memory = runtime::Memory::get();
             const std::span<const std::uint8_t> ram(memory.base(), memory.ram_size());

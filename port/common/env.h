@@ -135,6 +135,7 @@ enum class Var : std::uint16_t {
     InputLatency,
     Invincible,
     ItemsDebug,
+    JointCheck,
     Keys,
     LauncherVersion,
     Log,

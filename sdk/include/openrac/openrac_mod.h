@@ -190,7 +190,9 @@ extern "C" {
  * 1.135 the game's 2D drawn by a mod on the pause menu and the vendor's screen
  * too, the screen it is on asked for, and the Blitz Gun's own flash hidden
  * while a mod draws a shot of its own (gui_screen, weapon_flash_hide), and up to four
- * items on the pause menu's Options page (OPENRAC_UI_PAUSE_ITEMS_COMMANDO_MAX).
+ * items on the pause menu's Options page (OPENRAC_UI_PAUSE_ITEMS_COMMANDO_MAX); on Going
+ * Commando a moby's joints read as the frame draws them (moby_joint_position,
+ * moby_joint_frame: the hero's too) and its own sounds played (moby_sound_play).
  */
 #define OPENRAC_MOD_API_MINOR 135
 

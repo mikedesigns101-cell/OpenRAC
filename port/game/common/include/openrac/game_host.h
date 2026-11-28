@@ -401,6 +401,10 @@ int openrac_moby_platinum(gaddr moby);
  * From the game's thread (mod_play.cpp). */
 int openrac_moby_obsidian(gaddr moby, uint32_t* rgb);
 
+/* A joint's frame in the world as the frame poses it (openrac_api.moby_joint_frame's): its x, y and z
+ * axes, then its place, in `out[12]`. 1, or 0 for a game without it or no such joint (mod_play.cpp). */
+int openrac_moby_joint_frame(gaddr moby, int joint, float out[12]);
+
 #define OPENRAC_MOD_PAGES_TEXT 64
 #define OPENRAC_MOD_PAGES_ROWS 12
 #define OPENRAC_MOD_PAGES_FOOTER 3

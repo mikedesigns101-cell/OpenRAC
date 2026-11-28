@@ -108,3 +108,12 @@ mod.moby_edit(e);
 - `tie_edit` on tie 329 (Maktar's block by the tower): hidden, and drawn 7 units away turned.
 - `moby_play_anim` of a Brute's seq 2 kept for 3 s; the hero's seq refused; `moby_set_pose` of every joint of
   a Brute, the Lancer in the hand and the hero, each seen in the pictures.
+
+## A moby's joints where they are drawn (1.135)
+
+`moby_joint_position(slot, joint, out)` and `moby_joint_frame(slot, joint, out)` answer on Going Commando since
+OpenRAC Commando's 1.135 (before, they answered `OPENRAC_HOOK_UNKNOWN` there): from the poses the frame draws the moby
+with (its animation, the mods' joint offsets and poses), its place `+0x10`, its scale `+0x2C` and its turn's rows
+`+0xC0`, as the game's own `moby_transform_joint_to_world` makes a joint's place. Any moby, the hero too (111
+joints). Checked in Maktar (`OPENRAC_JOINT_CHECK=1`, rac2/host/game_ui.c): the Lancer in the hero's hand (class
+1490, a moby the game puts at his hand) was 0.0000 units from the hero's joint 56, the palm, in every reading.

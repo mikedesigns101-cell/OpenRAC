@@ -1376,3 +1376,10 @@ int openrac_moby_obsidian(gaddr moby, uint32_t* rgb) {
     }
     return 1;
 }
+
+int openrac_moby_joint_frame(gaddr moby, int joint, float out[12]) {
+    return openrac::mods::detail::g_joint_frame != nullptr && moby != 0 && joint >= 0
+                   && openrac::mods::detail::g_joint_frame(moby, joint, out) != 0
+               ? 1
+               : 0;
+}

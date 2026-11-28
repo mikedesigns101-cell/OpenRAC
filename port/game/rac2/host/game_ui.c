@@ -868,8 +868,55 @@ int rac2_gui_screen(void) {
     return s_screen;
 }
 
+/* OPENRAC_JOINT_CHECK=1 (a test): every 60 ticks in play, joints of the hero as moby_joint_frame gives them
+ * (the frame's poses, main.cpp), and the joint nearest the weapon in his hand, whose moby the game puts at
+ * his hand: how far it is says whether the joints are where the game draws them. (The game's own
+ * moby_transform_joint_to_world, func_0029FCC0, only works inside a moby's update: called from here it read
+ * outside the game's memory.) */
+static void joint_check(void) {
+    static int on = -1;
+    static unsigned ticks;
+    if (on < 0) {
+        const char* v = openrac_env_string("OPENRAC_JOINT_CHECK");
+        on = v != NULL && v[0] != '\0' && strcmp(v, "0") != 0;
+    }
+    if (!on || (++ticks % 60u) != 0u || GREF(int32_t, GAME_MODE) != 0) {
+        return;
+    }
+    const gaddr hero = GREF(gaddr, HERO_MOBY_PTR);
+    if (hero == 0 || !in_ram(hero)) {
+        return;
+    }
+    const gaddr cls = GREF(gaddr, hero + 0x24u);
+    const int joints = cls != 0 && in_ram(cls) ? (int)GREF(uint8_t, cls + 8u) : 0;
+    for (int k = 0; k < 5 && joints > 0; ++k) {
+        const int j = k * (joints - 1) / 4;
+        float f[12];
+        const int ok = openrac_moby_joint_frame(hero, j, f);
+        fprintf(stderr, "[joint] hero (%.3f %.3f %.3f) joint %d of %d: %s (%.3f %.3f %.3f)\n", (double)GREF(float, hero + 0x10u),
+                (double)GREF(float, hero + 0x14u), (double)GREF(float, hero + 0x18u), j, joints, ok ? "ok" : "none",
+                ok ? (double)f[9] : 0.0, ok ? (double)f[10] : 0.0, ok ? (double)f[11] : 0.0);
+    }
+    const gaddr hand = GREF(gaddr, RAC2_g_heroPos - 0x80u + 0x1220u);
+    if (hand != 0 && in_ram(hand) && joints > 0) {
+        const float w[3] = {GREF(float, hand + 0x10u), GREF(float, hand + 0x14u), GREF(float, hand + 0x18u)};
+        float best = 1e9f;
+        int jb = -1;
+        for (int j = 0; j < joints; ++j) {
+            float f[12];
+            if (openrac_moby_joint_frame(hero, j, f)) {
+                const float d = sqrtf((f[9] - w[0]) * (f[9] - w[0]) + (f[10] - w[1]) * (f[10] - w[1]) + (f[11] - w[2]) * (f[11] - w[2]));
+                if (d < best) best = d, jb = j;
+            }
+        }
+        fprintf(stderr, "[joint] weapon in hand (class %d) at (%.3f %.3f %.3f): nearest joint %d, %.4f away\n",
+                (int)GREF(int16_t, hand + 0xAAu), (double)w[0], (double)w[1], (double)w[2], jb, (double)best);
+    }
+}
+
 void rac2_game_ui_tick(void) {
     boxes_tick();
+    joint_check();
 }
 
 /* ---- The probe (OPENRAC_GAME_UI_LOG=sprites) ---- */
