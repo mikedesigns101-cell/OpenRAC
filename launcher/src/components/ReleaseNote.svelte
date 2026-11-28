@@ -57,13 +57,15 @@
   {#if parts.rest.length && !compact}
     <details class="rest">
       <summary>{t.fullNotes}</summary>
-      {#each parts.rest as part, i (i)}
-        <Markdown
-          blocks={part.heading
-            ? [{ t: "h", level: 2, children: part.heading }, ...part.blocks]
-            : part.blocks}
-        />
-      {/each}
+      <div class="rest-parts">
+        {#each parts.rest as part, i (i)}
+          <Markdown
+            blocks={part.heading
+              ? [{ t: "h", level: 2, children: part.heading }, ...part.blocks]
+              : part.blocks}
+          />
+        {/each}
+      </div>
     </details>
   {/if}
 </article>
@@ -163,6 +165,12 @@
     font-size: 0.75rem;
     color: var(--dim);
     font-style: italic;
+  }
+
+  .rest-parts {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
   }
 
   .rest summary {
