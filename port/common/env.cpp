@@ -15,7 +15,7 @@ namespace openrac::env {
 namespace {
 
 // The number of variables: Write is the last enumerator of Var.
-constexpr std::size_t kVariableCount = static_cast<std::size_t>(Var::Write) + 1;
+constexpr std::size_t kVariableCount = static_cast<std::size_t>(Var::XrayLog) + 1;
 
 // The bases read_integer reads a Kind::Integer and a Kind::Hex in.
 constexpr int kDecimalBase = 10;
@@ -680,6 +680,10 @@ constexpr std::array<Variable, kVariableCount> kVariables = {{
     {Var::Write, "OPENRAC_WRITE",
      Kind::Text, Truth::NotAFlag, "none",
      "FRAME:ADDRESS:VALUE[:FRAMES],...: words written into game memory by script"},
+    {Var::XrayLog, "OPENRAC_XRAY_LOG",
+     Kind::Flag, Truth::LeadingOne, "off",
+     "OpenRAC Commando: once a second, the mods' x-ray marks and the marked mobys drawn, in the log "
+     "(frontend/frame.cpp; a test)"},
 }};
 // clang-format on
 

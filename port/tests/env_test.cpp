@@ -315,7 +315,7 @@ void test_the_table_is_in_order_and_complete() {
         previous = row.name;
         ++place;
     }
-    CHECK(place == static_cast<std::size_t>(Var::Write) + 1);
+    CHECK(place == static_cast<std::size_t>(Var::XrayLog) + 1);
 
     // find takes the whole name, exactly.
     CHECK(!env::find("OPENRAC_NOT_A_VARIABLE").has_value());

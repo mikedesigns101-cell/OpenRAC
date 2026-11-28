@@ -266,6 +266,7 @@ enum class Var : std::uint16_t {
     WaterOff,
     WaterView,
     Write,
+    XrayLog,
 };
 
 // One row of the table: a variable and what a person needs to know to set it.
