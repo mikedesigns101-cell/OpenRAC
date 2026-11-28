@@ -2578,6 +2578,37 @@ public:
       return m_api->moby_play_anim(m_handle, slot, seq, frame, blend_ticks, speed, flags);
     }
 
+    // Since 1.135: whether gui_draw also draws on the pause menu and the vendor's screen
+    // (OPENRAC_GUI_ON_PAUSE, OPENRAC_GUI_ON_VENDOR, OPENRAC_GUI_NOT_IN_PLAY) and gui_screen answers.
+    bool has_gui_screens() const {
+      return m_api->api_minor >= 135 &&
+             m_api->size >= offsetof(openrac_api, gui_screen) + sizeof(void *);
+    }
+
+    // Since 1.135: the screen whose 2D the mods' elements last went on (OPENRAC_GUI_SCREEN_*), or
+    // OPENRAC_HOOK_UNKNOWN.
+    int gui_screen() const {
+      if (!has_gui_screens()) {
+        return OPENRAC_HOOK_UNKNOWN;
+      }
+      return m_api->gui_screen();
+    }
+
+    // Since 1.135: whether the port hides a weapon's own shot flash for a mod (weapon_flash_hide).
+    bool has_weapon_flash_hide() const {
+      return m_api->api_minor >= 135 &&
+             m_api->size >= offsetof(openrac_api, weapon_flash_hide) + sizeof(void *);
+    }
+
+    // Since 1.135: hides (true) or shows again the flash item `item` starts its shot with (Going
+    // Commando: the Blitz Gun's, 26). Returns OPENRAC_HOOK_OK or _UNKNOWN.
+    int weapon_flash_hide(int item, bool hide) const {
+      if (!has_weapon_flash_hide()) {
+        return OPENRAC_HOOK_UNKNOWN;
+      }
+      return m_api->weapon_flash_hide(m_handle, item, hide ? 1 : 0);
+    }
+
     // Since 1.35 (documented for OpenRAC Commando's 1.134, any moby of Going Commando: enemies, the
     // weapon in the hero's hand, the hero): the pose of joints of the moby in `slot` set for this
     // tick, each joint's turn from its parent as the game stores it (glTF's quaternion with x, y and

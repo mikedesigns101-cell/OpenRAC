@@ -1174,6 +1174,12 @@ static openrac_game_play play = {
     .moby_transform = rac2_moby_transform,
     .moby_anim_info = rac2_moby_anim_info,
     .moby_play_anim = rac2_moby_play_anim,
+    .hero_sound_play = rac2_hero_sound_play,
+    .hero_sound_stop = rac2_hero_sound_stop,
+    .moby_sound_play = rac2_moby_sound_play,
+    .moby_sound_stop = rac2_moby_sound_stop,
+    .gui_screen = rac2_gui_screen,
+    .weapon_flash_hide = rac2_weapon_flash_hide,
 };
 
 void rac2_install_play(void) {

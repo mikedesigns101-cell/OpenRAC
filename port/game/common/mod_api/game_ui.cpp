@@ -40,6 +40,13 @@ struct HelpOwner {
 };
 std::vector<HelpOwner> g_help;
 
+// The mods hiding an item's shot flash (weapon_flash_hide, 1.135), each with the item.
+struct FlashHider {
+    const openrac_mod* mod = nullptr;
+    int item = -1;
+};
+std::vector<FlashHider> g_flash_hiders;
+
 // The game font's letters past ASCII (Going Commando's: bytes 0x80 to 0xAF, an accent drawn over
 // the plain letter), by code point.
 struct Letter {
@@ -130,6 +137,12 @@ void ui_reset() {
         }
     }
     g_help.clear();
+    if (detail::g_play != nullptr && detail::g_play->weapon_flash_hide != nullptr) {
+        for (const FlashHider& f : g_flash_hiders) {
+            detail::g_play->weapon_flash_hide(f.item, 0);
+        }
+    }
+    g_flash_hiders.clear();
 }
 
 // The elements of this level load in drawing order (by layer, then as each mod gave them).
@@ -289,6 +302,30 @@ int api_game_sound_play(openrac_mod* mod, int bank, int index, float volume) {
     }
     const int voice = g_play->game_sound_play(bank, index, volume);
     return voice >= 0 ? voice : OPENRAC_HOOK_UNKNOWN;
+}
+
+int api_gui_screen() {
+    if (g_play == nullptr || g_play->gui_screen == nullptr) {
+        return OPENRAC_HOOK_UNKNOWN;
+    }
+    return g_play->gui_screen();
+}
+
+int api_weapon_flash_hide(openrac_mod* mod, int item, int hide) {
+    if (mod == nullptr || g_play == nullptr || g_play->weapon_flash_hide == nullptr) {
+        return OPENRAC_HOOK_UNKNOWN;
+    }
+    std::erase_if(g_flash_hiders, [&](const FlashHider& f) { return f.mod == mod && f.item == item; });
+    if (hide != 0) {
+        g_flash_hiders.push_back({mod, item});
+    }
+    const bool any = std::any_of(g_flash_hiders.begin(), g_flash_hiders.end(),
+                                 [&](const FlashHider& f) { return f.item == item; });
+    if (g_play->weapon_flash_hide(item, any ? 1 : 0) != 0) {
+        std::erase_if(g_flash_hiders, [&](const FlashHider& f) { return f.item == item; });
+        return OPENRAC_HOOK_UNKNOWN;
+    }
+    return OPENRAC_HOOK_OK;
 }
 
 }  // namespace detail

@@ -141,6 +141,14 @@ int rac2_help_box_state(int id);
 float rac2_ui_text_width(const char* text, uint32_t flags, float scale);
 int rac2_game_sound_play(int bank, int index, float volume);
 void rac2_game_ui_tick(void);
+/* OpenRAC Commando's 1.135: the screen the mods' elements last went on (game_ui.c), a moby's and the
+ * hero's own sounds (game_ui.c), the Blitz Gun's flash hidden (weapon_quiet.c). */
+int rac2_gui_screen(void);
+int rac2_moby_sound_play(uint32_t moby, int sound, int loop);
+void rac2_moby_sound_stop(uint32_t moby, int voice);
+int rac2_hero_sound_play(int sound, int loop);
+void rac2_hero_sound_stop(int voice);
+int rac2_weapon_flash_hide(int item, int hide);
 /* OpenRAC Commando's 1.130 to 1.134 (bench.c): solids, mobys made anywhere, the level's mobys turned,
  * scaled and hidden, any moby's own animations; openrac_game_play's calls of the same names, and
  * the kept animations' tick (rac2_play_frame). */

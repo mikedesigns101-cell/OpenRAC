@@ -662,6 +662,58 @@ int rac2_game_sound_play(int bank, int index, float volume) {
     return voice;
 }
 
+/* A moby's own sounds (openrac_api.moby_sound_play / hero_sound_play, interface 1.135 on Going
+ * Commando): PlayMobySound (func_002E5CF8) with entry `sound` of the moby's class (+0x24, its table
+ * +0x28, its count +0x0D), placed at the moby and linked to it, as the game's own mobys play theirs;
+ * a looping one asks for the definitions marked looping (flag 4, StartSoundEmitter's test). Stopped
+ * with snd_stop_voice (func_002E59F8) when the voice still plays on that moby. */
+#define VOICE_COUNT 52
+#define VOICE_STATE 116u
+#define VOICE_OWNER 136u
+#define HERO_MOBY_PTR OPENRAC_DATA(RAC2_g_pHeroMoby)
+
+static int moby_ok(gaddr moby) {
+    if (moby == 0 || !in_ram(moby) || GREF(int32_t, GAME_MODE) != 0) {
+        return 0;
+    }
+    if (GREF(uint8_t, moby + 0x20u) >= 0x80u) {
+        return 0;
+    }
+    const gaddr cls = GREF(gaddr, moby + 0x24u);
+    return cls != 0 && in_ram(cls);
+}
+
+int rac2_moby_sound_play(gaddr moby, int sound, int loop) {
+    if (sound < 0 || !moby_ok(moby)) {
+        return -1;
+    }
+    const int voice = func_002E5CF8(sound, loop ? 4 : 0, moby);
+    if (ui_log()) {
+        fprintf(stderr, "[ui] moby %08x class %d sound %d%s: voice %d\n", (unsigned)moby,
+                (int)GREF(int16_t, moby + 0xAAu), sound, loop ? " looping" : "", voice);
+    }
+    return voice;
+}
+
+void rac2_moby_sound_stop(gaddr moby, int voice) {
+    if (moby == 0 || voice < 0 || voice >= VOICE_COUNT) {
+        return;
+    }
+    const gaddr slot = VOICES + (gaddr)voice * VOICE_BYTES;
+    if (GREF(gaddr, slot + VOICE_OWNER) == moby && GREF(uint8_t, slot + VOICE_STATE) != 0) {
+        func_002E59F8(voice);
+    }
+}
+
+int rac2_hero_sound_play(int sound, int loop) {
+    const gaddr hero = GREF(gaddr, HERO_MOBY_PTR);
+    return rac2_moby_sound_play(hero, sound, loop);
+}
+
+void rac2_hero_sound_stop(int voice) {
+    rac2_moby_sound_stop(GREF(gaddr, HERO_MOBY_PTR), voice);
+}
+
 /* ---- The draw ---- */
 #define ELEMENTS 256
 static openrac_game_gui_element s_elements[ELEMENTS];
@@ -683,16 +735,41 @@ static void list_hold(void) {
 }
 static unsigned s_draws;
 
-static void draw_elements(void) {
+/* The screens a mod's elements are drawn on (interface 1.135): play (the frame's 2D pass, after
+ * DrawSubtitleBox), the pause menu (after menu_draw_pause_panels) and the vendor's screen (after
+ * its scrolling help, in its own 2D pass). An element is drawn in play unless it says
+ * OPENRAC_GUI_NOT_IN_PLAY, on the pause menu and the vendor's only when it asks for them. */
+static int s_screen = OPENRAC_GUI_SCREEN_PLAY;
+
+static int element_on(const openrac_game_gui_element* e, int screen) {
+    switch (screen) {
+        case OPENRAC_GUI_SCREEN_PAUSE:
+            return (e->flags & OPENRAC_GUI_ON_PAUSE) != 0;
+        case OPENRAC_GUI_SCREEN_VENDOR:
+            return (e->flags & OPENRAC_GUI_ON_VENDOR) != 0;
+        default:
+            return (e->flags & OPENRAC_GUI_NOT_IN_PLAY) == 0;
+    }
+}
+
+static void draw_elements(int screen) {
     int n = openrac_game_gui_elements(s_elements, ELEMENTS);
     n = n < ELEMENTS ? n : ELEMENTS;
-    if (n <= 0 && s_box_count == 0) {
+    const int boxes = screen == OPENRAC_GUI_SCREEN_PLAY ? s_box_count : 0;
+    int any = 0;
+    for (int i = 0; i < n && !any; ++i) {
+        any = element_on(&s_elements[i], screen);
+    }
+    if (!any && boxes == 0) {
         return;
     }
     /* The game's box drew its records at the cursor: they stay where they are (list_hold). */
     list_hold();
     for (int i = 0; i < n; ++i) {
         const openrac_game_gui_element* e = &s_elements[i];
+        if (!element_on(e, screen)) {
+            continue;
+        }
         rac2_anchor();
         switch (e->kind) {
             case OPENRAC_GUI_TEXT:
@@ -715,7 +792,7 @@ static void draw_elements(void) {
         /* What this element recorded stays here in the list, after what came before it. */
         list_hold();
     }
-    for (int i = 0; i < BOXES; ++i) {
+    for (int i = 0; boxes > 0 && i < BOXES; ++i) {
         if (s_boxes[i].used && s_boxes[i].state != 0) {
             rac2_anchor();
             box_draw(&s_boxes[i]);
@@ -723,14 +800,72 @@ static void draw_elements(void) {
         }
     }
     if (ui_log() && (s_draws++ % 120u) == 0u) {
-        fprintf(stderr, "[ui] drawn: %d elements, %d help boxes (view scale %.3f, menu scale %.3f)\n", n, s_box_count,
-                (double)GREF(float, VIEW_SCALE), (double)GREF(float, MENU_SCALE));
+        fprintf(stderr, "[ui] drawn on screen %d (game state %d): %d elements, %d help boxes (view scale %.3f, menu scale %.3f)\n",
+                screen, GREF(int32_t, GAME_MODE), n, boxes, (double)GREF(float, VIEW_SCALE), (double)GREF(float, MENU_SCALE));
     }
 }
 
 void func_00289AA8(void) {
     func_00289AA8__game(); /* DrawSubtitleBox */
-    draw_elements();
+    s_screen = OPENRAC_GUI_SCREEN_PLAY;
+    draw_elements(OPENRAC_GUI_SCREEN_PLAY);
+}
+
+/* menu_draw_pause_panels (func_002CBC58): the pause menu's frame (the level loop's mode 3 draws only
+ * this: no RenderFrame, so no DrawSubtitleBox). Its argument 0 is the pause menu's own call (1 the
+ * modal screens', over a RenderFrame). With the menu open (its state +0 mode 4, +4 active), what the
+ * mods draw on the pause menu goes after the panels and the fade, between a gif paging of its own as
+ * the menu's special pages draw theirs (SetupGifPaging 0027C540 ... DoGifPaging 0027C660). */
+#define PAUSE_STATE OPENRAC_DATA(RAC2_ADDR(0x001F2840u)) /* g_pause_menu_state: +0 mode, +4 active */
+
+void func_002CBC58__game(int mode);
+void func_002CBC58(int mode) {
+    func_002CBC58__game(mode);
+    if (mode == 0 && GREF(int32_t, PAUSE_STATE) == 4 && GREF(int32_t, PAUSE_STATE + 4u) != 0) {
+        s_screen = OPENRAC_GUI_SCREEN_PAUSE;
+        /* Nothing asked for the pause menu: no paging of ours, the menu's frame as the game's. */
+        int n = openrac_game_gui_elements(s_elements, ELEMENTS);
+        n = n < ELEMENTS ? n : ELEMENTS;
+        int any = 0;
+        for (int i = 0; i < n && !any; ++i) {
+            any = element_on(&s_elements[i], OPENRAC_GUI_SCREEN_PAUSE);
+        }
+        if (any) {
+            func_0027C540(0);
+            draw_elements(OPENRAC_GUI_SCREEN_PAUSE);
+            func_0027C660();
+        }
+    }
+}
+
+/* text_draw_scrolling_help (func_L00_00375718): the vendor's help line, the last 2D of each of its
+ * pages in shop_draw_purchase_menu_scene (func_L00_0037A610, the level loop's mode 5), inside that
+ * scene's own gif paging and before its 3D previews. What the mods draw on the vendor's screen goes
+ * right after it. */
+void func_L00_00375718__game(void);
+void func_L00_00375718(void) {
+    func_L00_00375718__game();
+    s_screen = OPENRAC_GUI_SCREEN_VENDOR;
+    int n = openrac_game_gui_elements(s_elements, ELEMENTS);
+    n = n < ELEMENTS ? n : ELEMENTS;
+    int any = 0;
+    for (int i = 0; i < n && !any; ++i) {
+        any = element_on(&s_elements[i], OPENRAC_GUI_SCREEN_VENDOR);
+    }
+    if (!any) {
+        return;
+    }
+    /* The help line leaves the GS scissor on its strip (gfx_set_scissor_clamped, func_002FC620, 75..355
+     * or 80..432 across, its rows down): the whole screen again for the mods' elements, as the scene
+     * itself puts it back at its end (the previews after set their own). */
+    func_002FC620(0, GREF(int32_t, RAC2_ADDR(0x001A7340u)) - 1, 0, GREF(int32_t, SCREEN_HEIGHT) - 1);
+    draw_elements(OPENRAC_GUI_SCREEN_VENDOR);
+}
+
+/* The screen whose 2D pass drew last (the pause menu and the vendor's screen draw no
+ * DrawSubtitleBox, play no pause panels). */
+int rac2_gui_screen(void) {
+    return s_screen;
 }
 
 void rac2_game_ui_tick(void) {

@@ -186,9 +186,12 @@ extern "C" {
  * 1.132 a level's placed mobys hidden, taken out, moved, turned or scaled at
  * each of its loads (moby_edit, openrac_level_edit), 1.133 its ties hidden or
  * drawn elsewhere at each load (tie_edit), and 1.134 a moby's own seqs asked
- * for and played (moby_anim_info, openrac_moby_anim, moby_play_anim).
+ * for and played (moby_anim_info, openrac_moby_anim, moby_play_anim), and
+ * 1.135 the game's 2D drawn by a mod on the pause menu and the vendor's screen
+ * too, the screen it is on asked for, and the Blitz Gun's own flash hidden
+ * while a mod draws a shot of its own (gui_screen, weapon_flash_hide).
  */
-#define OPENRAC_MOD_API_MINOR 134
+#define OPENRAC_MOD_API_MINOR 135
 
 /* OpenRAC Commando's block of minors: the last minor it shares with OpenRAC's interface, and its
  * own first. OpenRAC Commando (the fork mikedesigns101-cell/OpenRAC) shares OpenRAC's interface up
@@ -2617,6 +2620,18 @@ typedef void (*openrac_glider_fn)(void* user, const openrac_glider_event* event)
 #define OPENRAC_GUI_NO_FILL 0x10u
 #define OPENRAC_GUI_NO_FRAME 0x20u
 
+/* openrac_gui_element.flags, the screens an element is drawn on: also over the pause menu, also on
+ * the vendor's screen, and not in play (an element without them is drawn in play alone). Since
+ * 1.135. */
+#define OPENRAC_GUI_ON_PAUSE 0x40u
+#define OPENRAC_GUI_ON_VENDOR 0x80u
+#define OPENRAC_GUI_NOT_IN_PLAY 0x100u
+
+/* What gui_screen answers: the screen whose 2D the mods' elements last went on. Since 1.135. */
+#define OPENRAC_GUI_SCREEN_PLAY 0
+#define OPENRAC_GUI_SCREEN_PAUSE 1
+#define OPENRAC_GUI_SCREEN_VENDOR 2
+
 /* The font's control bytes a text may hold as they are: the colours (OPENRAC_GUI_COLOUR_TEXT the
  * colour the element gives, then the font's own: OPENRAC_GUI_COLOUR_ORANGE is the help box's for
  * names). UTF-8 accented letters are turned into the font's own (á é í ó ú ñ ü ¿ ¡ ...). The button
@@ -4459,6 +4474,19 @@ typedef struct openrac_api {
      * packed seqs (hero_play_anim), or OPENRAC_HOOK_UNKNOWN. Since 1.134. */
     int (*moby_play_anim)(openrac_mod* mod, int slot, int seq, int frame, float blend_ticks,
                           float speed, uint32_t flags);
+    /* The screen whose 2D the mods' gui_draw elements last went on: OPENRAC_GUI_SCREEN_PLAY,
+     * OPENRAC_GUI_SCREEN_PAUSE (the pause menu) or OPENRAC_GUI_SCREEN_VENDOR (the vendor's screen),
+     * or OPENRAC_HOOK_UNKNOWN for a game without it. Since 1.135. */
+    int (*gui_screen)(void);
+    /* Hides (`hide` 1) or shows again (0) the flash item `item` starts its shot with, for a mod that
+     * draws a shot of its own: on Going Commando the Blitz Gun's (26) blast ring and the white quad
+     * over the whole screen, drawn while its blast's timers run once the gun is in state 6 (a mod that
+     * takes the shot in state 2 and puts it in state 6 still had one white frame); the hero's
+     * animation, the ammunition and the gun's states are the game's. Hidden while any mod hides it,
+     * until the mod shows it again or unloads. Returns
+     * OPENRAC_HOOK_OK, or OPENRAC_HOOK_UNKNOWN (an item without it, a game without it). Since
+     * 1.135. */
+    int (*weapon_flash_hide)(openrac_mod* mod, int item, int hide);
 } openrac_api;
 
 /* ------------------------------------------------------------------------------------------ *

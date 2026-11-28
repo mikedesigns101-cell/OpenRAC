@@ -34,10 +34,18 @@ if (mod.has_game_ui()) mod.gui_draw(e, 2);
 
 - `gui_draw(elements, count)` sets **all** the mod draws, in place of what it drew before; `count`
   0 takes it away. It stays (drawn every frame) until the mod sets it again or the level loads.
-- It is drawn after the game's HUD and its help box, in the same 2D pass: under a menu that covers
-  the 2D, in a scene, it is not drawn (as the HUD is not). Seen in the game: drawn in play and with
-  Triangle held 40 ticks (the quick select's ring did not show in that test); not under the pause
-  menu nor the vendor's screen (they cover the 2D pass).
+- In play it is drawn after the game's HUD and its help box, in the same 2D pass: in a scene it is
+  not drawn (as the HUD is not). Seen in the game: drawn in play and with Triangle held 40 ticks (the
+  quick select's ring did not show in that test).
+- Since 1.135 (`has_gui_screens()`) an element can also go on the **pause menu** and the **vendor's
+  screen**, which draw their own frames without that pass: `OPENRAC_GUI_ON_PAUSE` draws it over the
+  pause menu (after its panels and its fade; the menu open, its pages and the mods' pages under
+  Options), `OPENRAC_GUI_ON_VENDOR` on the vendor's screen (after its scrolling help line, before its
+  3D previews), and `OPENRAC_GUI_NOT_IN_PLAY` keeps it out of play. An element without them is drawn
+  in play alone, as before. The mods' help boxes stay in play. `gui_screen()` answers the screen the
+  elements last went on (`OPENRAC_GUI_SCREEN_PLAY`, `_PAUSE`, `_VENDOR`). Seen in the game (Oozla):
+  a mod's page under Options drawn with the pause menu's own plates
+  (`OPENRAC_GUI_SPRITE_PAUSE_PLATE_*`), its accented letters and button icons.
   Elements go in the order of `layer` (0 first), then of the array. The mods' own help boxes go on
   top of everything.
 - At most `OPENRAC_GUI_ELEMENTS_MAX` (64) a mod, `OPENRAC_GUI_ELEMENTS_ALL` (256) for all the mods.
@@ -112,6 +120,18 @@ mod.game_sound_play(11, 1);                          // the vendor's (class 11) 
   (`UNKNOWN` otherwise).
 - `volume`: 1 the game's own loudness (its 1024), 0 to 2. Not placed in the world.
 - Answers the game's voice, or `OPENRAC_HOOK_UNKNOWN`.
+- A sound placed where a moby is, as the game plays its own: `moby_sound_play(slot, sound, loop)`
+  (and `hero_sound_play`), entry `sound` of that moby's own class, linked to it. On Going Commando
+  since 1.135 (before, it answered -1): e.g. the Blitz Cannon's (class 2801) blast is its entry 0 on
+  the gun in the hero's hand; the Gravity Bomb's (3300) blast its entry 0, through `game_sound_play`.
+
+## A weapon's own flash hidden: `weapon_flash_hide`
+
+`weapon_flash_hide(26, true)` (since 1.135, `has_weapon_flash_hide()`): for a mod that takes the Blitz
+Gun's shot (it puts the gun from state 2 to 6 and draws its own), the game's blast ring and the white
+quad over the whole screen are not drawn (they come while the blast's timers run in state 6: one white
+frame after each shot otherwise). The hero's animation, the ammunition and the gun's states are the
+game's. `false` shows it again; a mod's unload does too.
 
 ## The game's sprites
 

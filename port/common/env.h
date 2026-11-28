@@ -60,6 +60,8 @@ enum class Var : std::uint16_t {
     AudioReverb,
     AudioStats,
     AudioTicked,
+    BlitzLog,
+    BlitzQuiet,
     Camera,
     CameraInstanceCullOff,
     CameraLatchLog,

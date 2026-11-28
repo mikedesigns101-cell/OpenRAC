@@ -289,6 +289,8 @@ The members of `openrac_api` ([c-api.md](c-api.md)) grouped by what they do. The
 | `help_box_close` | 1.129 | experimental | no | yes | no |
 | `help_box_state` | 1.129 | experimental | no | yes | no |
 | `tie_edit` | 1.133 | experimental | part | yes | part |
+| `gui_screen` | 1.135 | experimental | no | yes | no |
+| `weapon_flash_hide` | 1.135 | experimental | no | yes | no |
 
 ## camera
 
@@ -315,11 +317,11 @@ The members of `openrac_api` ([c-api.md](c-api.md)) grouped by what they do. The
 | `sound_play` | 1.12 | stable | yes | yes | yes |
 | `sound_set` | 1.12 | stable | yes | yes | yes |
 | `sound_stop` | 1.12 | stable | yes | yes | yes |
-| `hero_sound_play` | 1.12 | stable | yes | part | part |
-| `hero_sound_stop` | 1.12 | stable | yes | no | no |
+| `hero_sound_play` | 1.12 | stable | yes | yes | part |
+| `hero_sound_stop` | 1.12 | stable | yes | yes | no |
 | `music_volume` | 1.35 | experimental | yes | part | part |
-| `moby_sound_play` | 1.35 | experimental | yes | part | part |
-| `moby_sound_stop` | 1.35 | experimental | yes | no | no |
+| `moby_sound_play` | 1.35 | experimental | yes | yes | part |
+| `moby_sound_stop` | 1.35 | experimental | yes | yes | no |
 | `game_sound_play` | 1.129 | experimental | part | yes | part |
 
 ## touch

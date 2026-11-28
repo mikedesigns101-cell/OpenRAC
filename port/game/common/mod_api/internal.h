@@ -868,6 +868,8 @@ int api_help_box_show(openrac_mod* mod, const openrac_help_box* box);
 int api_help_box_close(openrac_mod* mod, int box);
 int api_help_box_state(openrac_mod* mod, int box);
 int api_game_sound_play(openrac_mod* mod, int bank, int index, float volume);
+int api_gui_screen();
+int api_weapon_flash_hide(openrac_mod* mod, int item, int hide);
 // A level editor's recipes (1.130 to 1.134, bench.cpp): solid props, mobys made anywhere, a level's
 // mobys and ties edited at its loads, a moby's own seqs.
 int api_prop_solid(openrac_mod* mod, int id, const openrac_solid* solid);

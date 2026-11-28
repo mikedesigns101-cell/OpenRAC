@@ -270,3 +270,5 @@ moby_edit	world	1.132	experimental
 tie_edit	visuals	1.133	experimental
 moby_anim_info	world	1.134	experimental
 moby_play_anim	world	1.134	experimental
+gui_screen	visuals	1.135	experimental
+weapon_flash_hide	visuals	1.135	experimental

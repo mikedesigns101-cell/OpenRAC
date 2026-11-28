@@ -1102,6 +1102,12 @@ typedef struct openrac_game_play {
     int (*moby_transform)(int32_t slot, uint32_t flags, const float rotation[3], float scale);
     int (*moby_anim_info)(int32_t slot, int seq, int32_t out[5], float* speed);
     int (*moby_play_anim)(int32_t slot, int seq, int frame, float blend, float speed, uint32_t flags);
+    /* OpenRAC Commando's 1.135 (Going Commando: rac2/host/game_ui.c, weapon_quiet.c). gui_screen the
+     * screen whose 2D the mods' elements last went on (OPENRAC_GUI_SCREEN_*). weapon_flash_hide hides
+     * (1) or shows again (0) the flash item `item` starts its shot with (the Blitz Gun's, 26): 0, or
+     * -1 for an item without it. NULLs for a game without them. */
+    int (*gui_screen)(void);
+    int (*weapon_flash_hide)(int item, int hide);
 } openrac_game_play;
 
 /* Set by the mods' layer (interface 1.125), called by the game each time the hero's state starts an
