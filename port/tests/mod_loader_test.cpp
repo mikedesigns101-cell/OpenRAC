@@ -1590,7 +1590,7 @@ void game_ui_pages_reach_the_front_end(const fs::path& plugins) {
     );
     CHECK(mods::ui_main_item(1) == nullptr && mods::ui_page(2) == nullptr);
     // The pause menu's Options items (interface 1.9), in the order added.
-    CHECK(mods::ui_pause_item_count() == 2);
+    CHECK(mods::ui_pause_item_count() == OPENRAC_UI_PAUSE_ITEMS_COMMANDO_MAX);  // two more past the first two (1.135)
     CHECK(
         mods::ui_pause_item(0) != nullptr && mods::ui_pause_item(0)->label == "Multiplayer"
         && mods::ui_pause_item(0)->page == 0
@@ -1599,7 +1599,8 @@ void game_ui_pages_reach_the_front_end(const fs::path& plugins) {
         mods::ui_pause_item(1) != nullptr && mods::ui_pause_item(1)->label == "Party"
         && mods::ui_pause_item(1)->page == 1
     );
-    CHECK(mods::ui_pause_item(2) == nullptr && mods::ui_pause_item(-1) == nullptr);
+    CHECK(mods::ui_pause_item(2) != nullptr && mods::ui_pause_item(2)->label == "Third" && mods::ui_pause_item(3) != nullptr
+          && mods::ui_pause_item(3)->label == "Fourth" && mods::ui_pause_item(4) == nullptr && mods::ui_pause_item(-1) == nullptr);
     const mods::UiPage* home = mods::ui_page(0);
     CHECK(home != nullptr && home->title == "Multiplayer" && home->items.size() == 4);
     CHECK(
