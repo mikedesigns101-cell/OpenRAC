@@ -19,8 +19,8 @@ Steps (each stops the run if it fails):
 6. No user name and no C:\\Users\\<user> path (ASCII or UTF-16) in the launcher's program, its copy and --salida.
 
 --exe-dir: the game build (openrac-rac2-ntsc.exe, openrac-shaders.dll and COMMIT.txt, whose first word is its
-commit in --port-repo). Default: the new engine validated for the next release, <proyecto>/build/commando-port/app-8b23c0cde
-(commit 8b23c0cde of openrac-cmd-app, branch commando/app: interface 1.135).
+commit in --port-repo). Default: the new engine validated for the next release, <proyecto>/build/commando-port/app-9c64e78e8
+(commit 9c64e78e8 of openrac-cmd-app, branch commando/app: interface 1.135).
 """
 import argparse
 import json
@@ -85,7 +85,7 @@ def main() -> int:
     a = ap.parse_args()
 
     proyecto = a.proyecto.resolve()
-    exe_dir = (a.exe_dir or proyecto / "build" / "commando-port" / "app-8b23c0cde").resolve()
+    exe_dir = (a.exe_dir or proyecto / "build" / "commando-port" / "app-9c64e78e8").resolve()
     port = (a.port_repo or proyecto / "openrac-cmd-app").resolve()
     exe_commit = (exe_dir / "COMMIT.txt").read_text(encoding="utf-8", errors="replace").split()[0]
     exe_commit = git(port, "rev-parse", "--short=9", exe_commit)
