@@ -255,6 +255,9 @@ hero_seq_import	hero	1.127	experimental
 glider_pad_add	world	1.127	experimental
 glider_pad_remove	world	1.127	experimental
 on_glider	world	1.127	experimental
+moby_xray	visuals	1.128	experimental
+world_to_screen	camera	1.128	experimental
+camera_lens	camera	1.128	experimental
 gui_draw	visuals	1.129	experimental
 gui_text_width	visuals	1.129	experimental
 help_box_show	visuals	1.129	experimental

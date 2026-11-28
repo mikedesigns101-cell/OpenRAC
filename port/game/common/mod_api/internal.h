@@ -857,6 +857,10 @@ int api_hero_seq_import(openrac_mod* mod, int level, int seq);
 int api_glider_pad_add(openrac_mod* mod, const openrac_glider_pad* pad);
 int api_glider_pad_remove(openrac_mod* mod, int pad);
 int api_on_glider(openrac_mod* mod, openrac_glider_fn fn, void* user);
+// A moby's silhouette through cover, a point on the screen and the drawn camera (1.128, xray.cpp).
+int api_moby_xray(openrac_mod* mod, std::uint32_t address, const openrac_moby_xray* xray);
+int api_world_to_screen(const float position[3], openrac_screen_point* out);
+int api_camera_lens(openrac_camera_lens* out);
 // A mod's interface with the game's own 2D and its loaded sounds (1.129, game_ui.cpp).
 int api_gui_draw(openrac_mod* mod, const openrac_gui_element* elements, int count);
 float api_gui_text_width(openrac_mod* mod, const char* text, std::uint32_t flags, float scale);
