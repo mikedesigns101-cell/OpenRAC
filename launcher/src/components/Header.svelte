@@ -10,6 +10,8 @@
   import { supports } from "$lib/capabilities";
   import { COMMANDO } from "$lib/commando";
   import { DISCORD_URL, SITE_URL } from "$lib/links";
+  import { NOTES_TEXT } from "$lib/releaseNotes";
+  import { releaseNotes } from "$lib/releaseNotes.svelte";
   import { channelName, updateLabel } from "$lib/updates";
 
   import commandoIcon from "../assets/commando-icon.png";
@@ -34,6 +36,16 @@
     { page: "mods", label: COMMANDO.on ? "Mod" : "Mods", icon: "edit" },
     ...(app.config?.developer && !COMMANDO.on
       ? [{ page: "develop" as Page, label: "Develop", icon: "terminal" as IconName }]
+      : []),
+    // OpenRAC: Commando's patch notes, every version's (pages/WhatsNew.svelte).
+    ...(COMMANDO.on
+      ? [
+          {
+            page: "notes" as Page,
+            label: NOTES_TEXT[releaseNotes.lang].tab,
+            icon: "spark" as IconName,
+          },
+        ]
       : []),
     { page: "settings", label: "Settings", icon: "gear" },
   ]);

@@ -11,6 +11,7 @@
   import Toasts from "$components/Toasts.svelte";
   import UpdateModal from "$components/UpdateModal.svelte";
   import WaveBackdrop from "$components/WaveBackdrop.svelte";
+  import WhatsNewModal from "$components/WhatsNewModal.svelte";
   import { errorText, onAndroid } from "$lib/api";
   import {
     app,
@@ -32,6 +33,7 @@
   import { lookForModUpdates } from "$lib/modUpdates.svelte";
   import { reduced, slide, slides } from "$lib/motion";
   import { applyPalette } from "$lib/palettes";
+  import { lookAfterUpdate } from "$lib/releaseNotes.svelte";
   import { shelfWave } from "$lib/shelfWave.svelte";
   import { applyAccent } from "$lib/themes";
 
@@ -53,10 +55,13 @@
   );
   const tasksPage = once(() => import("./pages/Tasks.svelte"));
   const developPage = once(() => import("./pages/Develop.svelte"));
+  // OpenRAC: Commando's patch notes (lib/releaseNotes.ts).
+  const notesPage = once(() => import("./pages/WhatsNew.svelte"));
   const lazyPages: Partial<Record<Page, () => Promise<unknown>>> = {
     mods: modsPage,
     tasks: tasksPage,
     develop: developPage,
+    notes: notesPage,
   };
   $effect(() => {
     const later = setTimeout(() => {
@@ -112,7 +117,8 @@
     mods: 2,
     tasks: 3,
     develop: 4,
-    settings: 5,
+    notes: 5,
+    settings: 6,
   };
   let page = $state<Page>(app.page);
   $effect(() => {
@@ -193,6 +199,8 @@
         else if (page) app.page = page;
         // ?update&modal=update: the update window open on the preview's update (mock.ts).
         if (params.get("modal") === "update") app.showUpdateModal = true;
+        // OpenRAC: Commando, the first start after an update: that version's notes, once.
+        if (COMMANDO.on) lookAfterUpdate(app.info?.version, !!app.config?.setupComplete);
         // The installed mods are looked at once a day, where they came from a link: what is found
         // is offered in one window and read by the Mods tab, so GitHub is not asked twice.
         // OpenRAC: Commando has none of the mod hub's (its one mod comes with it): no looks for
@@ -265,6 +273,7 @@
       {:else if page === "mods"}{#await modsPage() then loaded}<loaded.default />{/await}
       {:else if page === "tasks"}{#await tasksPage() then loaded}<loaded.default />{/await}
       {:else if page === "develop"}{#await developPage() then loaded}<loaded.default />{/await}
+      {:else if page === "notes"}{#await notesPage() then loaded}<loaded.default />{/await}
       {:else if page === "settings"}<Settings />
       {:else}<Library />
       {/if}
@@ -275,6 +284,7 @@
 <GameRunning />
 <Toasts />
 <UpdateModal />
+{#if COMMANDO.on}<WhatsNewModal />{/if}
 <ModUpdateModal />
 <ModSetReview />
 <DeepLinkInstall />

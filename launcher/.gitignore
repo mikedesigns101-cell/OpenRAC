@@ -5,6 +5,8 @@ node_modules/
 .yarn/cache/
 dist/
 target/
+# OpenRAC: Commando's release notes, copied in for each build (tools/commando/copiar_notas.py)
+src/assets/commando-notes/
 .svelte-check/
 # Tauri writes these when it builds. Its Android project is kept (OpenRAC's Kotlin, the game's
 # activity, the build settings); what a build puts into it is ignored by its own .gitignore files.

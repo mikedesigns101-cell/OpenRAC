@@ -31,6 +31,8 @@
   import { serverProblem } from "$lib/multiplayerServer";
   import { applyPalette, PALETTES } from "$lib/palettes";
   import { RAC3_SWITCH } from "$lib/rac3Gate";
+  import { NOTES_TEXT } from "$lib/releaseNotes";
+  import { releaseNotes } from "$lib/releaseNotes.svelte";
   import { tablist } from "$lib/tabs";
   import { applyAccent } from "$lib/themes";
   import { channelName, devBranches } from "$lib/updates";
@@ -740,6 +742,11 @@
           <button class="link" onclick={() => (app.showUpdateModal = true)}>Update</button
           >{:else if looked === "none"}· You have the latest ({app.info?.version ??
             ""}).{:else if looked === "failed"}· Could not check: {lookError}.{/if}
+        {#if COMMANDO.on}
+          · <button class="link" onclick={() => (app.page = "notes")}
+            >{NOTES_TEXT[releaseNotes.lang].tab}</button
+          >
+        {/if}
         {#if source && supports(app.info, "updates")}
           · <button class="link" onclick={() => void api.openUrl(source.page)}>Releases</button>
           {#if draft.developer}

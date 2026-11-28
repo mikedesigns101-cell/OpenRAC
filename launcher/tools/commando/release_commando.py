@@ -12,7 +12,9 @@ Steps (each stops the run if it fails):
    same commit): <worktree>/build/beta-release/OpenRAC Commando. Its own check says nothing from the disc.
 4. The launcher's copy of OpenRAC (preparar_copia.py) with that game build, that mod and the beta's notices.
    The mod's version has to be modVersion in src/lib/commando.ts (bundle_standalone.py refuses it otherwise).
-5. The signed installer, its .sig and latest.json (compilar.py) in --salida
+5. The release notes of main's beta/github/release-v*.md copied into the launcher (copiar_notas.py; the
+   notes of this version, release-v<version>.md, must be there), then the signed installer, its .sig and
+   latest.json (compilar.py) in --salida
    (default <proyecto>/build/launcher-commando/<version of tauri.conf.json>).
 6. No user name and no C:\\Users\\<user> path (ASCII or UTF-16) in the launcher's program, its copy and --salida.
 
@@ -124,9 +126,15 @@ def main() -> int:
          "--trabajo", wt / "build" / "launcher-trabajo", "--exe-dir", exe_dir,
          "--mod", beta / "mod" / "commando-protocol", "--licencias-port", beta / "licenses" / "openrac" / "licenses"])
 
-    # 5. The installer.
+    # 5. The release notes the launcher carries ("What's new": every version's, from main's beta/github,
+    #    this version's required), and the installer. Without --notas, latest.json gets this version's
+    #    "New in this build" part (what an older launcher's update window shows).
+    sys.path.insert(0, str(LAUNCHER / "tools" / "commando"))
+    import copiar_notas
+    propias = copiar_notas.copiar(wt / "beta" / "github", version)
+    notas = a.notas or copiar_notas.novedades(propias.read_text(encoding="utf-8"))
     run([a.python, "-X", "utf8", LAUNCHER / "tools" / "commando" / "compilar.py", "--clave", a.clave,
-         "--salida", salida, "--notas", a.notas])
+         "--salida", salida, "--notas", notas])
 
     # 6. Clean of this computer's user.
     ok = clean([LAUNCHER / "target" / "release" / "openrac-commando.exe",

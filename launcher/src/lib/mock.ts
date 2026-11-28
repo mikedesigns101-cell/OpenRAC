@@ -3298,7 +3298,8 @@ export async function mockCall(
   switch (command) {
     case "app_info":
       return delay<AppInfo>({
-        version: `${packageFile.version}-preview`,
+        // ?appversion=0.2.2: the launcher's version as another release's (OpenRAC: Commando's notes).
+        version: query.get("appversion") ?? `${packageFile.version}-preview`,
         platform,
         configFile: "~/.config/dev.openrac.launcher/launcher.json",
         // ?standalone shows an installed launcher's pages: no checkout, nothing to find.

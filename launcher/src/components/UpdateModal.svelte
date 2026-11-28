@@ -8,11 +8,52 @@
   // system failed is announced, with nothing to download until a fixed build or the next release.
   import { api, type AppInfo, onAndroid } from "$lib/api";
   import { app, saveConfig } from "$lib/app.svelte";
+  import { COMMANDO } from "$lib/commando";
   import { size } from "$lib/format";
   import { modal } from "$lib/portal";
+  import { NOTES_TEXT, notesBetween, noteState, type ReleaseNote as Note } from "$lib/releaseNotes";
+  import { loadReleaseNotes, releaseNotes } from "$lib/releaseNotes.svelte";
   import { channelName, installUpdate, putOffUpdate } from "$lib/updates";
 
   import Icon from "./Icon.svelte";
+  import ReleaseNote from "./ReleaseNote.svelte";
+
+  // OpenRAC: Commando: GitHub's notes asked for as the window opens (at most once an hour).
+  $effect(() => {
+    if (COMMANDO.on && app.showUpdateModal) void loadReleaseNotes();
+  });
+
+  /** The versions the update brings, newest first: the notes known of each, and the update's own
+   *  text for its version when its release's notes are not known yet. */
+  const coming = $derived.by<Note[]>(() => {
+    const update = app.update;
+
+    if (!COMMANDO.on || !update) return [];
+    const list = notesBetween(releaseNotes.list, app.info?.version ?? null, update.version);
+
+    if (list.some((n) => n.version === update.version) || !update.body) return list;
+
+    return [
+      {
+        version: update.version,
+        name: update.name,
+        date: update.publishedAt || null,
+        body: update.body,
+        bodyEs: null,
+        prerelease: false,
+        published: true,
+        url: null,
+      },
+      ...list,
+    ];
+  });
+
+  /** Every version's notes: the window steps aside (not put off) for the page. */
+  function allNotes() {
+    if (busy) return;
+    app.showUpdateModal = false;
+    app.page = "notes";
+  }
 
   let stage = $state<"idle" | "downloading" | "installing" | "ready" | "failed">("idle");
   let percent = $state(0);
@@ -139,7 +180,23 @@
           {/if}
         </div>
 
-        {#if update.body}
+        {#if COMMANDO.on && coming.length}
+          <!-- OpenRAC: Commando: the notes of every version between this one and the update
+               (lib/releaseNotes.ts), before anything is installed. -->
+          <div class="notes-box">
+            <div class="notes-head">
+              <h3>{NOTES_TEXT[releaseNotes.lang].title}</h3>
+              <button class="link" onclick={allNotes}
+                >{NOTES_TEXT[releaseNotes.lang].allNotes}</button
+              >
+            </div>
+            <div class="notes rich">
+              {#each coming as note (note.version)}
+                <ReleaseNote {note} state={noteState(note, app.info?.version ?? null)} compact />
+              {/each}
+            </div>
+          </div>
+        {:else if update.body}
           <div class="notes-box">
             <h3>What's new</h3>
             <pre class="notes">{update.body}</pre>
@@ -415,6 +472,33 @@
     white-space: pre-wrap;
     max-height: 180px;
     overflow-y: auto;
+  }
+
+  .notes.rich {
+    white-space: normal;
+    padding: 0;
+    background: none;
+    max-height: 260px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .notes-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .link {
+    border: 0;
+    background: none;
+    box-shadow: none;
+    padding: 0;
+    min-height: 0;
+    color: var(--amber);
+    font-size: 0.8125rem;
   }
 
   .progress-section {

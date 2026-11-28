@@ -46,7 +46,7 @@ import {
   type UpdateInfo,
 } from "./updates";
 
-export type Page = "library" | "game" | "mods" | "tasks" | "develop" | "settings";
+export type Page = "library" | "game" | "mods" | "tasks" | "develop" | "notes" | "settings";
 
 export interface BakeNotice {
   failure: BakeFailure;

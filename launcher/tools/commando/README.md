@@ -27,6 +27,24 @@ release that changes the mod raises its version** in two places at once:
 
 `tools/bundle_standalone.py --mod` refuses a mod whose version is not `modVersion`.
 
+## Patch notes ("What's new")
+
+The launcher's **What's new** tab (and the link in Settings → Updates) lists every release's notes,
+newest first. It reads them from GitHub's public releases of `OpenRAC-Commando` (the release's text
+is what it shows), keeps the last answer on the player's computer for offline, and carries its own
+copy in the installer: every `beta/github/release-v*.md` of the mod project (a Spanish text may sit
+beside one as `release-v<version>.es.md`). So, for each release:
+
+1. Write `beta/github/release-v<version>.md` in the mod project, on main, before building. Keep the
+   `## New in this build (...)` and `## Known issues` headings: the tab shows those parts and folds
+   the rest (install steps, reporting a bug) under "Full notes".
+2. `release_commando.py` copies them all into `launcher/src/assets/commando-notes/` (ignored by git)
+   and stops if this version's file is missing; built by hand, run
+   `python -X utf8 launcher/tools/commando/copiar_notas.py --origen <mod project>/beta/github --version <version>`
+   before `compilar.py`.
+3. Publish the release with that same file as its notes (`--notes-file`). Without `--notas`,
+   `latest.json` carries its "New in this build" part.
+
 ## One command (steps 2 to 5)
 
 With the versions raised and committed (step 1, and the mod's `version` on the project's main):
