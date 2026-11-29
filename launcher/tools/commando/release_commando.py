@@ -125,7 +125,10 @@ def main() -> int:
     # 4. The launcher's copy.
     run([a.python, "-X", "utf8", LAUNCHER / "tools" / "commando" / "preparar_copia.py", "--proyecto", wt,
          "--trabajo", wt / "build" / "launcher-trabajo", "--exe-dir", exe_dir,
-         "--mod", beta / "mod" / "commando-protocol", "--licencias-port", beta / "licenses" / "openrac" / "licenses"])
+         "--mod", beta / "mod" / "commando-protocol", "--licencias-port", beta / "licenses" / "openrac" / "licenses",
+         # The model builder of the SAME commit as the mod (it used to default to an old branch: the installer
+         # shipped old recipes).
+         "--constructor", main_commit])
 
     # 5. The release notes the launcher carries ("What's new": every version's, from main's beta/github,
     #    this version's required), and the installer. Without --notas, latest.json gets this version's
