@@ -30,3 +30,6 @@ func_L00_003A53E8	00	rac2-ntsc2	OpenRAC Commando's 1.135 (host/weapon_quiet.c, t
 func_L00_003D1D28	00	rac2-ntsc2	OpenRAC Commando's 1.135 (host/weapon_quiet.c, the Blitz Gun's flash hidden for a mod) is written for v1.01 alone
 func_00273318	boot	rac2-ntsc	OpenRAC Commando's 1.141 (host/hero_aim.c, the hero's gun's markers left out while a mod aims) is written for v1.01 alone
 func_L00_00324D18	00	rac2-ntsc	OpenRAC Commando's 1.140 (host/hero_aim.c, the hero's weapons aimed by a mod) is written for v1.01 alone
+func_003334B0	row	rac2-ntsc	the row names the decomp's C (func_003334B0, item_reward_trigger_update; the catalogue starts it at 0x003334F0); hostgen binds it at the catalogue's places, 0x003334F0 and each level's copy (tables/level_twins.tsv), which is the reward trigger every level runs
+func_00335118	row	rac2-pal	the row names the decomp's C (func_PAL_00335118, item_reward_trigger_update; the catalogue starts it at 0x00335150); hostgen binds it at the catalogue's places, 0x00335150 and each level's copy, which is the reward trigger every level runs
+func_003342A8	row	rac2-ntsc2	the row names the decomp's C (func_US2_003342A8, item_reward_trigger_update; the catalogue starts it at 0x003342E8); hostgen binds it at the catalogue's places, 0x003342E8 and each level's copy, which is the reward trigger every level runs
