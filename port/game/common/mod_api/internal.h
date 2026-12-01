@@ -881,5 +881,9 @@ int api_moby_play_anim(
     openrac_mod* mod, int slot, int seq, int frame, float blend_ticks, float speed, std::uint32_t flags
 );
 Prop* own_prop(const openrac_mod* mod, int id);
+// OpenRAC Commando's 1.136 and 1.138 (bench.cpp): the game's enemies brought into play told to the mods,
+// an enemy's health.
+int api_on_moby_born(openrac_mod* mod, openrac_moby_born_fn fn, void* user);
+int api_moby_health(int slot, float set, float* out);
 
 }  // namespace openrac::mods::detail

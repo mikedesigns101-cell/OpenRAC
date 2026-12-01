@@ -270,6 +270,37 @@ int add_edit(openrac_mod* mod, int kind, const openrac_level_edit* edit) {
     return OPENRAC_HOOK_OK;
 }
 
+// The mods told when the game brings an enemy into play (on_moby_born, 1.136), in the order they
+// asked; the game asks only while one is set (openrac_game_moby_born).
+struct BornWatch {
+    const openrac_mod* mod = nullptr;
+    openrac_moby_born_fn fn = nullptr;
+    void* user = nullptr;
+};
+std::vector<BornWatch> g_born;
+
+void game_moby_born(std::int32_t slot, std::int32_t oclass, int reason, std::int32_t creator, int times) {
+    // A moby the game made in a slot an override of a mod was set on (its class the same) is a new
+    // moby: the override was the one before's.
+    if (reason == OPENRAC_GAME_BORN_MADE) {
+        const std::lock_guard<std::mutex> lock(detail::g_props_lock);
+        detail::g_slot_models.erase(slot);
+    }
+    openrac_moby_born born{};
+    born.size = sizeof born;
+    born.slot = slot;
+    born.oclass = oclass;
+    born.reason = reason == OPENRAC_GAME_BORN_WAVE       ? OPENRAC_BORN_WAVE
+                  : reason == OPENRAC_GAME_BORN_RELEASED ? OPENRAC_BORN_RELEASED
+                                                         : OPENRAC_BORN_MADE;
+    born.creator = creator;
+    born.times = times;
+    const std::vector<BornWatch> watches = g_born;
+    for (const BornWatch& w : watches) {
+        w.fn(w.user, &born);
+    }
+}
+
 }  // namespace
 
 void bench_frame() {
@@ -284,6 +315,8 @@ void bench_reset() {
     g_solids.clear();
     g_edits.clear();
     g_edit_loads = 0;
+    g_born.clear();
+    openrac_game_moby_born = nullptr;
     const std::lock_guard<std::mutex> lock(g_tie_lock);
     g_moved_ties.clear();
 }
@@ -301,6 +334,30 @@ std::vector<std::pair<int, std::array<float, 12>>> moved_ties() {
 }
 
 namespace detail {
+
+int api_on_moby_born(openrac_mod* mod, openrac_moby_born_fn fn, void* user) {
+    if (mod == nullptr || fn == nullptr || mod != g_loading_mod) {
+        return OPENRAC_HOOK_TOO_LATE;
+    }
+    g_born.push_back({mod, fn, user});
+    openrac_game_moby_born = game_moby_born;
+    return OPENRAC_HOOK_OK;
+}
+
+int api_moby_health(int slot, float set, float* out) {
+    if (g_play == nullptr || g_play->moby_health == nullptr || !std::isfinite(set)) {
+        return OPENRAC_HOOK_UNKNOWN;
+    }
+    float v[2] = {};
+    if (g_play->moby_health(slot, set, v) != 0) {
+        return OPENRAC_HOOK_UNKNOWN;
+    }
+    if (out != nullptr) {
+        out[0] = v[0];
+        out[1] = v[1];
+    }
+    return OPENRAC_HOOK_OK;
+}
 
 int api_prop_solid(openrac_mod* mod, int id, const openrac_solid* solid) {
     if (mod == nullptr || g_play == nullptr || g_play->solid_set == nullptr || id < 0
@@ -388,7 +445,7 @@ int api_moby_create(openrac_mod* mod, const openrac_moby_create* create) {
         || g_play == nullptr || g_play->moby_create == nullptr || create->oclass < 0
         || !finite_n(create->position, 3) || !finite_n(create->rotation, 3)
         || !std::isfinite(create->scale) || create->scale < 0.0f
-        || (create->flags & ~0xFu) != 0 || !in_level(phase_now(&level))) {
+        || (create->flags & ~0x7Fu) != 0 || !in_level(phase_now(&level))) {
         return OPENRAC_HOOK_UNKNOWN;
     }
     const bool turned = create->rotation[0] != 0.0f || create->rotation[1] != 0.0f

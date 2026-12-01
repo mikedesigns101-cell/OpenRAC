@@ -539,7 +539,7 @@ static gaddr spawn_class(int k, const float to[3], gaddr own_pvars, int on_floor
     if (own_pvars == 0 && used >= SPAWN_MAX) {
         return 0;
     }
-    const gaddr m = func_0029EFD0(f->oclass);
+    const gaddr m = rac2_port_create(f->oclass);
     if (m == 0) {
         return 0;
     }

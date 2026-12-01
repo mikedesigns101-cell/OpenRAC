@@ -2609,6 +2609,35 @@ public:
       return m_api->weapon_flash_hide(m_handle, item, hide ? 1 : 0);
     }
 
+    bool has_on_moby_born() const {
+      return m_api->api_minor >= 136 &&
+             m_api->size >= offsetof(openrac_api, on_moby_born) + sizeof(void *);
+    }
+
+    // Since 1.136 (Going Commando): `fn` is called each time the game brings an enemy into play
+    // (openrac_moby_born: made by a spawner, sent into an arena's wave, let go by its pod), before
+    // the frame draws it. Only while the mod loads. Returns OPENRAC_HOOK_OK or _TOO_LATE.
+    int on_moby_born(openrac_moby_born_fn fn, void *user = nullptr) const {
+      if (!has_on_moby_born()) {
+        return OPENRAC_HOOK_UNKNOWN;
+      }
+      return m_api->on_moby_born(m_handle, fn, user);
+    }
+
+    bool has_moby_health() const {
+      return m_api->api_minor >= 138 &&
+             m_api->size >= offsetof(openrac_api, moby_health) + sizeof(void *);
+    }
+
+    // Since 1.138: the health of the live enemy in `slot` into out[0] and the one it started from
+    // into out[1]; `set` above 0 sets it first. Returns OPENRAC_HOOK_OK or _UNKNOWN.
+    int moby_health(int slot, float set = 0.0f, float out[2] = nullptr) const {
+      if (!has_moby_health()) {
+        return OPENRAC_HOOK_UNKNOWN;
+      }
+      return m_api->moby_health(slot, set, out);
+    }
+
     // Since 1.35 (documented for OpenRAC Commando's 1.134, any moby of Going Commando: enemies, the
     // weapon in the hero's hand, the hero): the pose of joints of the moby in `slot` set for this
     // tick, each joint's turn from its parent as the game stores it (glTF's quaternion with x, y and

@@ -645,6 +645,9 @@ gaddr func_0029EFD0(int oclass) {
     const gaddr m = func_0029EFD0__game(oclass);
     if (m != 0) {
         rac2_copy_slot_taken(m);
+        /* A moby the game makes in play (not the port's): told to the mods after its first update
+         * (moby_born.c, 1.136). */
+        rac2_born_created(m, updating);
     }
     /* A new moby in a slot: the look of the one before is not its own. */
     if (m != 0 && looks_ready) {
@@ -849,6 +852,9 @@ void func_L00_0032CF60(void) {
     /* The copies' squads lists hold only live copies (enemy_copies.h); the death trace's look. */
     rac2_copy_groups_tidy();
     rac2_death_trace_tick();
+    /* The mobys born since (moby_born.c, 1.136): an arena's member sent into a wave, a made one its
+     * owner drives. */
+    rac2_born_loop_start();
     GREF(int32_t, LOOP_TARGETS) = 0;
     GREF(gaddr, LOOP_HEAD) = 0;
     for (gaddr scan = GREF(gaddr, LOOP_TABLE); GREF(uint8_t, scan + MOBY_STATE) != 0xFF;
@@ -903,6 +909,9 @@ void func_L00_0032CF60(void) {
                 shot_died(s, updating_made);
             }
         }
+        /* Its first update run (a made moby), or an arena's controller or pod that may have sent
+         * one into a wave: the mods told before its cells and the frame's drawing. */
+        rac2_born_after_update(object);
         if ((GREF(uint16_t, object + MOBY_FLAGS) & FLAG_KEEP_MATRIX) == 0) {
             func_002A0F48(object);
         }

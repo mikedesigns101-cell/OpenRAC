@@ -272,3 +272,5 @@ moby_anim_info	world	1.134	experimental
 moby_play_anim	world	1.134	experimental
 gui_screen	visuals	1.135	experimental
 weapon_flash_hide	visuals	1.135	experimental
+on_moby_born	world	1.136	experimental
+moby_health	world	1.138	experimental

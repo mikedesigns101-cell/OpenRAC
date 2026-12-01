@@ -245,6 +245,8 @@ The members of `openrac_api` ([c-api.md](c-api.md)) grouped by what they do. The
 | `moby_edit` | 1.132 | experimental | part | yes | part |
 | `moby_anim_info` | 1.134 | experimental | no | yes | no |
 | `moby_play_anim` | 1.134 | experimental | no | yes | no |
+| `on_moby_born` | 1.136 | experimental | yes | yes | yes |
+| `moby_health` | 1.138 | experimental | no | yes | no |
 
 ## visuals
 

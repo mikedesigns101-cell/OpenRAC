@@ -162,6 +162,10 @@ int rac2_moby_transform(int32_t slot, uint32_t flags, const float rotation[3], f
 int rac2_moby_anim_info(int32_t slot, int seq, int32_t out[5], float* speed);
 int rac2_moby_play_anim(int32_t slot, int seq, int frame, float blend, float speed, uint32_t flags);
 void rac2_bench_tick(void);
+/* OpenRAC Commando's 1.136 and 1.138 (moby_born.c): the arenas' reserves watched once a frame, and an
+ * enemy's health. */
+void rac2_born_frame(void);
+int rac2_moby_health(int32_t slot, float set, float out[2]);
 void rac2_game_ui_probe_sprite(uint32_t element);
 void rac2_game_ui_probe_icon(int key, int index, int tex);
 void rac2_game_ui_probe_hud(int tex, int x, int y, int w, int h);

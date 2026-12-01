@@ -165,7 +165,7 @@ static gaddr solid_carrier(void) {
     if (hero == 0) {
         return 0;
     }
-    const gaddr m = func_0029EFD0(GREF(int16_t, hero + MOBY_OCLASS));
+    const gaddr m = rac2_port_create(GREF(int16_t, hero + MOBY_OCLASS));
     if (m == 0) {
         return 0;
     }
@@ -323,19 +323,49 @@ int rac2_solid_set(
 #define CREATE_ON_FLOOR 0x2u
 #define CREATE_FREE 0x4u
 #define CREATE_WAKE 0x8u
+/* 1.137: a scripted or listed placed moby, or a live spawned one (`like`), as the template of a
+ * detached copy (enemy_copies.h RAC2_COPY_ALLOW_*). */
+#define CREATE_SCRIPTED 0x10u
+#define CREATE_LISTED 0x20u
+#define CREATE_LIVE 0x40u
 
 /* The first placed live moby of `oclass` the copies may take (any kind), 0 for none; *why the
  * first refusal seen. */
-static gaddr template_of(const rac2_moby_table* t, int32_t oclass, int* why) {
+static uint32_t allow_of(uint32_t flags) {
+    return ((flags & CREATE_SCRIPTED) != 0 ? RAC2_COPY_ALLOW_SCRIPTED : 0u)
+           | ((flags & CREATE_LISTED) != 0 ? RAC2_COPY_ALLOW_LISTED : 0u)
+           | ((flags & CREATE_LIVE) != 0 ? RAC2_COPY_ALLOW_LIVE : 0u);
+}
+
+/* Whether a placed moby's verdict lets it be a template with `allow` (1.137). */
+static int may_template(int verdict, uint32_t allow) {
+    return verdict == RAC2_COPY_OK
+           || (verdict == RAC2_COPY_SCRIPTED && (allow & RAC2_COPY_ALLOW_SCRIPTED) != 0)
+           || (verdict == RAC2_COPY_LISTED && (allow & RAC2_COPY_ALLOW_LISTED) != 0);
+}
+
+static gaddr template_of(const rac2_moby_table* t, int32_t oclass, int* why, uint32_t allow) {
     *why = CREATE_NO_TEMPLATE;
-    for (gaddr m = t->base; m < t->dynamic; m += MOBY_SIZE) {
-        if (GREF(uint8_t, m + MOBY_STATE) >= 0x80u || GREF(int16_t, m + MOBY_OCLASS) != oclass) {
-            continue;
+    /* A copyable one first; then, with `allow`, a scripted or listed one; then a live spawned one. */
+    for (int pass = 0; pass < (allow != 0 ? 2 : 1); ++pass) {
+        for (gaddr m = t->base; m < t->dynamic; m += MOBY_SIZE) {
+            if (GREF(uint8_t, m + MOBY_STATE) >= 0x80u || GREF(int16_t, m + MOBY_OCLASS) != oclass) {
+                continue;
+            }
+            const int verdict = rac2_copy_check_any(t, m);
+            if (pass == 0 ? verdict == RAC2_COPY_OK : may_template(verdict, allow)) {
+                return m;
+            }
+            *why = CREATE_NOT_COPYABLE;
         }
-        if (rac2_copy_check_any(t, m) == RAC2_COPY_OK) {
-            return m;
+    }
+    if ((allow & RAC2_COPY_ALLOW_LIVE) != 0) {
+        for (gaddr m = t->dynamic; m < t->end && GREF(uint8_t, m + MOBY_STATE) != 0xFFu; m += MOBY_SIZE) {
+            if (GREF(uint8_t, m + MOBY_STATE) < 0x80u && GREF(int16_t, m + MOBY_OCLASS) == oclass
+                && !rac2_copy_is(m)) {
+                return m;
+            }
         }
-        *why = CREATE_NOT_COPYABLE;
     }
     return 0;
 }
@@ -356,24 +386,26 @@ int32_t rac2_moby_create(
     gaddr m = 0;
     int why = CREATE_NO_TEMPLATE;
     gaddr tmpl = 0;
+    const uint32_t allow = allow_of(flags);
     if (like >= 0) {
         tmpl = live_slot(like);
-        if (tmpl == 0 || tmpl >= t.dynamic || GREF(int16_t, tmpl + MOBY_OCLASS) != oclass) {
+        if (tmpl == 0 || GREF(int16_t, tmpl + MOBY_OCLASS) != oclass
+            || (tmpl >= t.dynamic && (allow & RAC2_COPY_ALLOW_LIVE) == 0)) {
             return CREATE_NO_TEMPLATE;
         }
-        if (rac2_copy_check_any(&t, tmpl) != RAC2_COPY_OK) {
+        if (tmpl < t.dynamic && !may_template(rac2_copy_check_any(&t, tmpl), allow)) {
             return CREATE_NOT_COPYABLE;
         }
     } else {
-        tmpl = template_of(&t, oclass, &why);
+        tmpl = template_of(&t, oclass, &why, allow);
     }
     if (tmpl != 0) {
-        m = rac2_copy_make_at(&t, tmpl);
+        m = allow != 0 ? rac2_copy_make_forced(&t, tmpl, allow) : rac2_copy_make_at(&t, tmpl);
         if (m == 0) {
             return CREATE_NO_ROOM;
         }
     } else if ((flags & CREATE_BARE) != 0) {
-        m = func_0029EFD0(oclass);
+        m = rac2_port_create(oclass);
         if (m == 0) {
             return CREATE_NO_ROOM;
         }

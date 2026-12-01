@@ -102,6 +102,32 @@ int rac2_copy_check_any(const rac2_moby_table* table, gaddr moby);
  * move (rac2_moby_relocate): its address, or 0 (no room in the pool or the copies' room). */
 gaddr rac2_copy_make_at(const rac2_moby_table* table, gaddr moby);
 
+/* What rac2_copy_make_forced may take as a template (OpenRAC Commando's 1.137, moby_create's
+ * OPENRAC_CREATE_SCRIPTED, _LISTED and _LIVE): a scripted placed moby, one of a listed class, or a
+ * live spawned one. Such a copy is detached: on no group's list (+0x21 none), so no squad, wave or
+ * door counts it. */
+#define RAC2_COPY_ALLOW_SCRIPTED 0x1u
+#define RAC2_COPY_ALLOW_LISTED 0x2u
+#define RAC2_COPY_ALLOW_LIVE 0x4u
+
+/* rac2_copy_make_at with `allow`: its address, or 0. */
+gaddr rac2_copy_make_forced(const rac2_moby_table* table, gaddr moby, uint32_t allow);
+
+/* The arena (rac2_copy_arenas' row + 1, 0 none) whose reserve the live moby at `moby` is in, a
+ * placed member or a copy of one, its reserve's state in *dormant, its pod's in *held and the arena's controller's and
+ * pods' classes in keys[0..1]. */
+int rac2_copy_arena_of(gaddr moby, uint8_t* dormant, uint8_t* held, int16_t keys[2]);
+
+/* moby_born.c (1.136): up while the port makes a moby through CreateMoby (copies, solids, a mod's
+ * mobys), which is then not told as born; and the moments it watches. */
+extern int rac2_port_creating;
+/* CreateMoby for the port itself (not told as born). */
+gaddr rac2_port_create(int oclass);
+void rac2_born_created(gaddr moby, gaddr creator);
+void rac2_born_copy_made(gaddr moby);
+void rac2_born_loop_start(void);
+void rac2_born_after_update(gaddr object);
+
 /* The `i`-th copy of this load (0 past the last), alive or not, and its original in *orig. */
 gaddr rac2_copy_at(int i, gaddr* orig);
 

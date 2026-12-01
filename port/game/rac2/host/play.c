@@ -656,7 +656,7 @@ static gaddr figure_spawn(void) {
     }
     const int32_t oclass = GREF(int16_t, hero + MOBY_OCLASS);
     /* No room in the level's pool: no figure. */
-    const gaddr moby = func_0029EFD0(oclass);
+    const gaddr moby = rac2_port_create(oclass);
     if (moby == 0) {
         return 0;
     }
@@ -914,7 +914,7 @@ static int32_t moby_spawn(int32_t oclass) {
     if (!in_level() || oclass < 0 || hero_moby() == 0) {
         return -1;
     }
-    const gaddr m = func_0029EFD0(oclass);
+    const gaddr m = rac2_port_create(oclass);
     if (m == 0) {
         return -1;
     }
@@ -1089,6 +1089,7 @@ void rac2_play_frame(void) {
     play_trace();
     rac2_game_ui_tick();
     rac2_bench_tick();
+    rac2_born_frame();
 }
 
 static openrac_game_play play = {
@@ -1180,6 +1181,7 @@ static openrac_game_play play = {
     .moby_sound_stop = rac2_moby_sound_stop,
     .gui_screen = rac2_gui_screen,
     .weapon_flash_hide = rac2_weapon_flash_hide,
+    .moby_health = rac2_moby_health,
 };
 
 void rac2_install_play(void) {

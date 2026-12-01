@@ -192,9 +192,13 @@ extern "C" {
  * while a mod draws a shot of its own (gui_screen, weapon_flash_hide), and up to four
  * items on the pause menu's Options page (OPENRAC_UI_PAUSE_ITEMS_COMMANDO_MAX); on Going
  * Commando a moby's joints read as the frame draws them (moby_joint_position,
- * moby_joint_frame: the hero's too) and its own sounds played (moby_sound_play).
+ * moby_joint_frame: the hero's too) and its own sounds played (moby_sound_play), and for every enemy
+ * of the game as a Commando: 1.136 the enemies the game brings into play told before they are drawn
+ * (on_moby_born, openrac_moby_born), 1.137 moby_create's copies of scripted, listed and spawned
+ * templates (OPENRAC_CREATE_SCRIPTED, _LISTED, _LIVE), and 1.138 an enemy's health read and set
+ * (moby_health).
  */
-#define OPENRAC_MOD_API_MINOR 135
+#define OPENRAC_MOD_API_MINOR 138
 
 /* OpenRAC Commando's block of minors: the last minor it shares with OpenRAC's interface, and its
  * own first. OpenRAC Commando (the fork mikedesigns101-cell/OpenRAC) shares OpenRAC's interface up
@@ -2519,6 +2523,17 @@ typedef struct openrac_moby_create {
 #define OPENRAC_CREATE_FREE 0x4u
 /* ...started at once if it waits (OPENRAC_RELOCATE_WAKE). Since 1.131. */
 #define OPENRAC_CREATE_WAKE 0x8u
+/* openrac_moby_create.flags: a template the port would not copy may be taken (OpenRAC Commando's
+ * 1.137): a scripted placed moby (a set piece's member, one the level's data names: a wave's, a
+ * door's count), one of a class of the port's list (OPENRAC_CREATE_LISTED: bosses, turrets, the
+ * crystal fields' creatures), or a live moby the game made (OPENRAC_CREATE_LIVE: a spawner's; `like`
+ * its slot, or -1 for the first live one of the class). The copy is detached: on no group's list,
+ * so no squad, wave or door counts it, and it keeps its template's own data (what its pvars name).
+ * Whether a class runs right that way is the class's: see the SDK's bench guide for those checked.
+ * Since 1.137. */
+#define OPENRAC_CREATE_SCRIPTED 0x10u
+#define OPENRAC_CREATE_LISTED 0x20u
+#define OPENRAC_CREATE_LIVE 0x40u
 /* moby_create's answers past a slot: the class is not loaded in this level; no placed moby of the
  * class to copy (and no OPENRAC_CREATE_BARE); the placed ones may not be copied (scripted: a
  * group's, named by the level's data; or listed: bosses, turrets, spawners); no free slot or no
@@ -2585,6 +2600,34 @@ typedef struct openrac_moby_anim {
 /* ...nothing started: the mod's kept seq let go. Since 1.134. */
 #define OPENRAC_MOBY_ANIM_RELEASE 0x2u
 
+/* An enemy the game brought into play while a level runs (openrac_api.on_moby_born), told before
+ * the frame draws it. Since 1.136. */
+typedef struct openrac_moby_born {
+    /* sizeof(openrac_moby_born), set by the port. */
+    uint32_t size;
+    int32_t slot;
+    int32_t oclass;
+    /* OPENRAC_BORN_*. */
+    int32_t reason;
+    /* OPENRAC_BORN_MADE: the slot of the moby whose update made it (a spawner, a controller), -1 for
+     * a level's script. -1 for OPENRAC_BORN_WAVE. */
+    int32_t creator;
+    /* The times this moby was born in this load of the level (1 the first; an arena's member beaten
+     * goes back to the reserve and is born again in a later wave). */
+    int32_t times;
+} openrac_moby_born;
+
+/* openrac_moby_born.reason: made by the game (CreateMoby: a spawner's wave, reinforcements, the
+ * parts an enemy makes), told after its first update; or one of an arena's reserve sent into a wave
+ * (Maktar's), told as it leaves the reserve for the pod that carries it in (its look then), and
+ * told again, OPENRAC_BORN_RELEASED, as the pod lets it go into the fight: the class's own setup has
+ * just given it its health (Maktar's gladiators: armed_enemy_setup), so health set before is lost.
+ * A RELEASED birth leaves 	imes as the WAVE one made it. Since 1.136. */
+#define OPENRAC_BORN_MADE 1
+#define OPENRAC_BORN_WAVE 2
+#define OPENRAC_BORN_RELEASED 3
+
+typedef void (*openrac_moby_born_fn)(void* user, const openrac_moby_born* born);
 /* What happened at one of the mod's pads (openrac_api.on_glider): which, and where the hero (or the
  * glider) was. Since 1.127. */
 typedef struct openrac_glider_event {
@@ -4494,6 +4537,20 @@ typedef struct openrac_api {
      * OPENRAC_HOOK_OK, or OPENRAC_HOOK_UNKNOWN (an item without it, a game without it). Since
      * 1.135. */
     int (*weapon_flash_hide)(openrac_mod* mod, int item, int hide);
+    /* Calls `fn` each time the game brings an enemy into play while a level runs (openrac_moby_born):
+     * one it makes (a spawner's, reinforcements; not the port's or a mod's own: moby_create,
+     * moby_copy) after its first update, and one of an arena's reserve as it is sent into a wave;
+     * before the frame draws it, so what the mod sets then (its look: moby_model_slot, prop_attach;
+     * its health: moby_health; its scale) is what the player sees first. Leave its class, its state
+     * and its owner as they are: the wave or script that brought it counts it by them. Only while
+     * the mod loads. Returns OPENRAC_HOOK_OK, or OPENRAC_HOOK_TOO_LATE. Going Commando; the other
+     * games never call it. Since 1.136. */
+    int (*on_moby_born)(openrac_mod* mod, openrac_moby_born_fn fn, void* user);
+    /* The health of the live enemy in `slot` into out[0] and the health it started with into out[1]
+     * (both after the challenge mode's multiplier); `set` above 0 sets both first (0 leaves them).
+     * Returns OPENRAC_HOOK_OK, or OPENRAC_HOOK_UNKNOWN (no enemy there, no health block in its own
+     * pvars, a game without it). Since 1.138. */
+    int (*moby_health)(int slot, float set, float* out);
 } openrac_api;
 
 /* ------------------------------------------------------------------------------------------ *

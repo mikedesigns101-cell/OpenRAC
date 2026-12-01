@@ -1112,7 +1112,23 @@ typedef struct openrac_game_play {
      * -1 for an item without it. NULLs for a game without them. */
     int (*gui_screen)(void);
     int (*weapon_flash_hide)(int item, int hide);
+    /* OpenRAC Commando's 1.138 (Going Commando: rac2/host/moby_born.c). moby_health reads into
+     * out[2] the health of the live enemy in `slot` and the health it started with; `set` above 0
+     * sets both first: 0, or -1 (no enemy there, no health block of its own). NULL for a game
+     * without it. */
+    int (*moby_health)(int32_t slot, float set, float out[2]);
 } openrac_game_play;
+
+/* Set by the mods' layer (OpenRAC Commando's 1.136), called by the game when it brings an enemy into
+ * play while a level runs, before the frame draws it: one it made (OPENRAC_GAME_BORN_MADE: a
+ * spawner's, reinforcements; `creator` the slot of the moby whose update made it, -1 a script's),
+ * after its first update; or one of an arena's reserve sent into a wave (OPENRAC_GAME_BORN_WAVE, as
+ * its pod takes it; OPENRAC_GAME_BORN_RELEASED as the pod lets it go into the fight),
+ * `times` the times this moby was born this load. NULL: no mod asked (the game notes nothing). */
+#define OPENRAC_GAME_BORN_MADE 1
+#define OPENRAC_GAME_BORN_WAVE 2
+#define OPENRAC_GAME_BORN_RELEASED 3
+extern void (*openrac_game_moby_born)(int32_t slot, int32_t oclass, int reason, int32_t creator, int times);
 
 /* Set by the mods' layer (interface 1.125), called by the game each time the hero's state starts an
  * animation (Going Commando: set_hero_animation): the seq to start instead of `seq` (key `frame`,

@@ -1196,6 +1196,8 @@ void fill_api(const Host& host) {
     g_api.tie_edit = api_tie_edit;
     g_api.moby_anim_info = api_moby_anim_info;
     g_api.moby_play_anim = api_moby_play_anim;
+    g_api.on_moby_born = api_on_moby_born;
+    g_api.moby_health = api_moby_health;
     g_api.gui_screen = api_gui_screen;
     g_api.weapon_flash_hide = api_weapon_flash_hide;
     g_api.moby_skin_at = api_moby_skin_at;

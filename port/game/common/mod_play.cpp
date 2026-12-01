@@ -38,6 +38,8 @@
 // The game's calls into the mods' world (game_host.h), set while mods are loaded.
 int (*openrac_game_moby_update)(std::int32_t slot, int phase) = nullptr;
 int (*openrac_game_metal_detect)(std::int32_t slot, std::int32_t key) = nullptr;
+// Set while a mod listens for births (on_moby_born, OpenRAC Commando's 1.136; mod_api/bench.cpp).
+void (*openrac_game_moby_born)(std::int32_t slot, std::int32_t oclass, int reason, std::int32_t creator, int times) = nullptr;
 void (*openrac_game_weapon_fired)(const openrac_game_weapon_shot* shot) = nullptr;
 void (*openrac_game_shot_ended)(const openrac_game_shot_end* end) = nullptr;
 int (*openrac_game_moby_look)(gaddr moby, std::int32_t item) = nullptr;

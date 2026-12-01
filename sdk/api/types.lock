@@ -254,6 +254,13 @@ openrac_moby_anim	playable	12	int32_t
 openrac_moby_anim	seq	16	int32_t
 openrac_moby_anim	frame	20	int32_t
 openrac_moby_anim	speed	24	float
+openrac_moby_born	(size)	24	-
+openrac_moby_born	size	0	uint32_t
+openrac_moby_born	slot	4	int32_t
+openrac_moby_born	oclass	8	int32_t
+openrac_moby_born	reason	12	int32_t
+openrac_moby_born	creator	16	int32_t
+openrac_moby_born	times	20	int32_t
 openrac_moby_create	(size)	44	-
 openrac_moby_create	size	0	uint32_t
 openrac_moby_create	oclass	4	int32_t
@@ -612,6 +619,7 @@ openrac_hero_anim_fn	(typedef)	-	int (*)(void *, const openrac_hero_anim_request
 openrac_hit_fn	(typedef)	-	int (*)(void *, const openrac_hit *)
 openrac_menu_fn	(typedef)	-	int (*)(void *, const openrac_menu_frame *)
 openrac_metal_detect_fn	(typedef)	-	int (*)(void *, int, int)
+openrac_moby_born_fn	(typedef)	-	void (*)(void *, const openrac_moby_born *)
 openrac_moby_update_fn	(typedef)	-	int (*)(void *, int, int)
 openrac_mod	(typedef)	-	struct openrac_mod
 openrac_mod_load_fn	(typedef)	-	int (*)(const openrac_api *, openrac_mod *)
