@@ -270,3 +270,4 @@
 268	moby_play_anim	2128	int (*)(openrac_mod *, int, int, int, float, float, uint32_t)
 269	gui_screen	2136	int (*)(void)
 270	weapon_flash_hide	2144	int (*)(openrac_mod *, int, int)
+271	hero_aim_set	2152	int (*)(openrac_mod *, const openrac_hero_aim *)

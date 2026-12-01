@@ -28,3 +28,4 @@ func_L13_0041CD18	row	rac2-ntsc	The catalogue anchors this function eight bytes 
 func_L00_00375718	00	rac2-ntsc	OpenRAC Commando's 1.135 (host/game_ui.c, the mods' 2D on the vendor's screen) is written for v1.01 alone
 func_L00_003A53E8	00	rac2-ntsc2	OpenRAC Commando's 1.135 (host/weapon_quiet.c, the Blitz Gun's flash hidden for a mod) is written for v1.01 alone
 func_L00_003D1D28	00	rac2-ntsc2	OpenRAC Commando's 1.135 (host/weapon_quiet.c, the Blitz Gun's flash hidden for a mod) is written for v1.01 alone
+func_L00_00324D18	00	rac2-ntsc	OpenRAC Commando's 1.140 (host/hero_aim.c, the hero's weapons aimed by a mod) is written for v1.01 alone

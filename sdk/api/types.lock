@@ -152,6 +152,11 @@ openrac_help_box	flags	4	uint32_t
 openrac_help_box	y	8	int32_t
 openrac_help_box	ticks	12	int32_t
 openrac_help_box	text	16	char[256]
+openrac_hero_aim	(size)	24	-
+openrac_hero_aim	size	0	uint32_t
+openrac_hero_aim	flags	4	uint32_t
+openrac_hero_aim	point	8	float[3]
+openrac_hero_aim	target	20	int32_t
 openrac_hero_anim_request	(size)	20	-
 openrac_hero_anim_request	size	0	uint32_t
 openrac_hero_anim_request	seq	4	int32_t

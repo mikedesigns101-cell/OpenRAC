@@ -1112,6 +1112,11 @@ typedef struct openrac_game_play {
      * -1 for an item without it. NULLs for a game without them. */
     int (*gui_screen)(void);
     int (*weapon_flash_hide)(int item, int hide);
+    /* OpenRAC Commando's 1.140 (Going Commando: rac2/host/hero_aim.c). hero_aim_set aims the hero's
+     * weapons for a mod: the point his shots with no target fly at and the moby slot his weapons' own
+     * lock takes (-1 none), until it is called with `on` 0 or the level goes. 1, or 0 outside a level.
+     * NULL for a game without it. */
+    int (*hero_aim_set)(int on, const float point[3], int32_t target_slot);
 } openrac_game_play;
 
 /* Set by the mods' layer (interface 1.125), called by the game each time the hero's state starts an
