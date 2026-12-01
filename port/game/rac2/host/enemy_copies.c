@@ -155,6 +155,8 @@
  * bytes each, and a later challenge mode's Swarm three copies of each: 192 KB ran out there), the
  * pool's slots kept free, the copies of one load at most. */
 #define PVARS_MAX 0x800u
+/* The largest pvars a detached copy (1.137) takes: Smolg's 2345 and 3019 have more than PVARS_MAX. */
+#define PVARS_DETACHED_MAX 0x2000u
 #define ROOM_BYTES 0x180000u
 #define RESERVE 128
 #define COPIES_MAX 4096
@@ -565,8 +567,17 @@ static int8_t judge(
         return RAC2_COPY_NOT_ENEMY;
     }
     const int16_t uid = GREF(int16_t, m + MOBY_UID);
-    if (uid < 0 || uid >= UID_MAX || (GREF(uint8_t, m + MOBY_REWARD) & 0x80u) != 0
-        || record_of_uid[uid] < 0) {
+    if (uid < 0 || uid >= UID_MAX || record_of_uid[uid] < 0) {
+        return RAC2_COPY_NOT_PLACED;
+    }
+    if ((GREF(uint8_t, m + MOBY_REWARD) & 0x80u) != 0) {
+        /* Placed with no reward: its block still noted (never a stale file), for a detached copy
+         * (1.137, OPENRAC_CREATE_SCRIPTED), which drops nothing either. */
+        const int32_t kb = GREF(int32_t, record_at[uid] + RECORD_PVARS);
+        if (kb >= 0 && kb < BLOBS_MAX
+            && GREF(gaddr, blobs + BLOB_BYTES * (uint32_t)kb) == GREF(gaddr, m + MOBY_PVARS)) {
+            *blob = (int16_t)kb;
+        }
         return RAC2_COPY_NOT_PLACED;
     }
     /* The record's block is the moby's pvars while the file is the one loaded. */
@@ -656,7 +667,7 @@ static int scanned(const rac2_moby_table* t) {
         const int16_t full_blob = scan.any_blob[s] >= 0 ? scan.any_blob[s] : scan.blob[s];
         if (full_blob >= 0) {
             const uint32_t z = GREF(uint32_t, blobs + BLOB_BYTES * (uint32_t)full_blob + 4u);
-            scan.full_size[s] = (uint16_t)(z <= PVARS_MAX ? z : 0);
+            scan.full_size[s] = (uint16_t)(z <= PVARS_DETACHED_MAX ? z : 0);
         }
         const int16_t uid = GREF(int16_t, m + MOBY_UID);
         if (scan.verdict[s] == RAC2_COPY_OK && uid >= 0 && uid < UID_MAX
@@ -670,7 +681,7 @@ static int scanned(const rac2_moby_table* t) {
                           && q < inner + 8u * LIST_MAX && scan.inner_count < INNER_MAX;
          q += 8) {
         const int32_t k = GREF(int32_t, q), off = GREF(int32_t, q + 4);
-        if (k < BLOBS_MAX && off >= 0 && off < (int32_t)PVARS_MAX) {
+        if (k < BLOBS_MAX && off >= 0 && off < (int32_t)PVARS_DETACHED_MAX) {
             scan.inner_blob[scan.inner_count] = (int16_t)k;
             scan.inner_offset[scan.inner_count] = (uint16_t)off;
             ++scan.inner_count;
@@ -1547,7 +1558,11 @@ static gaddr copy_make(
      * 0x80 bytes of pvars, no record of the level's. */
     const int live = verdict == RAC2_COPY_NOT_PLACED && (allow & RAC2_COPY_ALLOW_LIVE) != 0
                      && orig >= t->dynamic && live_moby(t, orig) && scanned(t);
-    const int detached = live || (verdict == RAC2_COPY_SCRIPTED && (allow & RAC2_COPY_ALLOW_SCRIPTED))
+    /* A placed one with no reward (the level's file names no drop for it): detached too. */
+    const int unrewarded = verdict == RAC2_COPY_NOT_PLACED && (allow & RAC2_COPY_ALLOW_SCRIPTED) != 0
+                           && orig >= t->base && orig < t->dynamic && live_moby(t, orig) && scanned(t);
+    const int detached = live || unrewarded
+                         || (verdict == RAC2_COPY_SCRIPTED && (allow & RAC2_COPY_ALLOW_SCRIPTED))
                          || (verdict == RAC2_COPY_LISTED && (allow & RAC2_COPY_ALLOW_LISTED));
     if (verdict != RAC2_COPY_OK && !detached) {
         return 0;

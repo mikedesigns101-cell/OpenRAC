@@ -341,6 +341,7 @@ static uint32_t allow_of(uint32_t flags) {
 static int may_template(int verdict, uint32_t allow) {
     return verdict == RAC2_COPY_OK
            || (verdict == RAC2_COPY_SCRIPTED && (allow & RAC2_COPY_ALLOW_SCRIPTED) != 0)
+           || (verdict == RAC2_COPY_NOT_PLACED && (allow & RAC2_COPY_ALLOW_SCRIPTED) != 0)
            || (verdict == RAC2_COPY_LISTED && (allow & RAC2_COPY_ALLOW_LISTED) != 0);
 }
 

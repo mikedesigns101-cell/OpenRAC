@@ -173,6 +173,41 @@ static void deliver_made(int32_t slot) {
     tell(slot, m, OPENRAC_GAME_BORN_MADE, born.creator[slot]);
 }
 
+/* Arenas whose reserves are only watched for births (no copies of their members: enemy_copies.c's
+ * rac2_copy_arenas has their pods' layout, these do not). Joba's (src/levels/11_joba): its controller,
+ * class 3466 (arena_controller_update, func_L11_0043E1A0), wakes the first member of a class in
+ * state 1 on the group its pvars' +0xC0 names (arena_activate_fighter_of_class, func_L11_00440790)
+ * and hands it to a squad slot's pod (moby_attach_child_first_free_slot: state 2) or starts it at
+ * once (arena_place_and_start_fighter: the class's own init). Its six fighter classes are placed in
+ * that group only. */
+static const struct {
+    int16_t controller;
+    uint8_t dormant, held;
+    int16_t members[6];
+} born_arenas[] = {
+    {3466, 1, 2, {3575, 3535, 3572, 3480, 3577, 3383}},
+};
+
+/* The row of born_arenas whose member `oclass` is, its controller live in the level; -1 none. */
+static int born_arena_row(gaddr base, gaddr dynamic, int16_t oclass) {
+    for (unsigned r = 0; r < sizeof born_arenas / sizeof born_arenas[0]; ++r) {
+        int member = 0;
+        for (unsigned k = 0; k < 6; ++k) {
+            member |= born_arenas[r].members[k] == oclass;
+        }
+        if (!member) {
+            continue;
+        }
+        for (gaddr c = base; c < dynamic; c += MOBY_SIZE) {
+            if (GREF(uint8_t, c + MOBY_STATE) < 0x80u
+                && GREF(int16_t, c + MOBY_OCLASS) == born_arenas[r].controller) {
+                return (int)r;
+            }
+        }
+    }
+    return -1;
+}
+
 /* The arenas' reserves of this load (their members and copies), found once the scan holds. */
 static void find_members(void) {
     if (born.members_found) {
@@ -186,8 +221,17 @@ static void find_members(void) {
     for (gaddr m = base; m < end && GREF(uint8_t, m + MOBY_STATE) != 0xFFu; m += MOBY_SIZE) {
         uint8_t dormant = 0, held = 0;
         int16_t keys[2];
-        if (GREF(uint8_t, m + MOBY_STATE) >= 0x80u || rac2_copy_arena_of(m, &dormant, &held, keys) <= 0) {
+        if (GREF(uint8_t, m + MOBY_STATE) >= 0x80u) {
             continue;
+        }
+        if (rac2_copy_arena_of(m, &dormant, &held, keys) <= 0) {
+            const int r = m < dynamic ? born_arena_row(base, dynamic, GREF(int16_t, m + MOBY_OCLASS)) : -1;
+            if (r < 0) {
+                continue;
+            }
+            dormant = born_arenas[r].dormant;
+            held = born_arenas[r].held;
+            keys[0] = keys[1] = born_arenas[r].controller;
         }
         any = 1;
         for (int k = 0; k < 2; ++k) {

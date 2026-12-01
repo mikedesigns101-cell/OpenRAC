@@ -1,4 +1,4 @@
-# A level editor's recipes in the game (OpenRAC Commando 1.130 to 1.134)
+# A level editor's recipes in the game (OpenRAC Commando 1.130 to 1.138)
 
 Native mods, Going Commando (NTSC-U v1.01) only. These calls give a level editor's recipe (CommandoBench's
 maps and animations) a real effect in the game: props that are floor and wall, mobys of the level's classes
@@ -117,3 +117,90 @@ with (its animation, the mods' joint offsets and poses), its place `+0x10`, its 
 `+0xC0`, as the game's own `moby_transform_joint_to_world` makes a joint's place. Any moby, the hero too (111
 joints). Checked in Maktar (`OPENRAC_JOINT_CHECK=1`, rac2/host/game_ui.c): the Lancer in the hero's hand (class
 1490, a moby the game puts at his hand) was 0.0000 units from the hero's joint 56, the palm, in every reading.
+
+## Every enemy as a Commando (1.136 to 1.138)
+
+Three calls let a mod turn any enemy of the game into one of its own, the ones the game makes while the level
+runs too. Guards: `has_on_moby_born`, `has_moby_health`; the new `moby_create` flags need `api_minor >= 137`.
+
+### Enemies the game brings into play (`on_moby_born`, 1.136)
+
+```cpp
+static void born(void*, const openrac_moby_born* b) {
+    if (b->reason == OPENRAC_BORN_WAVE)     { /* its look: moby_model_slot, prop_attach, layers */ }
+    if (b->reason == OPENRAC_BORN_RELEASED) { mod.moby_health(b->slot, 7.0f); }
+    if (b->reason == OPENRAC_BORN_MADE)     { /* a spawner's or a script's: look and health at once */ }
+}
+// in openrac_mod_load:
+if (mod.has_on_moby_born()) mod.on_moby_born(born);
+```
+
+- `OPENRAC_BORN_MADE`: an enemy (a class of the bestiary's kind) the game made with CreateMoby while the level
+  plays: a spawner's wave, reinforcements, a part an enemy makes. Told right after its first update (the
+  maker has filled its data and the class has started it), before the frame draws it; `creator` is the slot
+  of the moby whose update made it, -1 for a script. The port's own mobys and a mod's (`moby_create`,
+  `moby_copy`, `moby_spawn`) are not told. A slot override (`moby_model_slot`) left from the slot's last
+  moby is dropped first.
+- `OPENRAC_BORN_WAVE`: an arena's member leaving its reserve for the pod that carries it in. Maktar's arena
+  (controller 2905, the classes 2850, 2506, 3131, 3134 and the mods' copies of them) and Joba's (controller
+  3466, the classes 3575, 3535, 3572, 3480, 3577, 3383; watched, not copied). Set its look here.
+- `OPENRAC_BORN_RELEASED`: the pod lets it go into the fight. The class's own setup has just run
+  (Maktar's gladiators: `armed_enemy_setup` gives back their health): set its health here, not before.
+- `times`: a beaten member goes back to the reserve and comes out again in a later wave; it is told
+  again each time (`times` 2, 3...) and is a new moby to the game, so the mod converts it again.
+- Leave its class (+0xAA), its state (+0x20), its owner (+0xB8) as they are: the arena claims members by
+  class and state and its wave ends by their health.
+- Without a mod listening the game notes nothing (the identity check against 9c64e78e8 holds).
+
+### Copies of what the copies refused (`moby_create` flags, 1.137)
+
+- `OPENRAC_CREATE_SCRIPTED`: a placed moby of a set piece (a group of several classes, one the level's data
+  names, one with a script slot), or one the level placed with no reward (its copy drops nothing either),
+  may be the template. Pvars up to 0x2000 bytes (other copies: 0x800).
+- `OPENRAC_CREATE_LISTED`: a class of the port's list (bosses, turrets, the crystal fields' creatures, the
+  Y.E.T.I.s, Siberius's cart riders) may be the template.
+- `OPENRAC_CREATE_LIVE`: a live moby the game made (a spawner's) may be the template (`like` its slot, or -1
+  for the first one of the class): its slot's 0x80 bytes of pvars are copied.
+- Such a copy is detached: its group byte (+0x21) is none and it is on no group's list, so no squad, wave or
+  door counts it. It keeps what its template's data names (the level's other mobys), its save id (its
+  death's marks are put back) and its parts. Whether the class then runs, fights and dies is the class's:
+  the classes checked are below.
+
+### An enemy's health (`moby_health`, 1.138)
+
+`moby_health(slot, set, out)`: out[0] the health the hits take away from, out[1] the float after it (the
+health it started from where the class keeps one: the Brute's; 0 for Maktar's gladiators); `set` above 0
+sets the health, and the second float with it only where it was at least the health. The block is the one
+the enemy's pvars start by naming, checked to lie in its own pvars. The challenge mode's multiplier is in
+the values read.
+
+### Converting an enemy already in the level
+
+A placed enemy is converted in place with the calls the mods already have: its look with
+`moby_model_slot` (a whole model, skinned with `OPENRAC_MODEL_GAME_POSE` to keep the class's animations) or
+`prop_attach` to its joints (`moby_joint_position`, 1.135, says where they are drawn), its health with
+`moby_health`, its scale with `moby_edit` (`OPENRAC_EDIT_SCALE`, at each load) and its behaviour with
+`on_moby_update` (its update skipped or followed), `moby_play_anim` (its own seqs) and the class's own
+state function (`moby_set_state`, `func_002A7750`, through `function`). Nothing more of the port is needed;
+what a mod must not do is change the class number: the level's scripts, squads and the arenas find their
+mobys by it.
+
+### Checked
+
+- Maktar, hidden and silent, the test mod `born-test` (build/commando-port/enemigos2/testmod): challenge 0
+  entered through the controller's state 2; 46 wave births, 46 releases; one gladiator converted at each of
+  its three births (the bench box model on its slot, health 2.00 to 7.00 at release, read 7.00 in the
+  fight); the challenge won as without the conversion (controller states 11, 5, 6; wave 6).
+- Joba: the controller (3466) sent into state 2; 35 wave births and 35 releases of its six fighter classes.
+  `moby_health` answers `OPENRAC_HOOK_UNKNOWN` for its fighter 3577 (no health block in its own pvars).
+- Copies with the 1.137 flags, one test per planet on foot, each made 6 units from Ratchet at the level's
+  start and hit (`moby_hit`, 50 a hit) from 500 frames on. Moved, changed state and died, the level going
+  on: 4092 (Endako), 2502, 4095, 3098 (Tabora), 3260 (Dobbo, Yeedil), 3318 (Joba), 3747 (Boldan,
+  Snivelak), 4304 (Grelbin), 2648 (Barlow), 3776 (Damosel). Died too, but with a catch: 4098, 2410
+  (Tabora) and 3927 (Grelbin) drop the crystals and moonstones that mark their original's save id; 4785
+  (Todano's boss) is a boss without its script; 3369 and 3370 (Siberius) stand still without the cart.
+  Made but idle (no state change, health unchanged) with Ratchet that far: the bosses and most of the set
+  pieces' members (they wait for their scripts). Not usable: 3679 (its copy flies off), 3104 (rises 11
+  units and stays), 3809 (flies off, or vanishes), 2345 (pvars past 0x2000 bytes).
+- Without mods, against 9c64e78e8 in Maktar and Oozla: the same mobys (408 and 246 lines), the same save
+  (99264 bytes) and the same picture at frame 900 (0 pixels apart).

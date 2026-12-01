@@ -2525,7 +2525,7 @@ typedef struct openrac_moby_create {
 #define OPENRAC_CREATE_WAKE 0x8u
 /* openrac_moby_create.flags: a template the port would not copy may be taken (OpenRAC Commando's
  * 1.137): a scripted placed moby (a set piece's member, one the level's data names: a wave's, a
- * door's count), one of a class of the port's list (OPENRAC_CREATE_LISTED: bosses, turrets, the
+ * door's count; or one placed with no reward, whose copy drops nothing), one of a class of the port's list (OPENRAC_CREATE_LISTED: bosses, turrets, the
  * crystal fields' creatures), or a live moby the game made (OPENRAC_CREATE_LIVE: a spawner's; `like`
  * its slot, or -1 for the first live one of the class). The copy is detached: on no group's list,
  * so no squad, wave or door counts it, and it keeps its template's own data (what its pvars name).
