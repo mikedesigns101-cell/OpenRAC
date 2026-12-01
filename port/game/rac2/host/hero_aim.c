@@ -15,9 +15,11 @@
  * the table) or none: the hero's weapons lock on what the reticle chose and on nothing else. The
  * lock's delay, range check and marker are the game's.
  * A Lancer's (or Heavy Lancer's) bullet made with no target flies along the hero's aim vector (+0x760,
- * CreateTargetedMovingEffect): weapon_shots.c turns such a bullet of the hero's at the mod's point,
- * from where it starts, at its own speed (rac2_hero_aim_point). The other weapons keep the game's
- * aim: the hero's facing, which a mod turns itself.
+ * CreateTargetedMovingEffect), and the gun keeps a lock it took while the moby stays drawn, also when
+ * it went round behind the hero (a bullet flew backwards in Maktar): weapon_shots.c turns a bullet of
+ * the hero's made on any target but the mod's at the mod's point, from where it starts, at its own
+ * speed, homing on the mod's target or on nothing (rac2_hero_aim_point, rac2_hero_aim_target). The
+ * other weapons keep the game's aim: the hero's facing, which a mod turns itself.
  *
  * Written for v1.01 alone (the mod that asks is too); the other releases answer 0.
  */
@@ -87,6 +89,10 @@ static gaddr aim_target(void) {
     }
     const gaddr m = GREF(gaddr, MOBY_BASE) + (gaddr)aim.slot * MOBY_SIZE;
     return rac2_moby_live(m) ? m : 0;
+}
+
+gaddr rac2_hero_aim_target(void) {
+    return aiming() ? aim_target() : 0;
 }
 
 /* moby_get_or_find_target: from the hero, the mod's target while it holds the aim. */
@@ -177,6 +183,10 @@ int rac2_hero_aim_set(int on, const float point[3], int32_t target_slot) {
 
 int rac2_hero_aim_point(float out[3]) {
     (void)out;
+    return 0;
+}
+
+gaddr rac2_hero_aim_target(void) {
     return 0;
 }
 

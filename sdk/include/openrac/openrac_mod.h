@@ -4515,7 +4515,8 @@ typedef struct openrac_api {
      * calls this with null, unloads or the level goes; one mod at a time. Going Commando: the
      * target the weapons that lock on their own pick from the hero (moby_get_or_find_target: the
      * Lancers, a drone's first choice) is `aim->target` (none for -1, or a moby dead or gone), and a
-     * Lancer's or Heavy Lancer's bullet made with no target flies at `aim->point` at its own speed;
+     * Lancer's or Heavy Lancer's bullet made on any other target (none, or the gun's lock from before)
+     * flies at `aim->point` at its own speed, homing on `aim->target` or on nothing;
      * the other weapons keep the game's aim (the hero's facing). The game's own lock-on time, range
      * and marker stay. Returns OPENRAC_HOOK_OK, OPENRAC_HOOK_TAKEN while another mod holds the aim,
      * or OPENRAC_HOOK_UNKNOWN (outside a level, a point that is not a number, a game without it).

@@ -154,6 +154,8 @@ int rac2_weapon_flash_hide(int item, int hide);
  * for the mods (openrac_game_play.collision_line). */
 int rac2_hero_aim_set(int on, const float point[3], int32_t target_slot);
 int rac2_hero_aim_point(float out[3]);
+/* The mod's target while it aims (a live moby), else 0. */
+uint32_t rac2_hero_aim_target(void);
 int rac2_collision_line(const float from[3], const float to[3], int level, int mobys, uint32_t ignore,
                         float point[3], float normal[3], int32_t* surface, uint32_t* moby);
 /* OpenRAC Commando's 1.130 to 1.134 (bench.c): solids, mobys made anywhere, the level's mobys turned,

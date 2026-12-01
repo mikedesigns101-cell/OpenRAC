@@ -622,19 +622,25 @@ gaddr func_L00_00387CA8(gaddr pos, gaddr velocity) {
 
 static void aim_flight(gaddr m, int kind, const float velocity[3]);
 
-/* A Lancer's bullet of the hero's made with no target, while a mod aims his weapons
- * (rac2_hero_aim_point, hero_aim.c, interface 1.140): turned to fly from where it starts at the
- * mod's point, at its own speed (it flew along his aim vector, +0x760). */
+/* A Lancer's bullet of the hero's, while a mod aims his weapons (rac2_hero_aim_point, hero_aim.c,
+ * interface 1.140), made on any target but the mod's (none: it flew along his aim vector, +0x760; or
+ * the gun's lock from before, which it keeps while the moby is drawn, also one that went round behind
+ * him): turned to fly from where it starts at the mod's point, at its own speed, homing on the mod's
+ * target or on nothing. */
 static void hero_aim_bullet(gaddr m, int kind, gaddr parent, gaddr target, gaddr pos) {
     float point[3];
-    if (target != 0 || parent == 0 || parent != GREF(gaddr, HERO_ITEM_MOBY)
-        || !rac2_hero_aim_point(point)) {
+    if (parent == 0 || parent != GREF(gaddr, HERO_ITEM_MOBY) || !rac2_hero_aim_point(point)) {
         return;
+    }
+    const gaddr want = rac2_hero_aim_target();
+    if (target != 0 && target == want) {
+        return; /* the mod's own target: the game's flight at it */
     }
     const gaddr pvars = rac2_moby_pvars(m, 1);
     if (pvars == 0) {
         return;
     }
+    GREF(gaddr, pvars + (gaddr)KINDS[kind].target) = want;
     const float speed = GREF(float, pvars + LANCER_SPEED);
     float d[3];
     for (unsigned c = 0; c < 3; ++c) {
