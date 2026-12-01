@@ -2638,6 +2638,33 @@ public:
       return m_api->moby_health(slot, set, out);
     }
 
+    // Since 1.140: whether the port aims the hero's weapons for a mod (hero_aim_set).
+    bool has_hero_aim() const {
+      return m_api->api_minor >= 140 &&
+             m_api->size >= offsetof(openrac_api, hero_aim_set) + sizeof(void *);
+    }
+
+    // Since 1.140: the hero's shots with no target fly at `point`, and his weapons' own lock takes
+    // the moby in slot `target` (-1 none), until hero_aim_release() (openrac_hero_aim). Returns
+    // OPENRAC_HOOK_OK, OPENRAC_HOOK_TAKEN (another mod's) or OPENRAC_HOOK_UNKNOWN.
+    int hero_aim_set(const float point[3], int target) const {
+      if (!has_hero_aim()) {
+        return OPENRAC_HOOK_UNKNOWN;
+      }
+      openrac_hero_aim a{};
+      a.size = sizeof a;
+      a.point[0] = point[0];
+      a.point[1] = point[1];
+      a.point[2] = point[2];
+      a.target = target;
+      return m_api->hero_aim_set(m_handle, &a);
+    }
+    void hero_aim_release() const {
+      if (has_hero_aim()) {
+        m_api->hero_aim_set(m_handle, nullptr);
+      }
+    }
+
     // Since 1.35 (documented for OpenRAC Commando's 1.134, any moby of Going Commando: enemies, the
     // weapon in the hero's hand, the hero): the pose of joints of the moby in `slot` set for this
     // tick, each joint's turn from its parent as the game stores it (glTF's quaternion with x, y and

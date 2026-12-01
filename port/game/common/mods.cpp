@@ -1200,6 +1200,7 @@ void fill_api(const Host& host) {
     g_api.moby_health = api_moby_health;
     g_api.gui_screen = api_gui_screen;
     g_api.weapon_flash_hide = api_weapon_flash_hide;
+    g_api.hero_aim_set = api_hero_aim_set;
     g_api.moby_skin_at = api_moby_skin_at;
     g_api_without_native_vulkan = g_api;
     g_api_without_native_vulkan.graphics = api_graphics_without_native_vulkan;

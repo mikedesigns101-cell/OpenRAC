@@ -620,8 +620,47 @@ gaddr func_L00_00387CA8(gaddr pos, gaddr velocity) {
     return m;
 }
 
+static void aim_flight(gaddr m, int kind, const float velocity[3]);
+
+/* A Lancer's bullet of the hero's, while a mod aims his weapons (rac2_hero_aim_point, hero_aim.c,
+ * interface 1.140), made on any target but the mod's (none: it flew along his aim vector, +0x760; or
+ * the gun's lock from before, which it keeps while the moby is drawn, also one that went round behind
+ * him): turned to fly from where it starts at the mod's point, at its own speed, homing on the mod's
+ * target or on nothing. */
+static void hero_aim_bullet(gaddr m, int kind, gaddr parent, gaddr target, gaddr pos) {
+    float point[3];
+    if (parent == 0 || parent != GREF(gaddr, HERO_ITEM_MOBY) || !rac2_hero_aim_point(point)) {
+        return;
+    }
+    const gaddr want = rac2_hero_aim_target();
+    if (target != 0 && target == want) {
+        return; /* the mod's own target: the game's flight at it */
+    }
+    const gaddr pvars = rac2_moby_pvars(m, 1);
+    if (pvars == 0) {
+        return;
+    }
+    GREF(gaddr, pvars + (gaddr)KINDS[kind].target) = want;
+    const float speed = GREF(float, pvars + LANCER_SPEED);
+    float d[3];
+    for (unsigned c = 0; c < 3; ++c) {
+        d[c] = point[c] - GREF(float, pos + 4u * c);
+    }
+    const float l = length3(d);
+    if (!(l > 0.01f) || !(speed > 0.0f)) {
+        return;
+    }
+    for (unsigned c = 0; c < 3; ++c) {
+        d[c] *= speed / l;
+    }
+    aim_flight(m, kind, d);
+}
+
 gaddr func_L00_003E2180(gaddr pos, gaddr parent, gaddr target, float range) {
     const gaddr m = func_L00_003E2180__game(pos, parent, target, range);
+    if (m != 0) {
+        hero_aim_bullet(m, RAC2_SHOT_LANCER, parent, target, pos);
+    }
     if (m != 0 && !own_spawn) {
         Call c = {RAC2_SHOT_LANCER, m, parent, target, {0}, {0}, {range, 0, 0, 0}, 0};
         copy4(c.v0, pos);
@@ -632,6 +671,9 @@ gaddr func_L00_003E2180(gaddr pos, gaddr parent, gaddr target, float range) {
 
 gaddr func_L00_0041EB38(gaddr origin, gaddr owner, gaddr target) {
     const gaddr m = func_L00_0041EB38__game(origin, owner, target);
+    if (m != 0) {
+        hero_aim_bullet(m, RAC2_SHOT_HEAVY_LANCER, owner, target, origin);
+    }
     if (m != 0 && !own_spawn) {
         Call c = {RAC2_SHOT_HEAVY_LANCER, m, owner, target, {0}, {0}, {0}, 0};
         copy4(c.v0, origin);

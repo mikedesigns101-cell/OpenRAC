@@ -158,6 +158,39 @@ int api_camera_shake(openrac_mod* mod, int channel, float amplitude, int frames)
                                                                  : OPENRAC_HOOK_UNKNOWN;
 }
 
+// Interface 1.140: the hero's weapons aimed for one mod at a time (a shooter's reticle), as the
+// camera: it goes with its level, with null, or with the mod.
+std::uint32_t g_hero_aim_loads = 0;
+
+int api_hero_aim_set(openrac_mod* mod, const openrac_hero_aim* aim) {
+    if (mod == nullptr || g_play == nullptr || g_play->hero_aim_set == nullptr) {
+        return OPENRAC_HOOK_UNKNOWN;
+    }
+    if (g_hero_aim_mod != nullptr && g_hero_aim_loads != loads_now()) {
+        g_hero_aim_mod = nullptr;  // its level went, and the aim with it
+    }
+    if (g_hero_aim_mod != nullptr && g_hero_aim_mod != mod) {
+        return OPENRAC_HOOK_TAKEN;
+    }
+    if (aim == nullptr) {
+        if (g_hero_aim_mod == mod) {
+            g_play->hero_aim_set(0, nullptr, -1);
+            g_hero_aim_mod = nullptr;
+        }
+        return OPENRAC_HOOK_OK;
+    }
+    if (aim->size < sizeof(openrac_hero_aim) || aim->flags != 0
+        || !std::all_of(aim->point, aim->point + 3, [](float v) { return std::isfinite(v); })) {
+        return OPENRAC_HOOK_UNKNOWN;
+    }
+    if (g_play->hero_aim_set(1, aim->point, aim->target) == 0) {
+        return OPENRAC_HOOK_UNKNOWN;
+    }
+    g_hero_aim_mod = mod;
+    g_hero_aim_loads = loads_now();
+    return OPENRAC_HOOK_OK;
+}
+
 int api_camera_fov(openrac_mod* mod, float degrees) {
     if (mod == nullptr || g_camera_mod != mod || g_camera_loads != loads_now()
         || !std::isfinite(degrees) || (degrees != 0.0f && (degrees < 1.0f || degrees > 150.0f))) {

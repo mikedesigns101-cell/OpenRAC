@@ -1117,6 +1117,11 @@ typedef struct openrac_game_play {
      * sets both first: 0, or -1 (no enemy there, no health block of its own). NULL for a game
      * without it. */
     int (*moby_health)(int32_t slot, float set, float out[2]);
+    /* OpenRAC Commando's 1.140 (Going Commando: rac2/host/hero_aim.c). hero_aim_set aims the hero's
+     * weapons for a mod: the point his shots with no target fly at and the moby slot his weapons' own
+     * lock takes (-1 none), until it is called with `on` 0 or the level goes. 1, or 0 outside a level.
+     * NULL for a game without it. */
+    int (*hero_aim_set)(int on, const float point[3], int32_t target_slot);
 } openrac_game_play;
 
 /* Set by the mods' layer (OpenRAC Commando's 1.136), called by the game when it brings an enemy into

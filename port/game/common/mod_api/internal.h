@@ -469,6 +469,7 @@ extern void (*g_sound_stop)(std::uint32_t);
 extern void (*g_joint_offsets)(std::uint32_t, const openrac_joint_offset*, int);
 extern std::vector<JointSet> g_joint_sets;
 extern const openrac_mod* g_camera_mod;
+extern const openrac_mod* g_hero_aim_mod;  // hero_aim_set's holder (1.140)
 extern std::mutex g_haze_lock;
 extern std::vector<Haze> g_haze;
 extern std::mutex g_hud_lock;
@@ -772,6 +773,7 @@ int api_moby_set_joint_poses(
 int api_moby_joint_frame(int slot, int joint, float out[12]);
 int api_moby_joint_position(int slot, int joint, float out[3]);
 int api_camera_fov(openrac_mod* mod, float degrees);
+int api_hero_aim_set(openrac_mod* mod, const openrac_hero_aim* aim);
 int api_hud_hide(openrac_mod* mod, int hidden);
 int api_music_volume(openrac_mod* mod, float gain);
 int api_prop_animate(openrac_mod* mod, int id, int animation, float seconds, int loop);

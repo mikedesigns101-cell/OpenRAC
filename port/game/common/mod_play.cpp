@@ -439,6 +439,7 @@ void drop_air(const openrac_mod* mod) {
 // The mod holding the game's camera (camera_set), and the heat haze patches each mod drew, of a
 // level load, behind a lock: the front end reads them on its own thread.
 const openrac_mod* g_camera_mod = nullptr;
+const openrac_mod* g_hero_aim_mod = nullptr;
 
 std::mutex g_haze_lock;
 std::vector<Haze> g_haze;
@@ -1207,6 +1208,10 @@ void reset_play() {
     }
     g_camera_mod = nullptr;
     release_camera_fov();
+    if (g_hero_aim_mod != nullptr && g_play != nullptr && g_play->hero_aim_set != nullptr) {
+        g_play->hero_aim_set(0, nullptr, -1);
+    }
+    g_hero_aim_mod = nullptr;
     for (const auto& v : g_voices) {
         if (g_sound_stop != nullptr) {
             g_sound_stop(v.second);
@@ -1327,6 +1332,12 @@ void drop_figures(const openrac_mod* mod) {
         }
         g_camera_mod = nullptr;
         release_camera_fov();
+    }
+    if (g_hero_aim_mod == mod) {
+        if (g_play != nullptr && g_play->hero_aim_set != nullptr) {
+            g_play->hero_aim_set(0, nullptr, -1);
+        }
+        g_hero_aim_mod = nullptr;
     }
     std::erase_if(g_voices, [&](const auto& v) {
         if (v.first == mod && g_sound_stop != nullptr) {

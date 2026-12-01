@@ -196,9 +196,11 @@ extern "C" {
  * of the game as a Commando: 1.136 the enemies the game brings into play told before they are drawn
  * (on_moby_born, openrac_moby_born), 1.137 moby_create's copies of scripted, listed and spawned
  * templates (OPENRAC_CREATE_SCRIPTED, _LISTED, _LIVE), and 1.138 an enemy's health read and set
- * (moby_health).
+ * (moby_health), and 1.140 the hero's weapons aimed by a mod at a point and a target of its
+ * choosing (hero_aim_set, openrac_hero_aim: a shooter's reticle). Going Commando
+ * also answers collision_line from 1.140.
  */
-#define OPENRAC_MOD_API_MINOR 138
+#define OPENRAC_MOD_API_MINOR 140
 
 /* OpenRAC Commando's block of minors: the last minor it shares with OpenRAC's interface, and its
  * own first. OpenRAC Commando (the fork mikedesigns101-cell/OpenRAC) shares OpenRAC's interface up
@@ -2682,6 +2684,20 @@ typedef void (*openrac_glider_fn)(void* user, const openrac_glider_event* event)
 #define OPENRAC_GUI_SCREEN_PAUSE 1
 #define OPENRAC_GUI_SCREEN_VENDOR 2
 
+/* The hero's aim set by a mod (openrac_api.hero_aim_set): a point in the world (the game's units)
+ * his shots that have no target fly at from where they start, and the moby, by its slot (as
+ * moby_list names it), his weapons' own lock takes (-1 for none: they lock on nothing). For a
+ * shooter's reticle: the mod casts a line from its camera through the reticle (collision_line) for
+ * the point, and picks the enemy near the reticle it wants the aim assist to take. Since 1.140. */
+typedef struct openrac_hero_aim {
+    /* sizeof(openrac_hero_aim), set by the mod. */
+    uint32_t size;
+    /* 0; no flags yet. */
+    uint32_t flags;
+    float point[3];
+    int32_t target;
+} openrac_hero_aim;
+
 /* The font's control bytes a text may hold as they are: the colours (OPENRAC_GUI_COLOUR_TEXT the
  * colour the element gives, then the font's own: OPENRAC_GUI_COLOUR_ORANGE is the help box's for
  * names). UTF-8 accented letters are turned into the font's own (á é í ó ú ñ ü ¿ ¡ ...). The button
@@ -4551,6 +4567,17 @@ typedef struct openrac_api {
      * Returns OPENRAC_HOOK_OK, or OPENRAC_HOOK_UNKNOWN (no enemy there, no health block in its own
      * pvars, a game without it). Since 1.138. */
     int (*moby_health)(int slot, float set, float* out);
+    /* Aims the hero's weapons for the mod (openrac_hero_aim), from his next shot on, until the mod
+     * calls this with null, unloads or the level goes; one mod at a time. Going Commando: the
+     * target the weapons that lock on their own pick from the hero (moby_get_or_find_target: the
+     * Lancers, a drone's first choice) is `aim->target` (none for -1, or a moby dead or gone), and a
+     * Lancer's or Heavy Lancer's bullet made on any other target (none, or the gun's lock from before)
+     * flies at `aim->point` at its own speed, homing on `aim->target` or on nothing;
+     * the other weapons keep the game's aim (the hero's facing). The game's own lock-on time, range
+     * and marker stay. Returns OPENRAC_HOOK_OK, OPENRAC_HOOK_TAKEN while another mod holds the aim,
+     * or OPENRAC_HOOK_UNKNOWN (outside a level, a point that is not a number, a game without it).
+     * Since 1.140. */
+    int (*hero_aim_set)(openrac_mod* mod, const openrac_hero_aim* aim);
 } openrac_api;
 
 /* ------------------------------------------------------------------------------------------ *

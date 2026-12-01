@@ -224,7 +224,7 @@ The members of `openrac_api` ([c-api.md](c-api.md)) grouped by what they do. The
 | `moby_list2` | 1.14 | stable | yes | part | part |
 | `on_metal_detect` | 1.14 | stable | yes | yes | yes |
 | `level_line` | 1.14 | stable | yes | no | no |
-| `collision_line` | 1.17 | stable | yes | part | part |
+| `collision_line` | 1.17 | stable | yes | yes | part |
 | `moby_copy_check` | 1.25 | stable | part | yes | part |
 | `moby_copy` | 1.25 | stable | part | yes | part |
 | `moby_pool_raise` | 1.27 | stable | no | yes | no |
@@ -310,6 +310,7 @@ The members of `openrac_api` ([c-api.md](c-api.md)) grouped by what they do. The
 | `camera_fov` | 1.35 | experimental | yes | yes | yes |
 | `world_to_screen` | 1.128 | experimental | yes | yes | yes |
 | `camera_lens` | 1.128 | experimental | yes | yes | yes |
+| `hero_aim_set` | 1.140 | experimental | part | yes | part |
 
 ## sound
 

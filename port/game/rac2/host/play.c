@@ -1182,6 +1182,8 @@ static openrac_game_play play = {
     .gui_screen = rac2_gui_screen,
     .weapon_flash_hide = rac2_weapon_flash_hide,
     .moby_health = rac2_moby_health,
+    .hero_aim_set = rac2_hero_aim_set,
+    .collision_line = rac2_collision_line,
 };
 
 void rac2_install_play(void) {

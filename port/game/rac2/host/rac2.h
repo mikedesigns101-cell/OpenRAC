@@ -149,6 +149,15 @@ void rac2_moby_sound_stop(uint32_t moby, int voice);
 int rac2_hero_sound_play(int sound, int loop);
 void rac2_hero_sound_stop(int voice);
 int rac2_weapon_flash_hide(int item, int hide);
+/* OpenRAC Commando's 1.140 (hero_aim.c): the hero's weapons aimed by a mod, the point his Lancer's
+ * shots with no target fly at (for weapon_shots.c: 0 while no mod aims), and the game's line query
+ * for the mods (openrac_game_play.collision_line). */
+int rac2_hero_aim_set(int on, const float point[3], int32_t target_slot);
+int rac2_hero_aim_point(float out[3]);
+/* The mod's target while it aims (a live moby), else 0. */
+uint32_t rac2_hero_aim_target(void);
+int rac2_collision_line(const float from[3], const float to[3], int level, int mobys, uint32_t ignore,
+                        float point[3], float normal[3], int32_t* surface, uint32_t* moby);
 /* OpenRAC Commando's 1.130 to 1.134 (bench.c): solids, mobys made anywhere, the level's mobys turned,
  * scaled and hidden, any moby's own animations; openrac_game_play's calls of the same names, and
  * the kept animations' tick (rac2_play_frame). */
