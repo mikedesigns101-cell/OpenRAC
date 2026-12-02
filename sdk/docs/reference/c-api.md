@@ -34,6 +34,7 @@ checks api->api_minor before it uses anything newer than the minor it was built 
 | `OPENRAC_MOD_API_COMMANDO_FIRST` | `100` |  |
 | `OPENRAC_LINE_LEVEL` | `0x1u` | What collision_line tests (openrac_api.collision_line): the level's walls and ground, the mobys (their collision meshes, and creatures' shapes on their joints), or both. Since 1.17. |
 | `OPENRAC_LINE_MOBYS` | `0x2u` |  |
+| `OPENRAC_LINE_CAMERA` | `0x4u` | The level as the game's own camera tests it (Going Commando: CollLine with its follow camera's mask, g_cam_collision_line_mask: what blocks the camera, which can differ from what blocks a shot); for a mod's camera kept out of walls. Alone or with OPENRAC_LINE_MOBYS. Since 1.140 on Going Commando; a game without it reads it as OPENRAC_LINE_LEVEL. |
 | `OPENRAC_ATTACH_HELD` | `0x1u` | prop_attach's flags: `joint` is one of the hero's attach points (openrac_held_piece.joint), not a joint of his skeleton. Since 1.18. |
 | `OPENRAC_ATTACH_SCALED` | `0x2u` | prop_attach's flags: the prop is drawn at the joint's own scale, not made unit again: a part of the moby the game hides by shrinking its joint (to 0, or to 0.001, as Going Commando's creatures do in their attacks) hides the prop with it, and a joint shrunk to under 1/1000 is not drawn. A port before 1.101 ignores it. Since 1.101. |
 | `OPENRAC_SAVE_DATA_MAX` | `65536u` | The most bytes of a mod's data kept with a save (openrac_api.save_data_set). Since 1.16. |
