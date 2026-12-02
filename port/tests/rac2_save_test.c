@@ -32,6 +32,7 @@ int main(void) {
     CHECK(size == RAC2_SAVE_SIZE);
 
     int32_t level = -2, bolts = -1, gold = -1, seconds = -1;
+    uint32_t bytes0 = 0;
     CHECK(rac2_save_info(save, (uint32_t)size, &level, &bolts, &gold, &seconds));
     CHECK(level == 1);      /* Oozla */
     CHECK(bolts == 123456); /* OPENRAC_GIVE=bolts:123456 */
@@ -59,6 +60,28 @@ int main(void) {
     CHECK(!rac2_save_whole(save, (uint32_t)size));
     CHECK(!rac2_save_info(save, (uint32_t)size, &level, &bolts, &gold, &seconds));
     put_u32(save + 12, crc);
+
+    /* A capture of the running game whose checksum comes out 0 (SavePack stores it as it is): this
+     * save at play time 36670 ticks. A save's check refuses it, as the game's does; the capture's
+     * play time still reads, so the game in progress is not taken for a new one (save_slot_current,
+     * whose -1 here emptied the mods' data mid-game: 0.2.7). */
+    int32_t now = -1;
+    CHECK(rac2_save_capture_seconds(save, (uint32_t)size, &now) && now == 28685 / 60);
+    uint8_t* time_chunk = (uint8_t*)rac2_save_chunk(save + 8, RAC2_SAVE_GLOBAL_SIZE, 3, &bytes0);
+    CHECK(time_chunk != NULL && bytes0 == 4 && rac2_save_u32(time_chunk) == 28685);
+    put_u32(time_chunk, 36670);
+    put_u32(save + 12, rac2_save_crc16(save + 16, rac2_save_u32(save + 8)));
+    CHECK(rac2_save_u32(save + 12) == 0);
+    CHECK(!rac2_save_info(save, (uint32_t)size, &level, &bolts, &gold, &seconds));
+    CHECK(rac2_save_capture_seconds(save, (uint32_t)size, &now) && now == 36670 / 60);
+    /* A capture is still read whole: not with sizes other than the tables'. */
+    CHECK(!rac2_save_capture_seconds(save, (uint32_t)size - 4, &now));
+    put_u32(save, RAC2_SAVE_GLOBAL_SIZE + 4);
+    CHECK(!rac2_save_capture_seconds(save, (uint32_t)size, &now));
+    put_u32(save, RAC2_SAVE_GLOBAL_SIZE);
+    put_u32(time_chunk, 28685);
+    put_u32(save + 12, crc);
+    CHECK(rac2_save_whole(save, (uint32_t)size));
 
     /* Sizes other than the tables' (SaveUnpack refuses them). */
     put_u32(save, RAC2_SAVE_GLOBAL_SIZE + 4);
