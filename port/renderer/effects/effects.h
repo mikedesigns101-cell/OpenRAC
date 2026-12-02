@@ -198,7 +198,14 @@ private:
         bool quads = false;
         // Per quad of FrameInput::effects: its pair run (pair_quads), or none.
         std::vector<QuadPair> quad_pairs;
+        // The order the quads are drawn in, indices into FrameInput::effects (quad_order); empty
+        // for their own order.
+        std::vector<std::uint32_t> quad_order;
     };
+
+    // An order of the frame's quads with fewer state changes that draws the same picture
+    // (quad_order in effects.cpp says when a quad may go earlier); empty to keep their own.
+    std::vector<std::uint32_t> quad_order(const FrameInput& input, const Mat4& view_projection) const;
 
     // The texture unit of a pair run's second texture (tex_T2 in m_shader).
     static constexpr unsigned kPairUnit = 2;
@@ -206,7 +213,10 @@ private:
     // Finds runs of quads that take turns with two textures and differ in nothing else (a field of
     // sparks paging two images through one block): each run is then one draw, its second texture
     // on kPairUnit, picked per vertex (Vertex::pair). Empty when this frame cannot pair.
-    std::vector<QuadPair> pair_quads(const FrameInput& input, RenderState& state) const;
+    // `order`: the quads in the order they are drawn (quad_order), empty for their own.
+    std::vector<QuadPair> pair_quads(
+        const FrameInput& input, RenderState& state, std::span<const std::uint32_t> order
+    ) const;
     // Binds a pair run's second texture on kPairUnit with TEX1's filtering and CLAMP's wrapping.
     void bind_pair_texture(
         RenderState& state,
