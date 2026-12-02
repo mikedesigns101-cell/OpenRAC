@@ -198,10 +198,13 @@ extern "C" {
  * templates (OPENRAC_CREATE_SCRIPTED, _LISTED, _LIVE), and 1.138 an enemy's health read and set
  * (moby_health), and 1.140 the hero's weapons aimed by a mod at a point and a target of its
  * choosing (hero_aim_set, openrac_hero_aim: a shooter's reticle), and 1.141 the level as the game's
- * camera tests it (OPENRAC_LINE_CAMERA) and the hand gun's own markers left out while a mod aims.
+ * camera tests it (OPENRAC_LINE_CAMERA) and the hand gun's own markers left out while a mod aims,
+ * and 1.142 OpenRAC's own fixes and hook points brought in (FollowCamera_ReadStick,
+ * Moby_BoldanClock_Update, Moby_ItemRewardTrigger_Update; no new member of openrac_api) and a
+ * moby_hit with no velocity and a far position given its direction from that place to the victim.
  * Going Commando also answers collision_line from 1.140.
  */
-#define OPENRAC_MOD_API_MINOR 141
+#define OPENRAC_MOD_API_MINOR 142
 
 /* OpenRAC Commando's block of minors: the last minor it shares with OpenRAC's interface, and its
  * own first. OpenRAC Commando (the fork mikedesigns101-cell/OpenRAC) shares OpenRAC's interface up
@@ -1067,7 +1070,11 @@ typedef struct openrac_moby_run {
 typedef int (*openrac_moby_update_fn)(void* user, int slot, int phase);
 
 /* A hit (openrac_api.on_moby_hit, moby_hit): to the moby in `victim`, from `attacker` (-1 none), of
- * the game's weapon or attack `mask`, `damage`, at `position` moving at `velocity`. Since 1.9. */
+ * the game's weapon or attack `mask`, `damage`, at `position` moving at `velocity`. Since 1.9.
+ * Going Commando's moby_hit hands the game a direction: `velocity` made unit length; with no
+ * velocity, a `position` no longer than 4 is taken as the push itself (as it comes), and a longer
+ * one as a place, the direction running from it to the victim (since 1.142; before, `position` was
+ * handed as it came). */
 typedef struct openrac_hit {
     /* sizeof(openrac_hit), set by whoever fills it. */
     uint32_t size;
