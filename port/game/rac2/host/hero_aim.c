@@ -18,13 +18,14 @@
  * CreateTargetedMovingEffect), and the gun keeps a lock it took while the moby stays drawn, also when
  * it went round behind the hero (a bullet flew backwards in Maktar): weapon_shots.c turns a bullet of
  * the hero's made on any target but the mod's at the mod's point, from where it starts, at its own
- * speed, homing on the mod's target or on nothing (rac2_hero_aim_point, rac2_hero_aim_target). The
- * other weapons keep the game's aim: the hero's facing, which a mod turns itself.
+ * speed, homing on the mod's target or on nothing (rac2_hero_aim_point, rac2_hero_aim_target). Since
+ * 1.143 every other weapon in his hand is aimed too (rac2_hero_aim_gun_begin, below).
  *
  * Written for v1.01 alone (the mod that asks is too); the other releases answer 0.
  */
 #include <math.h>
 #include <stdint.h>
+#include <stdio.h>
 #include <string.h>
 
 #include "game_protos.h"
@@ -43,6 +44,8 @@
 #define MOBY_SIZE 0x100u
 /* How near the hero an ask of moby_get_or_find_target is his own (the Lancer's: 0.75). */
 #define HERO_REACH 1.2f
+#define HERO_REC (HERO_POS - 0x80u)
+#define HERO_HAND 0x1220u      /* his item slot 0's moby: the gun in his hand */
 
 static struct {
     int on;
@@ -110,7 +113,8 @@ gaddr func_L00_00324D18(gaddr origin, gaddr direction, float a, float b, float c
 }
 
 /* Every hand weapon aimed (OpenRAC Commando's 1.143). The guns read their aim inside their own
- * update, which the moby loop runs (weapon_shots.c): the hero's basis (his record +0x730 forward,
+ * update, which the hero's slot callbacks run (UpdateHeroSlotCallbacks, below; the moby loop of
+ * weapon_shots.c also asks, for a gun it would run): the hero's basis (his record +0x730 forward,
  * +0x740 side, +0x750 up, which hero_update_attached_mobys copies from his moby each hero tick), his
  * heading (+0x760, the forward row again), the target a shot goes for (+0xBF8) and his lock (+0x1450).
  * The Blitz Gun traces its 20 pellets along +0x730 around +0x740 (blitz_gun_update, UpdateSpreadWeapon),
@@ -121,19 +125,43 @@ gaddr func_L00_00324D18(gaddr origin, gaddr direction, float a, float b, float c
  * and +0xBF8 and +0x1450 are the mod's target (or none); everything is put back after it. A gun on
  * its own matrix (hero +0x24EC at 1: the gun's -D0 row) is not turned. The throws (the Gravity Bomb,
  * the Bouncer, the Miniturret Glove) go through CalculateAimedLaunchVelocity (func_002FDF40), below. */
-#define HERO_REC (HERO_POS - 0x80u)
 #define HERO_BASIS 0x730u      /* forward, side, up; +0x760 the heading: 0x40 bytes */
 #define HERO_SHOT_TARGET 0xBF8u
 #define HERO_LOCK 0x1450u
-#define HERO_HAND 0x1220u      /* his item slot 0's moby: the gun in his hand */
 #define MOBY_POSITION 0x10u
+
+/* The Chopper's blades take their angles from the camera's (guided_rocket_create, func_L00_0041C2D0:
+ * yaw its view +0x158, pitch 0.122 less its view +0x154: D_L00_001B8C80 +0x150, a level's): those
+ * two are the mod's aim too while the gun updates, and put back after. */
+#define VIEW_ANGLES OPENRAC_LDATA(0, RAC2_LADDR(00, 0x001B8C80u + 0x154u))
+#define CHOPPER_PITCH_LIFT 0.12217306f
 
 static struct {
     int on;
     gaddr gun;
     uint8_t basis[0x40];
     gaddr shot_target, lock;
+    float view[2];
+    uint8_t matrix[0x30], turned[0x30];
 } gun_aim;
+
+/* The guns that aim along their own matrix (the Lava Gun's stream and blobs, -D0; any gun with hero
+ * +0x24EC at 1: forward -D0, up -C0): its rows turned to the mod's aim the same way (C0 = -up, D0 =
+ * -forward, E0 = the side, each row keeping its length, the moby's scale), put back after. */
+#define GUN_MATRIX 0xC0u
+
+static void turn_gun_matrix(gaddr gun, const float f[3], const float s[3], const float u[3]) {
+    const float* rows[3] = {u, f, s};
+    const float sign[3] = {-1.0f, -1.0f, 1.0f};
+    for (unsigned r = 0; r < 3; ++r) {
+        const gaddr row = gun + GUN_MATRIX + 0x10u * r;
+        const float x = GREF(float, row), y = GREF(float, row + 4u), z = GREF(float, row + 8u);
+        const float length = sqrtf(x * x + y * y + z * z);
+        for (unsigned i = 0; i < 3; ++i) {
+            GREF(float, row + 4u * i) = sign[r] * rows[r][i] * length;
+        }
+    }
+}
 
 void rac2_hero_aim_gun_begin(gaddr object) {
     gun_aim.on = 0;
@@ -172,6 +200,14 @@ void rac2_hero_aim_gun_begin(gaddr object) {
     const gaddr t = aim_target();
     GREF(gaddr, HERO_REC + HERO_SHOT_TARGET) = t;
     GREF(gaddr, HERO_REC + HERO_LOCK) = t;
+    gun_aim.view[0] = GREF(float, VIEW_ANGLES);
+    gun_aim.view[1] = GREF(float, VIEW_ANGLES + 4u);
+    const float pitch = asinf(f[2] < -1.0f ? -1.0f : f[2] > 1.0f ? 1.0f : f[2]);
+    GREF(float, VIEW_ANGLES) = CHOPPER_PITCH_LIFT - pitch;
+    GREF(float, VIEW_ANGLES + 4u) = atan2f(f[1], f[0]);
+    memcpy(gun_aim.matrix, G(object + GUN_MATRIX), sizeof gun_aim.matrix);
+    turn_gun_matrix(object, f, s, u);
+    memcpy(gun_aim.turned, G(object + GUN_MATRIX), sizeof gun_aim.turned);
     gun_aim.gun = object;
     gun_aim.on = 1;
 }
@@ -183,7 +219,24 @@ void rac2_hero_aim_gun_end(gaddr object) {
     memcpy(G(HERO_REC + HERO_BASIS), gun_aim.basis, sizeof gun_aim.basis);
     GREF(gaddr, HERO_REC + HERO_SHOT_TARGET) = gun_aim.shot_target;
     GREF(gaddr, HERO_REC + HERO_LOCK) = gun_aim.lock;
+    GREF(float, VIEW_ANGLES) = gun_aim.view[0];
+    GREF(float, VIEW_ANGLES + 4u) = gun_aim.view[1];
+    /* Back as it was, unless the update set the matrix itself (then the update's stays). */
+    if (memcmp(G(gun_aim.gun + GUN_MATRIX), gun_aim.turned, sizeof gun_aim.turned) == 0) {
+        memcpy(G(gun_aim.gun + GUN_MATRIX), gun_aim.matrix, sizeof gun_aim.matrix);
+    }
     gun_aim.on = 0;
+}
+
+/* UpdateHeroSlotCallbacks (func_L00_002B1F90): each tick of the hero, the updates of the mobys in his
+ * item slots, the gun in his hand (slot 0) among them; the moby loop does not run them (a probe saw the
+ * hand's update 0 times there). The aim is the mod's around it. */
+void func_L00_002B1F90__game(void);
+void func_L00_002B1F90(void) {
+    const gaddr hand = GREF(gaddr, HERO_REC + HERO_HAND);
+    rac2_hero_aim_gun_begin(hand);
+    func_L00_002B1F90__game();
+    rac2_hero_aim_gun_end(hand);
 }
 
 /* CalculateAimedLaunchVelocity (func_002FDF40): a throw's velocity to a moby, or with none along the
