@@ -273,3 +273,4 @@
 271	on_moby_born	2152	int (*)(openrac_mod *, openrac_moby_born_fn, void *)
 272	moby_health	2160	int (*)(int, float, float *)
 273	hero_aim_set	2168	int (*)(openrac_mod *, const openrac_hero_aim *)
+274	gui_hud_side	2176	int (*)(openrac_mod *)

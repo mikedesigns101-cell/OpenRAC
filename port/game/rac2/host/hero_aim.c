@@ -109,6 +109,122 @@ gaddr func_L00_00324D18(gaddr origin, gaddr direction, float a, float b, float c
     return func_L00_00324D18__game(origin, direction, a, b, c, d, e, flag);
 }
 
+/* Every hand weapon aimed (OpenRAC Commando's 1.143). The guns read their aim inside their own
+ * update, which the moby loop runs (weapon_shots.c): the hero's basis (his record +0x730 forward,
+ * +0x740 side, +0x750 up, which hero_update_attached_mobys copies from his moby each hero tick), his
+ * heading (+0x760, the forward row again), the target a shot goes for (+0xBF8) and his lock (+0x1450).
+ * The Blitz Gun traces its 20 pellets along +0x730 around +0x740 (blitz_gun_update, UpdateSpreadWeapon),
+ * the Pulse Rifle, the Plasma Coil, the Seeker Gun and the Lancers shoot along +0x760 or at +0xBF8, the
+ * Minirocket Tube searches along +0x760, the Lava Gun's stream and blobs turn to +0xBF8. While a mod
+ * holds the aim, around the update of the gun in his hand (rac2_hero_aim_gun_begin/_end) the basis
+ * and the heading point from the gun at the mod's point (the side level, the up square to both),
+ * and +0xBF8 and +0x1450 are the mod's target (or none); everything is put back after it. A gun on
+ * its own matrix (hero +0x24EC at 1: the gun's -D0 row) is not turned. The throws (the Gravity Bomb,
+ * the Bouncer, the Miniturret Glove) go through CalculateAimedLaunchVelocity (func_002FDF40), below. */
+#define HERO_REC (HERO_POS - 0x80u)
+#define HERO_BASIS 0x730u      /* forward, side, up; +0x760 the heading: 0x40 bytes */
+#define HERO_SHOT_TARGET 0xBF8u
+#define HERO_LOCK 0x1450u
+#define HERO_HAND 0x1220u      /* his item slot 0's moby: the gun in his hand */
+#define MOBY_POSITION 0x10u
+
+static struct {
+    int on;
+    gaddr gun;
+    uint8_t basis[0x40];
+    gaddr shot_target, lock;
+} gun_aim;
+
+void rac2_hero_aim_gun_begin(gaddr object) {
+    gun_aim.on = 0;
+    if (object == 0 || !aiming() || object != GREF(gaddr, HERO_REC + HERO_HAND)) {
+        return;
+    }
+    const float* g = (const float*)G(object + MOBY_POSITION);
+    float f[3] = {aim.point[0] - g[0], aim.point[1] - g[1], aim.point[2] - g[2]};
+    const float fl = sqrtf(f[0] * f[0] + f[1] * f[1] + f[2] * f[2]);
+    if (fl < 0.25f) {
+        return;
+    }
+    for (int i = 0; i < 3; ++i) {
+        f[i] /= fl;
+    }
+    /* The side: level, square to the forward (z up: up x forward); the up square to both. */
+    float s[3] = {-f[1], f[0], 0.0f};
+    const float sl = sqrtf(s[0] * s[0] + s[1] * s[1]);
+    if (sl < 1e-3f) {
+        const float* row = (const float*)G(HERO_REC + HERO_BASIS + 0x10u);
+        memcpy(s, row, sizeof s); /* straight up or down: his own side */
+    } else {
+        s[0] /= sl;
+        s[1] /= sl;
+    }
+    const float u[3] = {f[1] * s[2] - f[2] * s[1], f[2] * s[0] - f[0] * s[2], f[0] * s[1] - f[1] * s[0]};
+    memcpy(gun_aim.basis, G(HERO_REC + HERO_BASIS), sizeof gun_aim.basis);
+    gun_aim.shot_target = GREF(gaddr, HERO_REC + HERO_SHOT_TARGET);
+    gun_aim.lock = GREF(gaddr, HERO_REC + HERO_LOCK);
+    for (unsigned i = 0; i < 3; ++i) {
+        GREF(float, HERO_REC + HERO_BASIS + 4u * i) = f[i];
+        GREF(float, HERO_REC + HERO_BASIS + 0x10u + 4u * i) = s[i];
+        GREF(float, HERO_REC + HERO_BASIS + 0x20u + 4u * i) = u[i];
+        GREF(float, HERO_REC + HERO_BASIS + 0x30u + 4u * i) = f[i];
+    }
+    const gaddr t = aim_target();
+    GREF(gaddr, HERO_REC + HERO_SHOT_TARGET) = t;
+    GREF(gaddr, HERO_REC + HERO_LOCK) = t;
+    gun_aim.gun = object;
+    gun_aim.on = 1;
+}
+
+void rac2_hero_aim_gun_end(gaddr object) {
+    if (!gun_aim.on || object != gun_aim.gun) {
+        return;
+    }
+    memcpy(G(HERO_REC + HERO_BASIS), gun_aim.basis, sizeof gun_aim.basis);
+    GREF(gaddr, HERO_REC + HERO_SHOT_TARGET) = gun_aim.shot_target;
+    GREF(gaddr, HERO_REC + HERO_LOCK) = gun_aim.lock;
+    gun_aim.on = 0;
+}
+
+/* CalculateAimedLaunchVelocity (func_002FDF40): a throw's velocity to a moby, or with none along the
+ * hero's forward as far as the throw reaches (`maximum`). From the gun in his hand while a mod aims
+ * (its source the hero: `source` 0), the throw goes to the mod's target, or with none to the mod's
+ * point: a moby of the port's (+0x10 the point, a class of none) whose place is the point brought
+ * within the throw's reach, `minimum` to `maximum` across the ground from the start, so a bomb lands
+ * on the reticle or as near as it reaches. Every other throw is the game's. */
+#define THROW_STAND_IN_BYTES 0x100u
+
+void func_002FDF40__game(gaddr out, gaddr origin, gaddr target, float minimum, float maximum, float speed,
+                         float acceleration, gaddr source);
+void func_002FDF40(gaddr out, gaddr origin, gaddr target, float minimum, float maximum, float speed,
+                   float acceleration, gaddr source) {
+    if (gun_aim.on && source == 0 && origin != 0) {
+        const gaddr t = aim_target();
+        if (t != 0) {
+            target = t;
+        } else {
+            static gaddr stand_in;
+            if (stand_in == 0) {
+                stand_in = openrac_guest_static(THROW_STAND_IN_BYTES);
+            }
+            const float* o = (const float*)G(origin);
+            float p[3] = {aim.point[0], aim.point[1], aim.point[2]};
+            const float dx = p[0] - o[0], dy = p[1] - o[1], across = sqrtf(dx * dx + dy * dy);
+            const float reach = across > maximum ? maximum : across < minimum ? minimum : across;
+            if (across > 1e-3f && reach != across) {
+                p[0] = o[0] + dx * reach / across;
+                p[1] = o[1] + dy * reach / across;
+            }
+            memset(G(stand_in), 0, THROW_STAND_IN_BYTES);
+            for (unsigned i = 0; i < 3; ++i) {
+                GREF(float, stand_in + MOBY_POSITION + 4u * i) = p[i];
+            }
+            target = stand_in;
+        }
+    }
+    func_002FDF40__game(out, origin, target, minimum, maximum, speed, acceleration, source);
+}
+
 /* hud_add_moby_marker (func_00273318): the markers the hero's gun puts on its lock and on itself
  * (lancer_update: a green ring on the target it locked; the Seeker's, the Minirocket's...) are left out
  * while a mod aims his weapons: the mod draws its own reticle and lock marker (Deadlocked's, in the
@@ -205,6 +321,14 @@ int rac2_hero_aim_point(float out[3]) {
 
 gaddr rac2_hero_aim_target(void) {
     return 0;
+}
+
+void rac2_hero_aim_gun_begin(gaddr object) {
+    (void)object;
+}
+
+void rac2_hero_aim_gun_end(gaddr object) {
+    (void)object;
 }
 
 int rac2_collision_line(const float from[3], const float to[3], int level, int mobys, uint32_t ignore,

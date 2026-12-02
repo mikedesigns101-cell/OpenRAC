@@ -2594,6 +2594,22 @@ public:
       return m_api->gui_screen();
     }
 
+    // Since 1.143: whether the port moves gui_draw's elements out to the picture's edges with the HUD
+    // (OPENRAC_GUI_HUD_LEFT, OPENRAC_GUI_HUD_RIGHT) and gui_hud_side answers.
+    bool has_gui_hud_side() const {
+      return m_api->api_minor >= 143 &&
+             m_api->size >= offsetof(openrac_api, gui_hud_side) + sizeof(void *);
+    }
+
+    // Since 1.143: how far the HUD goes out past the 4:3 column on each side, in the game's 2D pixels
+    // (0 with the HUD centred or a 4:3 picture), or OPENRAC_HOOK_UNKNOWN.
+    int gui_hud_side() const {
+      if (!has_gui_hud_side()) {
+        return OPENRAC_HOOK_UNKNOWN;
+      }
+      return m_api->gui_hud_side(m_handle);
+    }
+
     // Since 1.135: whether the port hides a weapon's own shot flash for a mod (weapon_flash_hide).
     bool has_weapon_flash_hide() const {
       return m_api->api_minor >= 135 &&

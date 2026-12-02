@@ -328,6 +328,20 @@ int api_weapon_flash_hide(openrac_mod* mod, int item, int hide) {
     return OPENRAC_HOOK_OK;
 }
 
+// The HUD's side as the game's 2D last drew the mods' elements with it (openrac_game_gui_side_now),
+// -1 before any. OpenRAC Commando 1.143.
+std::atomic<int> g_gui_side{-1};
+
+// openrac_api.gui_hud_side. Since 1.143.
+int api_gui_hud_side(openrac_mod* mod) {
+    std::int32_t level = -1;
+    if (mod == nullptr || g_play == nullptr || !in_level(phase_now(&level))) {
+        return OPENRAC_HOOK_UNKNOWN;
+    }
+    const int side = g_gui_side.load(std::memory_order_relaxed);
+    return side < 0 ? OPENRAC_HOOK_UNKNOWN : side;
+}
+
 }  // namespace detail
 
 }  // namespace openrac::mods
@@ -336,4 +350,8 @@ extern "C" int openrac_game_gui_elements(openrac_game_gui_element* out, int max)
     return openrac::c_boundary::call("openrac_game_gui_elements", 0, [&]() -> int {
         return openrac::mods::ui_elements(out, max);
     });
+}
+
+extern "C" void openrac_game_gui_side_now(int side) {
+    openrac::mods::detail::g_gui_side.store(side < 0 ? 0 : side, std::memory_order_relaxed);
 }

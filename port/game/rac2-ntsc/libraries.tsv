@@ -455,6 +455,9 @@ func_003334B0	moby	Moby_ItemRewardTrigger_Update	hook	Updates a reward trigger (
 func_002A6AE0	combat	Moby_CountKill	hook	Records a kill or event and grants its rewards. A replacement can adjust reward state around the original call.
 func_002CF340	menu	Menu_Extras	hook	Processes the extras menu and returns its menu result.
 func_002CBC58	menu	DrawPauseMenuPanels	wrap	the pause menu's panels, then what the mods draw on the pause menu (host/game_ui.c, interface 1.135)
+func_00298E08	save	NewGameReset	wrap	a new game's reset (New Game's slot and no-card dialogs, the port's start): then the mods' data starts empty (openrac_game_new_game), but under the challenge mode's restart, which keeps the progress (host/play.c, OpenRAC Commando)	void (void)
+func_002DE990	save	level_restart_keep_progress	wrap	the challenge mode's restart (NG+): the progress and the mods' data are kept, the new game's reset under it says no new game (host/play.c, OpenRAC Commando)	void (int)
+func_002FDF40	weapon	CalculateAimedLaunchVelocity	wrap	a throw's velocity (the Gravity Bomb's, the Bouncer's, the Miniturret Glove's): from the gun in the hero's hand while a mod aims, to the mod's target or point, within the throw's reach (host/hero_aim.c, interface 1.143)
 func_L00_00375718	menu	DrawScrollingHelpText	wrap	the vendor's help line, then what the mods draw on the vendor's screen (host/game_ui.c, interface 1.135)
 func_L00_003A53E8	weapon	BlitzGunUpdate	wrap	the Blitz Gun's update (class 1489): while a mod hides its flash, in state 6 the blast's timers go to 0 first, so its ring and screen-wide quad are not drawn (host/weapon_quiet.c, interface 1.135)
 func_L00_003D1D28	weapon	UpdateSpreadWeapon	wrap	the Blitz Cannon's update (class 2801, V5 and the mods' forms on it): while a mod hides its flash, in state 6 the blast's timers go to 0 first, so its ring and screen-wide quad are not drawn (host/weapon_quiet.c, interface 1.135)

@@ -939,7 +939,10 @@ void func_L00_0032CF60(void) {
         updating_made = 0;
         const gaddr update = GREF(gaddr, object + MOBY_UPDATE);
         if (update != 0) {
+            /* The gun in the hero's hand aimed at a mod's point (hero_aim.c, OpenRAC Commando 1.143). */
+            rac2_hero_aim_gun_begin(object);
             openrac_guest_call_a0(update, object);
+            rac2_hero_aim_gun_end(object);
         }
         updating = 0;
         if (GREF(int8_t, object + MOBY_STATE) < 0) {

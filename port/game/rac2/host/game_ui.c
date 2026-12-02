@@ -752,7 +752,21 @@ static int element_on(const openrac_game_gui_element* e, int screen) {
     }
 }
 
+/* An element with OPENRAC_GUI_HUD_LEFT or _RIGHT (1.143) goes out to that edge by the HUD's side, as
+ * hud.c moves the game's widgets: the frame recorder is told around it (openrac_frame_hud_side) with a
+ * split line past the column's other end, so the whole element goes one way. */
+static void element_side(const openrac_game_gui_element* e, int side, int on) {
+    const uint32_t which = e->flags & (OPENRAC_GUI_HUD_LEFT | OPENRAC_GUI_HUD_RIGHT);
+    if (side == 0 || which == 0 || which == (OPENRAC_GUI_HUD_LEFT | OPENRAC_GUI_HUD_RIGHT)) {
+        return;
+    }
+    rac2_anchor();
+    openrac_frame_hud_side(on ? side : 0, on ? OPENRAC_HUD_SPLIT(which == OPENRAC_GUI_HUD_LEFT ? 512 : 0) : 0);
+}
+
 static void draw_elements(int screen) {
+    const int side = openrac_game_hud_side();
+    openrac_game_gui_side_now(side);
     int n = openrac_game_gui_elements(s_elements, ELEMENTS);
     n = n < ELEMENTS ? n : ELEMENTS;
     const int boxes = screen == OPENRAC_GUI_SCREEN_PLAY ? s_box_count : 0;
@@ -770,6 +784,7 @@ static void draw_elements(int screen) {
         if (!element_on(e, screen)) {
             continue;
         }
+        element_side(e, side, 1);
         rac2_anchor();
         switch (e->kind) {
             case OPENRAC_GUI_TEXT:
@@ -791,6 +806,7 @@ static void draw_elements(int screen) {
         }
         /* What this element recorded stays here in the list, after what came before it. */
         list_hold();
+        element_side(e, side, 0);
     }
     for (int i = 0; boxes > 0 && i < BOXES; ++i) {
         if (s_boxes[i].used && s_boxes[i].state != 0) {

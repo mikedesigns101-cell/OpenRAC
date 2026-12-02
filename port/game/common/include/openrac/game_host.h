@@ -1433,6 +1433,9 @@ int openrac_game_hud_texts(openrac_game_hud_text* out, int max);
  * the order to draw it (by layer, then as each mod gave it), up to `max` into `out`; returns how
  * many there are (0 at once when no mod draws anything). */
 int openrac_game_gui_elements(struct openrac_game_gui_element* out, int max);
+/* The HUD's side (openrac_game_hud_side) the game's 2D draws the mods' elements with now, told by
+ * the host each time it draws them, for openrac_api.gui_hud_side (OpenRAC Commando 1.143). */
+void openrac_game_gui_side_now(int side);
 int openrac_game_ammo_panel_offset(int handle, int* x, int* y);
 int openrac_game_rac1_weapon_hud_icon(int native_icon);
 /* Whether a mod hides the game's own HUD now (openrac_api.hud_hide): 1, else 0. */

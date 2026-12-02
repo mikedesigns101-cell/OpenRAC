@@ -293,6 +293,7 @@ The members of `openrac_api` ([c-api.md](c-api.md)) grouped by what they do. The
 | `tie_edit` | 1.133 | experimental | part | yes | part |
 | `gui_screen` | 1.135 | experimental | no | yes | no |
 | `weapon_flash_hide` | 1.135 | experimental | no | yes | no |
+| `gui_hud_side` | 1.143 | experimental | part | part | part |
 
 ## camera
 

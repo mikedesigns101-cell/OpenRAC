@@ -69,6 +69,14 @@ void rac2_born_after_update(gaddr object) {
 
 void rac2_foreign_flush(void) {}
 
+void rac2_hero_aim_gun_begin(gaddr object) {
+    (void)object;
+}
+
+void rac2_hero_aim_gun_end(gaddr object) {
+    (void)object;
+}
+
 uint8_t* openrac_guest_base;
 uint32_t openrac_guest_ram_size = 0x02000000u;
 gaddr openrac_relocate_low = 0, openrac_relocate_high = 0;

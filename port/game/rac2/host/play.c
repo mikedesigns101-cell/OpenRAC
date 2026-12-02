@@ -1008,6 +1008,8 @@ static int save_check(const uint8_t* save, uint32_t size) {
            && play_level(level) >= 0;
 }
 
+static void reset_keeping_progress(void); /* below, with the new game's wrap */
+
 static int start(int level, const uint8_t* save, uint32_t size) {
     if (level >= LEVELS || level_loaded()) {
         return 0;
@@ -1025,8 +1027,9 @@ static int start(int level, const uint8_t* save, uint32_t size) {
     }
     GFRAME(room, RAC2_SAVE_SIZE);
     memcpy(G(room), save, size);
-    /* A fresh state under the save, then the save over it, the player's settings kept. */
-    func_00298E08();
+    /* A fresh state under the save, then the save over it, the player's settings kept (no new game
+     * for the mods: the save's game goes on). */
+    reset_keeping_progress();
     uint8_t settings[SETTINGS_SIZE];
     memcpy(settings, G(SETTINGS), SETTINGS_SIZE);
     func_00298D28(room);
@@ -1101,6 +1104,55 @@ static int save_slot_current(void) {
     }
     return seconds >= openrac_game_save_in_use_seconds ? openrac_game_save_in_use : -1;
 }
+
+/* A new game for the mods (OpenRAC Commando; openrac_game_new_game, interface 1.16, as rac1's
+ * NewGameInit tells it). The game's reset for a new game (save_load_game_data_reset_menu, 0x00298E08:
+ * New Game's slot dialog and the no-card one, UpdateModalState 0x00286738 and 0x002DD400, and the
+ * port's start) left the mods' data of the game played before in place: a New Game after another one
+ * in the same session wrote that data beside the new game's save. Now the mods' data starts empty
+ * there, and the game in progress is no save's until the game writes one. Two callers keep the
+ * progress and say nothing: the challenge mode's restart (level_restart_keep_progress, 0x002DE990:
+ * NG+, which keeps the weapons' Mega and Ultra and the mods' data with them), and the port's start
+ * from a save (start(), the save's state is laid over the reset). v1.01 alone (parity.tsv). */
+#if defined(RAC2_PRIMARY)
+static int new_game_kept; /* > 0 under a caller that keeps the progress */
+
+void func_00298E08__hooked(void);
+void func_00298E08(void) {
+    func_00298E08__hooked();
+    if (new_game_kept == 0) {
+        openrac_game_save_in_use = -1;
+        if (openrac_game_new_game != NULL) {
+            openrac_game_new_game();
+        }
+        fprintf(stderr, "[saves] a new game: the mods' data starts empty\n");
+    }
+}
+
+void func_002DE990__game(int selected);
+void func_002DE990(int selected) {
+    ++new_game_kept;
+    func_002DE990__game(selected);
+    --new_game_kept;
+    /* The restart sets the play time back (save_slot_current's test: fewer seconds than the save is
+     * another game): the game goes on as the save's, from 0 seconds. */
+    if (openrac_game_save_in_use >= 0) {
+        openrac_game_save_in_use_seconds = 0;
+    }
+    fprintf(stderr, "[saves] the challenge mode's restart: the progress and the mods' data kept (save %d)\n",
+            openrac_game_save_in_use);
+}
+
+static void reset_keeping_progress(void) {
+    ++new_game_kept;
+    func_00298E08();
+    --new_game_kept;
+}
+#else
+static void reset_keeping_progress(void) {
+    func_00298E08();
+}
+#endif
 
 /* The card's folder (the game forms it from the disc's serial: "B" + the region's letter + the
  * serial, then "RATCHET"), and the world a game's discs belong to. */

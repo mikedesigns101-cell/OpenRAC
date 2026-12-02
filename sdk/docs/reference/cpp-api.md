@@ -384,6 +384,8 @@ One of the mod's pages of the game's own menus (Mod::ui_page): set what it shows
 | `int moby_play_anim(int slot, int seq, int frame = 0, float blend_ticks = 4.0f, float speed = 0.25f, std::uint32_t flags = 0) const` | Since 1.134: seq `seq` of the moby in `slot` started at `frame`, blended over `blend_ticks`, at `speed` (OPENRAC_MOBY_ANIM_KEEP: started again when its own update starts another). |
 | `bool has_gui_screens() const` | Since 1.135: whether gui_draw also draws on the pause menu and the vendor's screen (OPENRAC_GUI_ON_PAUSE, OPENRAC_GUI_ON_VENDOR, OPENRAC_GUI_NOT_IN_PLAY) and gui_screen answers. |
 | `int gui_screen() const` | Since 1.135: the screen whose 2D the mods' elements last went on (OPENRAC_GUI_SCREEN_*), or OPENRAC_HOOK_UNKNOWN. |
+| `bool has_gui_hud_side() const` | Since 1.143: whether the port moves gui_draw's elements out to the picture's edges with the HUD (OPENRAC_GUI_HUD_LEFT, OPENRAC_GUI_HUD_RIGHT) and gui_hud_side answers. |
+| `int gui_hud_side() const` | Since 1.143: how far the HUD goes out past the 4:3 column on each side, in the game's 2D pixels (0 with the HUD centred or a 4:3 picture), or OPENRAC_HOOK_UNKNOWN. |
 | `bool has_weapon_flash_hide() const` | Since 1.135: whether the port hides a weapon's own shot flash for a mod (weapon_flash_hide). |
 | `int weapon_flash_hide(int item, bool hide) const` | Since 1.135: hides (true) or shows again the flash item `item` starts its shot with (Going Commando: the Blitz Gun's, 26). Returns OPENRAC_HOOK_OK or _UNKNOWN. |
 | `bool has_on_moby_born() const` |  |

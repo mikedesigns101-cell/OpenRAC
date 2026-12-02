@@ -888,4 +888,6 @@ Prop* own_prop(const openrac_mod* mod, int id);
 int api_on_moby_born(openrac_mod* mod, openrac_moby_born_fn fn, void* user);
 int api_moby_health(int slot, float set, float* out);
 
+int api_gui_hud_side(openrac_mod* mod);
+
 }  // namespace openrac::mods::detail

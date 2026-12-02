@@ -201,10 +201,12 @@ extern "C" {
  * camera tests it (OPENRAC_LINE_CAMERA) and the hand gun's own markers left out while a mod aims,
  * and 1.142 OpenRAC's own fixes and hook points brought in (FollowCamera_ReadStick,
  * Moby_BoldanClock_Update, Moby_ItemRewardTrigger_Update; no new member of openrac_api) and a
- * moby_hit with no velocity and a far position given its direction from that place to the victim.
- * Going Commando also answers collision_line from 1.140.
+ * moby_hit with no velocity and a far position given its direction from that place to the victim,
+ * and 1.143 a mod's 2D out to the picture's edges with the HUD (gui_hud_side, OPENRAC_GUI_HUD_LEFT,
+ * OPENRAC_GUI_HUD_RIGHT) and every weapon in the hero's hand aimed by hero_aim_set, its throws
+ * landing on the mod's point. Going Commando also answers collision_line from 1.140.
  */
-#define OPENRAC_MOD_API_MINOR 142
+#define OPENRAC_MOD_API_MINOR 143
 
 /* OpenRAC Commando's block of minors: the last minor it shares with OpenRAC's interface, and its
  * own first. OpenRAC Commando (the fork mikedesigns101-cell/OpenRAC) shares OpenRAC's interface up
@@ -2693,6 +2695,14 @@ typedef void (*openrac_glider_fn)(void* user, const openrac_glider_event* event)
 #define OPENRAC_GUI_ON_VENDOR 0x80u
 #define OPENRAC_GUI_NOT_IN_PLAY 0x100u
 
+/* openrac_gui_element.flags: the element goes out to the left or right edge of a picture wider than
+ * 4:3 with the HUD, by the HUD's side (openrac_api.gui_hud_side: the player's HUD setting on Edges;
+ * 0, and no move, with it centred or in a 4:3 picture), as the game's own widgets do; its place stays
+ * in the 4:3 column's 512 x 416, the move is the frame's. A port before 1.143 ignores them. Since
+ * 1.143. */
+#define OPENRAC_GUI_HUD_LEFT 0x200u
+#define OPENRAC_GUI_HUD_RIGHT 0x400u
+
 /* What gui_screen answers: the screen whose 2D the mods' elements last went on. Since 1.135. */
 #define OPENRAC_GUI_SCREEN_PLAY 0
 #define OPENRAC_GUI_SCREEN_PAUSE 1
@@ -4589,11 +4599,22 @@ typedef struct openrac_api {
      * flies at `aim->point` at its own speed, homing on `aim->target` or on nothing; the markers the
      * gun in his hand puts on its lock and on itself (the Lancer's green ring) are not drawn, the mod
      * drawing its own (since 1.141);
-     * the other weapons keep the game's aim (the hero's facing). The game's own lock-on time, range
+     * since 1.143 every weapon in his hand aims there too: its aim (his basis and heading, the target
+     * his shot goes for) points from the gun at `aim->point` while the gun's update runs (the Blitz
+     * Gun's pellets, the Pulse Rifle, the Seeker Gun, the Minirocket Tube, the Lava Gun, the Plasma
+     * Coil), and a throw (the Gravity Bomb, the Bouncer, the Miniturret Glove) goes to `aim->target`,
+     * else lands on `aim->point` or as near as it reaches; before 1.143
+     * the other weapons kept the game's aim (the hero's facing). The game's own lock-on time, range
      * and marker stay. Returns OPENRAC_HOOK_OK, OPENRAC_HOOK_TAKEN while another mod holds the aim,
      * or OPENRAC_HOOK_UNKNOWN (outside a level, a point that is not a number, a game without it).
      * Since 1.140. */
     int (*hero_aim_set)(openrac_mod* mod, const openrac_hero_aim* aim);
+
+    /* How far, in the game's 2D pixels (512 across the 4:3 column), the HUD goes out past the
+     * column on each side: the player's HUD setting on Edges in a picture wider than 4:3, else 0
+     * (gui_draw's OPENRAC_GUI_HUD_LEFT and OPENRAC_GUI_HUD_RIGHT move an element out by this much).
+     * OPENRAC_HOOK_UNKNOWN outside a level. Since 1.143. */
+    int (*gui_hud_side)(openrac_mod* mod);
 } openrac_api;
 
 /* ------------------------------------------------------------------------------------------ *

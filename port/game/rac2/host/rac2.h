@@ -156,6 +156,10 @@ int rac2_hero_aim_set(int on, const float point[3], int32_t target_slot);
 int rac2_hero_aim_point(float out[3]);
 /* The mod's target while it aims (a live moby), else 0. */
 uint32_t rac2_hero_aim_target(void);
+/* 1.143: around the update of each moby the loop runs (weapon_shots.c): the gun in the hero's hand,
+ * while a mod aims, reads an aim at the mod's point and target (put back after it). */
+void rac2_hero_aim_gun_begin(uint32_t object);
+void rac2_hero_aim_gun_end(uint32_t object);
 int rac2_collision_line(const float from[3], const float to[3], int level, int mobys, uint32_t ignore,
                         float point[3], float normal[3], int32_t* surface, uint32_t* moby);
 /* OpenRAC Commando's 1.130 to 1.134 (bench.c): solids, mobys made anywhere, the level's mobys turned,

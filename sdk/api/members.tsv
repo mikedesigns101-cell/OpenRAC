@@ -275,3 +275,4 @@ weapon_flash_hide	visuals	1.135	experimental
 on_moby_born	world	1.136	experimental
 moby_health	world	1.138	experimental
 hero_aim_set	camera	1.140	experimental
+gui_hud_side	visuals	1.143	experimental
