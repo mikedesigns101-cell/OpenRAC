@@ -878,6 +878,9 @@ int openrac_lib_sceMcClose(int fd) {
             && (file_written[fd] || file_read[fd] >= size)) {
             openrac_game_save_in_use = slot;
             openrac_game_save_in_use_seconds = seconds;
+            /* DATOS-FIX PROBE (temporary) */
+            fprintf(stderr, "[saves] save in use %d at %d s (%s %s)\n", slot, (int)seconds,
+                file_written[fd] ? "written" : "read whole", file_paths[fd]);
             /* Read whole: the mods' data beside it is the game's to come. */
             if (!file_written[fd] && openrac_game_save_read != NULL) {
                 openrac_game_save_read(file_paths[fd], slot);
