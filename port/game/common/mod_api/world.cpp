@@ -219,7 +219,7 @@ int api_collision_line(
     float point[3] = {}, normal[3] = {};
     std::int32_t surface = -1;
     std::uint32_t moby = 0;
-    // `level`: 1 the level as shots test it, 2 as the game's camera does (OPENRAC_LINE_CAMERA, 1.140:
+    // `level`: 1 the level as shots test it, 2 as the game's camera does (OPENRAC_LINE_CAMERA, 1.141:
     // Going Commando's host reads the 2; a game that tests the level one way reads any nonzero).
     const int level = (flags & OPENRAC_LINE_CAMERA) != 0 ? 2 : (flags & OPENRAC_LINE_LEVEL) != 0 ? 1 : 0;
     const int hit = g_play->collision_line(

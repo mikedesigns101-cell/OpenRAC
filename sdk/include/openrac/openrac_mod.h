@@ -197,10 +197,11 @@ extern "C" {
  * (on_moby_born, openrac_moby_born), 1.137 moby_create's copies of scripted, listed and spawned
  * templates (OPENRAC_CREATE_SCRIPTED, _LISTED, _LIVE), and 1.138 an enemy's health read and set
  * (moby_health), and 1.140 the hero's weapons aimed by a mod at a point and a target of its
- * choosing (hero_aim_set, openrac_hero_aim: a shooter's reticle). Going Commando
- * also answers collision_line from 1.140.
+ * choosing (hero_aim_set, openrac_hero_aim: a shooter's reticle), and 1.141 the level as the game's
+ * camera tests it (OPENRAC_LINE_CAMERA) and the hand gun's own markers left out while a mod aims.
+ * Going Commando also answers collision_line from 1.140.
  */
-#define OPENRAC_MOD_API_MINOR 140
+#define OPENRAC_MOD_API_MINOR 141
 
 /* OpenRAC Commando's block of minors: the last minor it shares with OpenRAC's interface, and its
  * own first. OpenRAC Commando (the fork mikedesigns101-cell/OpenRAC) shares OpenRAC's interface up
@@ -218,8 +219,9 @@ extern "C" {
 #define OPENRAC_LINE_MOBYS 0x2u
 /* The level as the game's own camera tests it (Going Commando: CollLine with its follow camera's mask,
  * g_cam_collision_line_mask: what blocks the camera, which can differ from what blocks a shot); for a
- * mod's camera kept out of walls. Alone or with OPENRAC_LINE_MOBYS. Since 1.140 on Going Commando; a
- * game without it reads it as OPENRAC_LINE_LEVEL. */
+ * mod's camera kept out of walls. Pass it with OPENRAC_LINE_LEVEL (and OPENRAC_LINE_MOBYS if wanted):
+ * a port before 1.141, or a game without it, ignores this bit and tests the level as shots do. Since
+ * 1.141 on Going Commando. */
 #define OPENRAC_LINE_CAMERA 0x4u
 
 /* What collision_line found on its line. Since 1.17. */
@@ -4579,7 +4581,7 @@ typedef struct openrac_api {
      * Lancer's or Heavy Lancer's bullet made on any other target (none, or the gun's lock from before)
      * flies at `aim->point` at its own speed, homing on `aim->target` or on nothing; the markers the
      * gun in his hand puts on its lock and on itself (the Lancer's green ring) are not drawn, the mod
-     * drawing its own;
+     * drawing its own (since 1.141);
      * the other weapons keep the game's aim (the hero's facing). The game's own lock-on time, range
      * and marker stay. Returns OPENRAC_HOOK_OK, OPENRAC_HOOK_TAKEN while another mod holds the aim,
      * or OPENRAC_HOOK_UNKNOWN (outside a level, a point that is not a number, a game without it).

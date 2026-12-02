@@ -280,7 +280,7 @@ func_L00_003FE2D0	weapon	BouncerSpawnDebris	wrap	the Bouncer's bomblet made (cla
 func_L00_00398810	weapon	DecoyCreateProjectile	wrap	the Decoy Glove's decoy made (class 203): the hero's noted for the mods, and made again for them (host/weapon_shots.c)
 func_L00_00387CA8	weapon	MiniturretSpawnShot	wrap	the Miniturret Glove's turret made (class 4966): the hero's noted for the mods, and made again for them (host/weapon_shots.c)
 func_L00_003E2180	weapon	CreateTargetedMovingEffect	wrap	the Lancer's bullet made (class 3070): the hero's noted for the mods, and made again for them (host/weapon_shots.c)
-func_00273318	hud	hud_add_moby_marker	wrap	the markers the hero's gun puts on its lock and on itself are left out while a mod aims his weapons (hero_aim_set): the mod draws its own reticle and lock marker (host/hero_aim.c, interface 1.140)
+func_00273318	hud	hud_add_moby_marker	wrap	the markers the hero's gun puts on its lock and on itself are left out while a mod aims his weapons (hero_aim_set): the mod draws its own reticle and lock marker (host/hero_aim.c, interface 1.141)
 func_L00_00324D18	target	moby_get_or_find_target	wrap	the hero's weapons' own lock (the Lancers', a drone's first choice): while a mod aims them (hero_aim_set) an ask from the hero answers the mod's target or none (host/hero_aim.c, interface 1.140)
 func_L00_0041EB38	weapon	SpawnAimedShot	wrap	the Heavy Lancer's bullet made (class 3209): the hero's noted for the mods, and made again for them (host/weapon_shots.c)
 func_L00_0032CF60	moby	UpdateLiveMobys	wrap	the moby loop, as the game's, with the mods' gate around each update, their statuses (frozen, slowed) and the moby that runs now for the weapons' looks (host/weapon_shots.c)
