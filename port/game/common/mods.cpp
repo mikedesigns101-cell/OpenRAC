@@ -980,11 +980,11 @@ void follow_saves() {
         log::info("the mods' data of save {} taken ({} mods)", slot, g_save_data.size());
         tell_save_data();
     } else if (slot < 0 && g_save_playing >= 0) {
+        log::info("the play host says the game in progress is no longer save {}'s", g_save_playing);
         g_save_playing = -1;
         g_save_data.clear();
         g_save_versions.clear();
         log::info("a new game: the mods' data starts empty");
-        log::info("[saves] (probe) wiped by the slot branch: save_slot_current -1 while playing");
         tell_save_data();
     } else if (slot >= 0) {
         g_save_playing = slot;  // saved into, or the same save played on

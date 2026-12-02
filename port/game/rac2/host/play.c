@@ -1055,49 +1055,29 @@ static uint32_t save_capture(uint8_t* out, uint32_t size) {
  * (lib/mc.c), as long as it is still that game, as rac1/host/play.c's. A new game started after has
  * played fewer seconds than that save (the play time, chunk 3 of the game's own save image, which
  * SavePack writes from the running game); at the title or while a level loads there is no game to
- * compare, and none is said. */
-/* DATOS-FIX PROBE (temporary): why the slot is what it is, told when the answer or its reason
- * changes. */
-static void save_slot_probe(int result, const char* why, int32_t seconds) {
-    static int last_result = -2;
-    static const char* last_why = "";
-    if (result == last_result && strcmp(why, last_why) == 0) {
-        return;
-    }
-    last_result = result;
-    last_why = why;
-    int32_t level = -1;
-    const int ph = phase(&level);
-    fprintf(stderr,
-        "[saves] slot_current %d (%s): in use %d at %d s, now %d s, phase %d level %d state %d exit %d\n",
-        result, why, openrac_game_save_in_use, (int)openrac_game_save_in_use_seconds, (int)seconds, ph,
-        (int)level, level_loaded() ? (int)GREF(int32_t, GAME_STATE) : -1,
-        (int)GREF(int32_t, EXIT_REQUESTED));
-}
-
+ * compare, and none is said. -1 says only those: a capture of a level's game this host cannot read is
+ * no new game, and the save in use stays the answer (follow_saves empties the mods' data on a -1
+ * while playing). The capture's checksum is not asked for (rac2_save_capture_seconds): one capture
+ * in 65 536 has a checksum of 0, which the game's check refuses, and each such tick emptied the
+ * mods' data of the game in progress (0.2.7: a quest done again, a weapon back from Mega to V5). */
 static int save_slot_current(void) {
     static uint8_t now[RAC2_SAVE_SIZE];
-    int32_t level = -1, b, gold, seconds = 0;
-    if (openrac_game_save_in_use < 0) {
-        save_slot_probe(-1, "no save in use", 0);
-        return -1;
-    }
-    if (phase(&level) == OPENRAC_GAME_PHASE_FRONT_END) {
-        save_slot_probe(-1, "front end", 0);
+    int32_t level = -1, seconds = 0;
+    if (openrac_game_save_in_use < 0 || phase(&level) == OPENRAC_GAME_PHASE_FRONT_END) {
         return -1;
     }
     const uint32_t size = save_capture(now, sizeof now);
     if (size == 0) {
-        save_slot_probe(-1, "capture failed", 0);
-        return -1;
+        return -1;  /* no level's game (its loop told to end) */
     }
-    if (!save_info(now, size, &level, &b, &gold, &seconds)) {
-        save_slot_probe(-1, rac2_save_u32(now + 12) == 0 ? "info failed, stored crc 0" : "info failed", 0);
-        return -1;
+    if (!rac2_save_capture_seconds(now, size, &seconds)) {
+        return openrac_game_save_in_use;
     }
-    const int result = seconds >= openrac_game_save_in_use_seconds ? openrac_game_save_in_use : -1;
-    save_slot_probe(result, result >= 0 ? "same game" : "fewer seconds", seconds);
-    return result;
+    if (rac2_save_u32(now + 12) == 0) {
+        fprintf(stderr, "[saves] the game in progress packs with a checksum of 0 at %d s: still save %d\n",
+            (int)seconds, openrac_game_save_in_use);
+    }
+    return seconds >= openrac_game_save_in_use_seconds ? openrac_game_save_in_use : -1;
 }
 
 /* The card's folder (the game forms it from the disc's serial: "B" + the region's letter + the
