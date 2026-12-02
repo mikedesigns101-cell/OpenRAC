@@ -45,6 +45,30 @@ void rac2_copy_gone(gaddr moby) {
 
 void rac2_death_trace_tick(void) {}
 
+/* OpenRAC Commando's: hero_aim.c (no mod aims here), moby_born.c (no enemy told) and foreign_class.c
+ * (no class of another level), which weapon_shots.c calls since 1.136 and 1.140. */
+int rac2_hero_aim_point(float out[3]) {
+    (void)out;
+    return 0;
+}
+
+gaddr rac2_hero_aim_target(void) {
+    return 0;
+}
+
+void rac2_born_created(gaddr moby, gaddr creator) {
+    (void)moby;
+    (void)creator;
+}
+
+void rac2_born_loop_start(void) {}
+
+void rac2_born_after_update(gaddr object) {
+    (void)object;
+}
+
+void rac2_foreign_flush(void) {}
+
 uint8_t* openrac_guest_base;
 uint32_t openrac_guest_ram_size = 0x02000000u;
 gaddr openrac_relocate_low = 0, openrac_relocate_high = 0;
