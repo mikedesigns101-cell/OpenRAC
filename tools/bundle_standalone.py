@@ -123,8 +123,10 @@ PROBE_PROFILES = "port/enhanced/lighting/profiles"
 WATER_PROFILES = "port/enhanced/water/profiles"
 # OpenRAC: Commando (--mod): of the mod package, only this. Its own code and art; never the models
 # made from a disc (armas/, escuadrones/, amalgamas/), which the builder makes on the player's PC.
+# assets/commandos: the Commando factory's data (each enemy's Commando and where they go, JSON only);
+# without it the mod loads "0 Commando files" and no planet gets its Commandos.
 MOD_KEEP = ("openrac-mod.json", "README.md", "LICENSE", "LICENSE-OFL-Inter.txt", "LICENSE-OFL-Orbitron.txt",
-            "lib", "efectos", "forja", "assets/misiones")
+            "lib", "efectos", "forja", "assets/misiones", "assets/commandos")
 # Where the launcher's page keeps the mod's id and version (--mod checks the package against it).
 COMMANDO_TS = "launcher/src/lib/commando.ts"
 
