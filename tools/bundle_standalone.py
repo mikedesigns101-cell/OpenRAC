@@ -125,8 +125,12 @@ WATER_PROFILES = "port/enhanced/water/profiles"
 # made from a disc (armas/, escuadrones/, amalgamas/), which the builder makes on the player's PC.
 # assets/commandos: the Commando factory's data (each enemy's Commando and where they go, JSON only);
 # without it the mod loads "0 Commando files" and no planet gets its Commandos.
+# assets/armas: the evolved forms' own meshes made by us (the Miniturret Assault's dome and the like);
+# without it those effects have no props. assets/bench: the Bench requests approved into the game.
+# Every assets/<x> of the package must be listed here or in MOD_SKIP: copy_mod refuses an unknown one.
 MOD_KEEP = ("openrac-mod.json", "README.md", "LICENSE", "LICENSE-OFL-Inter.txt", "LICENSE-OFL-Orbitron.txt",
-            "lib", "efectos", "forja", "assets/misiones", "assets/commandos")
+            "lib", "efectos", "forja", "assets/misiones", "assets/commandos", "assets/armas", "assets/bench")
+MOD_SKIP = ()
 # Where the launcher's page keeps the mod's id and version (--mod checks the package against it).
 COMMANDO_TS = "launcher/src/lib/commando.ts"
 
@@ -295,6 +299,12 @@ def copy_mod(package: Path, dest_root: Path) -> str:
     if wanted != version:
         sys.exit(f"{package} is {mod_id} {version}, but {COMMANDO_TS} names {wanted}: change one of them")
     dest = dest_root / "mods" / mod_id
+    assets = package / "assets"
+    if assets.is_dir():
+        unknown = sorted(f"assets/{a.name}" for a in assets.iterdir()
+                         if a.is_dir() and f"assets/{a.name}" not in MOD_KEEP + MOD_SKIP)
+        if unknown:
+            sys.exit(f"{package} has {', '.join(unknown)}, which MOD_KEEP neither carries nor skips: add it to one")
     for part in MOD_KEEP:
         source = package / part
         if source.is_dir():
