@@ -752,16 +752,23 @@ static int element_on(const openrac_game_gui_element* e, int screen) {
     }
 }
 
-/* An element with OPENRAC_GUI_HUD_LEFT or _RIGHT (1.143) goes out to that edge by the HUD's side, as
- * hud.c moves the game's widgets: the frame recorder is told around it (openrac_frame_hud_side) with a
- * split line past the column's other end, so the whole element goes one way. */
+/* An element with OPENRAC_GUI_HUD_LEFT or _RIGHT (1.143) goes out to that edge with the HUD: the frame
+ * recorder is told around it (openrac_frame_hud_side), as hud.c tells it around the game's widgets.
+ * On its own side of the middle third (its middle left of x 200 for LEFT, right of 312 for RIGHT), it
+ * moves by the HUD's side, as the widgets do; elsewhere a split line past the column's other end
+ * sends it that way all the same, out to the picture's edge (16 of 320 in from it). */
+#define HUD_MIDDLE_THIRD 56.0f /* of the 2D's 256 each side of the middle: direct.cpp's kMiddle */
+
 static void element_side(const openrac_game_gui_element* e, int side, int on) {
     const uint32_t which = e->flags & (OPENRAC_GUI_HUD_LEFT | OPENRAC_GUI_HUD_RIGHT);
     if (side == 0 || which == 0 || which == (OPENRAC_GUI_HUD_LEFT | OPENRAC_GUI_HUD_RIGHT)) {
         return;
     }
+    const float middle = e->w > 0.0f ? e->x + e->w * 0.5f : e->x;
+    const int left = which == OPENRAC_GUI_HUD_LEFT;
+    const int own = left ? middle < 256.0f - HUD_MIDDLE_THIRD : middle > 256.0f + HUD_MIDDLE_THIRD;
     rac2_anchor();
-    openrac_frame_hud_side(on ? side : 0, on ? OPENRAC_HUD_SPLIT(which == OPENRAC_GUI_HUD_LEFT ? 512 : 0) : 0);
+    openrac_frame_hud_side(on ? side : 0, on && !own ? OPENRAC_HUD_SPLIT(left ? 512 : 0) : 0);
 }
 
 static void draw_elements(int screen) {

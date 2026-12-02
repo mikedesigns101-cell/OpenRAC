@@ -163,9 +163,24 @@ static void turn_gun_matrix(gaddr gun, const float f[3], const float s[3], const
     }
 }
 
+/* The item in his hand is a weapon (its record's first word, as tools.c reads the records): a gadget
+ * (the Swingshot, the Thermanator...) keeps the game's aim and lock. */
+#define HERO_HAND_ITEM 0x1248u
+#define ITEM_RECORD_BYTES 0xE0u
+
+static int hand_is_weapon(void) {
+    const int32_t item = GREF(int32_t, HERO_REC + HERO_HAND_ITEM);
+    if (item <= 0 || item >= 64) {
+        return 0;
+    }
+    const gaddr record = OPENRAC_DATA(RAC2_g_weaponTable)
+                         + ITEM_RECORD_BYTES * GREF(uint8_t, RAC2_g_itemEquippedSlot + (unsigned)item);
+    return GREF(int32_t, record) != 0;
+}
+
 void rac2_hero_aim_gun_begin(gaddr object) {
     gun_aim.on = 0;
-    if (object == 0 || !aiming() || object != GREF(gaddr, HERO_REC + HERO_HAND)) {
+    if (object == 0 || !aiming() || object != GREF(gaddr, HERO_REC + HERO_HAND) || !hand_is_weapon()) {
         return;
     }
     const float* g = (const float*)G(object + MOBY_POSITION);

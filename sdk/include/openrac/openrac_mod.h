@@ -2696,10 +2696,11 @@ typedef void (*openrac_glider_fn)(void* user, const openrac_glider_event* event)
 #define OPENRAC_GUI_NOT_IN_PLAY 0x100u
 
 /* openrac_gui_element.flags: the element goes out to the left or right edge of a picture wider than
- * 4:3 with the HUD, by the HUD's side (openrac_api.gui_hud_side: the player's HUD setting on Edges;
- * 0, and no move, with it centred or in a 4:3 picture), as the game's own widgets do; its place stays
- * in the 4:3 column's 512 x 416, the move is the frame's. A port before 1.143 ignores them. Since
- * 1.143. */
+ * 4:3 with the HUD (the player's HUD setting on Edges; no move with it centred or in a 4:3 picture).
+ * On its own side of the 2D (its middle, x + w / 2, left of x 200 for LEFT, right of 312 for RIGHT)
+ * it moves by the HUD's side (openrac_api.gui_hud_side), as the game's own widgets do; placed
+ * elsewhere, it goes that way all the same, out to the picture's edge. Its place stays in the 4:3
+ * column's 512 x 416, the move is the frame's. A port before 1.143 ignores them. Since 1.143. */
 #define OPENRAC_GUI_HUD_LEFT 0x200u
 #define OPENRAC_GUI_HUD_RIGHT 0x400u
 
@@ -4603,7 +4604,8 @@ typedef struct openrac_api {
      * his shot goes for) points from the gun at `aim->point` while the gun's update runs (the Blitz
      * Gun's pellets, the Pulse Rifle, the Seeker Gun, the Minirocket Tube, the Lava Gun, the Plasma
      * Coil), and a throw (the Gravity Bomb, the Bouncer, the Miniturret Glove) goes to `aim->target`,
-     * else lands on `aim->point` or as near as it reaches; before 1.143
+     * else lands on `aim->point` or as near as it reaches; the Chopper's blades keep following the
+     * camera (the mod's camera, if it turns it), and a gadget in his hand keeps the game's aim; before 1.143
      * the other weapons kept the game's aim (the hero's facing). The game's own lock-on time, range
      * and marker stay. Returns OPENRAC_HOOK_OK, OPENRAC_HOOK_TAKEN while another mod holds the aim,
      * or OPENRAC_HOOK_UNKNOWN (outside a level, a point that is not a number, a game without it).
