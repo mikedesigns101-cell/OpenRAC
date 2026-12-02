@@ -1328,6 +1328,9 @@ gaddr rac2_weapon_record(int32_t item) {
 
 /* ---- A hit for a mod ---- */
 
+/* The longest `position` rac2_post_hit takes as a push rather than a place (OpenRAC Commando). */
+#define HIT_PUSH_MAX 4.0f
+
 void rac2_post_hit(
     gaddr victim,
     gaddr attacker,
@@ -1346,16 +1349,26 @@ void rac2_post_hit(
     /* make_hit_descriptor (func_002A8C00): the hit's direction, the attacker, the mask, the damage
      * and the one at +0x20; the rest zero. The direction is a unit vector, as the wrench and the
      * shots pass theirs: the hit's own motion, else from where it came to the victim. A place there
-     * threw the victim hundreds of units away. */
+     * threw the victim hundreds of units away.
+     * OpenRAC Commando: with no motion, a `position` no longer than HIT_PUSH_MAX is the push itself
+     * (a direction of the mod's length, Commando Protocol's weapons pass 1 to 1.5), written as it
+     * comes, as this port always did; only a place (longer) is turned into a direction. */
     float dir[3] = {velocity[0], velocity[1], velocity[2]};
-    if (dir[0] * dir[0] + dir[1] * dir[1] + dir[2] * dir[2] < 1e-6f) {
+    const float pos2 = position[0] * position[0] + position[1] * position[1] + position[2] * position[2];
+    if (dir[0] * dir[0] + dir[1] * dir[1] + dir[2] * dir[2] < 1e-6f && pos2 <= HIT_PUSH_MAX * HIT_PUSH_MAX) {
         for (int i = 0; i < 3; ++i) {
-            dir[i] = GREF(float, victim + MOBY_POS + 4u * (gaddr)i) - position[i];
+            dir[i] = position[i];
         }
-    }
-    const float len = sqrtf(dir[0] * dir[0] + dir[1] * dir[1] + dir[2] * dir[2]);
-    for (int i = 0; i < 3; ++i) {
-        dir[i] = len > 1e-3f ? dir[i] / len : 0.0f;
+    } else {
+        if (dir[0] * dir[0] + dir[1] * dir[1] + dir[2] * dir[2] < 1e-6f) {
+            for (int i = 0; i < 3; ++i) {
+                dir[i] = GREF(float, victim + MOBY_POS + 4u * (gaddr)i) - position[i];
+            }
+        }
+        const float len = sqrtf(dir[0] * dir[0] + dir[1] * dir[1] + dir[2] * dir[2]);
+        for (int i = 0; i < 3; ++i) {
+            dir[i] = len > 1e-3f ? dir[i] / len : 0.0f;
+        }
     }
     memset(G(request), 0, 0x40);
     write3(request, dir);

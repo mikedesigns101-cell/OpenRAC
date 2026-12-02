@@ -829,8 +829,12 @@ static void posts_hits(void) {
     CHECK(GREF(gaddr, hit_request + 0x10u) == moby(GUN_SLOT));
     CHECK(GREF(uint32_t, hit_request + 0x14u) == 0x830000u && getf(hit_request + 0x1Cu) == 7.5f);
     CHECK(GREF(int32_t, hit_request + 0x20u) == 1);
-    /* With no motion, the direction runs from the hit to the victim. */
+    /* With no motion, the direction runs from the hit to the victim (a place: the victim stands
+     * far from the origin, as in a level). */
     const float still[3] = {0};
+    putf(moby(ENEMY_SLOT) + MOBY_POS, 120.0f);
+    putf(moby(ENEMY_SLOT) + MOBY_POS + 4u, 80.0f);
+    putf(moby(ENEMY_SLOT) + MOBY_POS + 8u, 10.0f);
     const float from[3] = {
         getf(moby(ENEMY_SLOT) + MOBY_POS) - 3.0f,
         getf(moby(ENEMY_SLOT) + MOBY_POS + 4u),
@@ -838,6 +842,11 @@ static void posts_hits(void) {
     };
     rac2_post_hit(moby(ENEMY_SLOT), moby(GUN_SLOT), 0x830000u, 7.5f, from, still);
     CHECK(getf(hit_request) == 1.0f && getf(hit_request + 4u) == 0.0f);
+    /* OpenRAC Commando: with no motion, a short `position` is the mod's push, written as it comes
+     * (its length kept). */
+    const float push[3] = {0.0f, -1.5f, 0.0f};
+    rac2_post_hit(moby(ENEMY_SLOT), moby(GUN_SLOT), 0x830000u, 7.5f, push, still);
+    CHECK(getf(hit_request) == 0.0f && getf(hit_request + 4u) == -1.5f && getf(hit_request + 8u) == 0.0f);
     CHECK(rac2_weapon_record(27) == WEAPON_TABLE + GREF(uint8_t, ITEM_RECORDS + 27u) * 0xE0u);
     CHECK(rac2_weapon_record(64) == 0);
 }

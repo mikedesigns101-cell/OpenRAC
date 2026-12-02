@@ -219,34 +219,6 @@ static uint32_t hero_moby(void) {
     return in_level() ? GREF(gaddr, HERO_MOBY) : 0;
 }
 
-/* The hero's own sounds for a mod (openrac_api.hero_sound_play): PlayMobySound (func_002E5CF8) on
- * him, flag 4 looping, as his slot sounds start theirs. A voice is stopped (snd_stop_voice,
- * func_002E59F8) only while it still plays on him, as his own code checks first. */
-#define VOICE_POOL RAC2_ADDR(0x00188660u)
-#define VOICES 52
-#define VOICE_BYTES 0x70u
-#define VOICE_STATE 0x74u
-#define VOICE_OWNER 0x88u
-
-static int hero_sound_play(int sound, int loop) {
-    const gaddr moby = hero_moby();
-    if (moby == 0 || sound < 0) {
-        return -1;
-    }
-    return func_002E5CF8(sound, loop ? 4 : 0, (int)moby);
-}
-
-static void hero_sound_stop(int voice) {
-    const gaddr moby = hero_moby();
-    if (moby == 0 || voice < 0 || voice >= VOICES) {
-        return;
-    }
-    const gaddr slot = OPENRAC_DATA(VOICE_POOL) + (gaddr)voice * VOICE_BYTES;
-    if (GREF(uint32_t, slot + VOICE_OWNER) == moby && GREF(uint8_t, slot + VOICE_STATE) != 0) {
-        func_002E59F8(voice);
-    }
-}
-
 /* The seq `seq` of a moby's class: its key count, 0 for a seq the class has not. */
 static int seq_frames(gaddr moby, uint32_t seq) {
     const gaddr cls = GREF(gaddr, moby + MOBY_CLASS);
@@ -1139,8 +1111,6 @@ static openrac_game_play play = {
     .loads = loads,
     .hero_pose = hero_pose,
     .hero_set_pose = hero_set_pose,
-    .hero_sound_play = hero_sound_play,
-    .hero_sound_stop = hero_sound_stop,
     .collision_triangles = rac2_collision_triangles,
     .hero_update_hook = "Hero_Update",
     .figure_spawn = figure_spawn,
