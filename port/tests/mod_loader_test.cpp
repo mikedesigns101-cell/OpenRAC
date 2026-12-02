@@ -21,6 +21,7 @@
 #include <iterator>
 #include <sstream>
 #include <string>
+#include <string_view>
 #include <tuple>
 #include <vector>
 
@@ -142,6 +143,7 @@ void install(
                                   {"value": "hud", "name": "Hud"},
                                   {"value": "hud-menu", "name": "Hud over menus"},
                                   {"value": "game_ui", "name": "Game UI"},
+                                  {"value": "pages_all", "name": "Pages, all it may"},
                                   {"value": "play", "name": "Play"},
                                   {"value": "world", "name": "World"},
                                   {"value": "z_watchers_fail", "name": "Watchers fail"},
@@ -1681,6 +1683,57 @@ void game_ui_pages_reach_the_front_end(const fs::path& plugins) {
     CHECK(mods::ui_pause_item_count() == 0);
 }
 
+// A mod built into the port that makes pages as Going Commando's Keyboard and mouse does: its main
+// page, its combat and keys pages and one for each of the four groups of keys.
+constexpr std::string_view kPagesBuiltIn = R"({"format": 2, "id": "test-built-in", "name": "Built in",
+    "version": "1.0.0", "api": "1.19", "games": {"test": ["one"]}, "hooks": []})";
+constexpr int kBuiltInPages = 7;
+int g_built_in_made = 0;
+
+void pages_built_in_query(openrac_mod_info* info) {
+    info->id = "test-built-in";
+}
+
+int pages_built_in_load(const openrac_api* api, openrac_mod* mod) {
+    g_built_in_made = 0;
+    for (int i = 0; i < kBuiltInPages; ++i) {
+        if (api->ui_page(mod, 0, [](void*, int, const openrac_ui_event*) {}, nullptr) >= 0) {
+            ++g_built_in_made;
+        }
+    }
+    return 0;
+}
+
+bool recorded(int value) {
+    return std::find(g_records.begin(), g_records.end(), value) != g_records.end();
+}
+
+// The mods of the list make OPENRAC_UI_PAGES_MAX pages together and the next is refused; the pages
+// of a mod built into the port do not take from that room (1.143: Going Commando's Keyboard and
+// mouse took seven of the sixteen, and a mod that made fifteen lost its last ones).
+void ui_pages_room_beside_the_built_ins(const fs::path& plugins) {
+    write(plugins / "plugins.json", R"({"format": 1, "mods": [
+        {"id": "test-a", "enabled": true, "settings": {"behaviour": "pages_all"}}]})");
+    g_records.clear();
+    CHECK(mods::load(host(plugins)) == "test-a 1.0.0");
+    CHECK(mods::ui_page_count() == OPENRAC_UI_PAGES_MAX);
+    CHECK(recorded(15100 + OPENRAC_UI_PAGES_MAX) && recorded(15200 - OPENRAC_HOOK_UNKNOWN));
+    mods::reset();
+    CHECK(mods::ui_page_count() == 0);
+
+    mods::Host h = host(plugins);
+    h.built_ins = {{kPagesBuiltIn, pages_built_in_query, pages_built_in_load}};
+    g_records.clear();
+    mods::load(h);
+    CHECK(g_built_in_made == kBuiltInPages);
+    CHECK(recorded(15100 + OPENRAC_UI_PAGES_MAX) && recorded(15200 - OPENRAC_HOOK_UNKNOWN));
+    CHECK(mods::ui_page_count() == kBuiltInPages + OPENRAC_UI_PAGES_MAX);
+    CHECK(mods::ui_page(kBuiltInPages + OPENRAC_UI_PAGES_MAX - 1) != nullptr);
+    CHECK(mods::ui_page(kBuiltInPages + OPENRAC_UI_PAGES_MAX) == nullptr);
+    mods::reset();
+    CHECK(mods::ui_page_count() == 0);
+}
+
 // RAC2 has no game hook catalogue or script binding yet, but a native mod that only uses
 // common callbacks still loads. A native mod that tries to take a game hook is refused cleanly.
 void rac2_callback_only_native_mod(const fs::path& plugins) {
@@ -2904,6 +2957,7 @@ int main() {
     rac2_callback_only_native_mod(plugins);
     the_tick_boundary_reaches_the_mod(plugins);
     game_ui_pages_reach_the_front_end(plugins);
+    ui_pages_room_beside_the_built_ins(plugins);
     play_reaches_the_game(plugins, dir);
     the_world_reaches_the_game(plugins, dir);
     motion_reaches_the_game(plugins, dir);

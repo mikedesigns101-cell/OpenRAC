@@ -917,6 +917,21 @@ OPENRAC_MOD_EXPORT int openrac_mod_load(const openrac_api* api, openrac_mod* mod
         s_record(14000 + has_handles);
         return 0;
     }
+    if (strcmp(behaviour, "pages_all") == 0) { /* makes pages until the port refuses one */
+        int made = 0;
+        int refused = 0;
+        while (made < 40) {
+            const int id = api->ui_page(mod, 0, ui_page, NULL);
+            if (id < 0) {
+                refused = id;
+                break;
+            }
+            ++made;
+        }
+        s_record(15100 + made);
+        s_record(15200 - refused);
+        return 0;
+    }
     if (behaviour[0] == 'z') { /* watchers registered before an exclusive gate refuses */
         if (api->on_camera_script(mod, failed_camera, NULL) != OPENRAC_HOOK_OK
             || api->on_metal_detect(mod, failed_metal, NULL) != OPENRAC_HOOK_OK) {

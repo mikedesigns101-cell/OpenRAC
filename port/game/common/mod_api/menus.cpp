@@ -237,12 +237,31 @@ bool main_item_opens(openrac_mod* mod, int page) {
            );
 }
 
+// The pages the port holds in all: the mods' OPENRAC_UI_PAGES_MAX and the built-ins' own room.
+constexpr std::size_t kUiPagesHeld = 64;
+
+// Whether `mod` may make one more page: the mods of the list together OPENRAC_UI_PAGES_MAX, as
+// the interface says; the mods built into the port (its Keyboard and mouse page and its key pages,
+// seven in Going Commando) have their own room, so they leave the mods theirs.
+static bool ui_page_room(const openrac_mod* mod) {
+    if (g_ui_pages.size() >= kUiPagesHeld) {
+        return false;
+    }
+    const auto held =
+        std::count_if(g_ui_pages.begin(), g_ui_pages.end(), [&](const UiPageCallback& c) {
+            return c.mod != nullptr && c.mod->built_in == mod->built_in;
+        });
+    const std::size_t room =
+        mod->built_in ? kUiPagesHeld - OPENRAC_UI_PAGES_MAX : OPENRAC_UI_PAGES_MAX;
+    return static_cast<std::size_t>(held) < room;
+}
+
 int api_ui_page(openrac_mod* mod, uint32_t flags, openrac_ui_fn fn, void* user) {
     if (mod == nullptr || mod != g_loading) {
         return OPENRAC_HOOK_TOO_LATE;
     }
     // A page needs a callback for its events, and the pages have room.
-    if (fn == nullptr || g_ui_pages.size() >= OPENRAC_UI_PAGES_MAX) {
+    if (fn == nullptr || !ui_page_room(mod)) {
         return OPENRAC_HOOK_UNKNOWN;
     }
     UiPageCallback page{UiPage{}, fn, user, mod};
