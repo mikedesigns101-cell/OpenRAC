@@ -1073,7 +1073,9 @@ static int save_slot_current(void) {
     if (!rac2_save_capture_seconds(now, size, &seconds)) {
         return openrac_game_save_in_use;
     }
-    if (rac2_save_u32(now + 12) == 0) {
+    static int32_t told = -1;  /* once a play time (it stands still while a level comes up) */
+    if (rac2_save_u32(now + 12) == 0 && seconds != told) {
+        told = seconds;
         fprintf(stderr, "[saves] the game in progress packs with a checksum of 0 at %d s: still save %d\n",
             (int)seconds, openrac_game_save_in_use);
     }
