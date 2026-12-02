@@ -655,8 +655,12 @@ void EffectRenderer::render(const FrameInput& input, RenderState& state) {
         m_quad_indices ? std::span<const int>(indexed_corners) : std::span<const int>(corners);
     std::vector<std::uint32_t> drawn_order =
         quads ? quad_order(input, view_projection) : std::vector<std::uint32_t>{};
+    // Pair runs only in the captured order: paired in a regrouped order, Oozla's rain and a Gravity
+    // Bomb's blast came out unlike the captured order's (137 000 to 409 000 pixels of a 1280 x 720
+    // frame), while the same regrouping without pairs draws the captured order's picture. Why the
+    // pairs do not survive the regrouping is not known yet.
     std::vector<QuadPair> quad_pairs =
-        quads ? pair_quads(input, state, drawn_order) : std::vector<QuadPair>{};
+        quads && drawn_order.empty() ? pair_quads(input, state) : std::vector<QuadPair>{};
     // In the order they are drawn (quad_order): draw_prepared takes them in the same order.
     for (std::size_t n = 0; n < (quads ? input.effects.size() : 0); ++n) {
         const std::size_t i = drawn_order.empty() ? n : drawn_order[n];
@@ -1123,7 +1127,7 @@ std::vector<std::uint32_t> EffectRenderer::quad_order(
 }
 
 std::vector<EffectRenderer::QuadPair> EffectRenderer::pair_quads(
-    const FrameInput& input, RenderState& state, std::span<const std::uint32_t> order
+    const FrameInput& input, RenderState& state
 ) const {
     static const bool& pairs_off = stats::probe(
         "OPENRAC_EFFECT_PAIRS_OFF", "Reference: effect quads of two textures in turn, a draw each"
@@ -1177,8 +1181,7 @@ std::vector<EffectRenderer::QuadPair> EffectRenderer::pair_quads(
         textures = {};
     };
     bool any = false;
-    for (std::size_t n = 0; n < input.effects.size(); ++n) {
-        const std::size_t i = order.empty() ? n : order[n];
+    for (std::size_t i = 0; i < input.effects.size(); ++i) {
         const EffectQuad& q = input.effects[i];
         // A quad this pass does not draw does not end a batch either.
         if (!draws(q, input)) {

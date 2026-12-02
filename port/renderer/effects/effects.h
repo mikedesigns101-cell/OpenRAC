@@ -213,10 +213,8 @@ private:
     // Finds runs of quads that take turns with two textures and differ in nothing else (a field of
     // sparks paging two images through one block): each run is then one draw, its second texture
     // on kPairUnit, picked per vertex (Vertex::pair). Empty when this frame cannot pair.
-    // `order`: the quads in the order they are drawn (quad_order), empty for their own.
-    std::vector<QuadPair> pair_quads(
-        const FrameInput& input, RenderState& state, std::span<const std::uint32_t> order
-    ) const;
+    // Only in the quads' own order (render()).
+    std::vector<QuadPair> pair_quads(const FrameInput& input, RenderState& state) const;
     // Binds a pair run's second texture on kPairUnit with TEX1's filtering and CLAMP's wrapping.
     void bind_pair_texture(
         RenderState& state,
