@@ -109,6 +109,19 @@ gaddr func_L00_00324D18(gaddr origin, gaddr direction, float a, float b, float c
     return func_L00_00324D18__game(origin, direction, a, b, c, d, e, flag);
 }
 
+/* hud_add_moby_marker (func_00273318): the markers the hero's gun puts on its lock and on itself
+ * (lancer_update: a green ring on the target it locked; the Seeker's, the Minirocket's...) are left out
+ * while a mod aims his weapons: the mod draws its own reticle and lock marker (Deadlocked's, in the
+ * mod's aim), and the game's green ring went on top of them. Every other marker is the game's. */
+void func_00273318(gaddr moby, float alpha, unsigned int rgba, gaddr at, int kind, float a5, int a6, float a7,
+                   int a8) {
+    /* the moby in his hand: his item slot 0's, +0x1220 of his record (weapon_culling.c's HAND_MOBY) */
+    if (moby != 0 && aiming() && moby == GREF(gaddr, RAC2_g_heroPos - 0x80u + 0x1220u)) {
+        return;
+    }
+    func_00273318__game(moby, alpha, rgba, at, kind, a5, a6, a7, a8);
+}
+
 /* The game's own line query for a mod: CollLine (func_002761F8) as the game's shots and sights call
  * it (mode 0: the level and the mobys), its result (g_collision_hit, D_001BAF80: +0x18 the moby hit, 0
  * for the level; +0x20 the point; +0x40 the face's normal) read and then put back as it was, and
@@ -143,8 +156,12 @@ int rac2_collision_line(const float from[3], const float to[3], int level, int m
     const float length = sqrtf(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
     gaddr skip = ignore;
     int found = 0;
+    /* `level` 2 (OPENRAC_LINE_CAMERA): the mask the game's follow camera tests its line with
+     * (g_cam_collision_line_mask, D_L00_001B184C, cam_follow's CollLine in L00_004224D0.c), what
+     * blocks its eye; else 0, as the game's shots and sights. */
+    const int mode = level == 2 ? GREF(int32_t, OPENRAC_LDATA(0, RAC2_LADDR(00, 0x001B184Cu))) : 0;
     for (int tries = 0; tries <= LINE_PAST_MOBYS; ++tries) {
-        if (func_002761F8(line, line + 16u, 0, skip, 0) == 0) {
+        if (func_002761F8(line, line + 16u, mode, skip, 0) == 0) {
             break;
         }
         const gaddr hit = GREF(gaddr, COLL_RESULT + COLL_HIT_MOBY);

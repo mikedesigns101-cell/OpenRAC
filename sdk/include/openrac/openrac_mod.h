@@ -216,6 +216,11 @@ extern "C" {
  * joints), or both. Since 1.17. */
 #define OPENRAC_LINE_LEVEL 0x1u
 #define OPENRAC_LINE_MOBYS 0x2u
+/* The level as the game's own camera tests it (Going Commando: CollLine with its follow camera's mask,
+ * g_cam_collision_line_mask: what blocks the camera, which can differ from what blocks a shot); for a
+ * mod's camera kept out of walls. Alone or with OPENRAC_LINE_MOBYS. Since 1.140 on Going Commando; a
+ * game without it reads it as OPENRAC_LINE_LEVEL. */
+#define OPENRAC_LINE_CAMERA 0x4u
 
 /* What collision_line found on its line. Since 1.17. */
 typedef struct openrac_line_hit {
@@ -4572,7 +4577,9 @@ typedef struct openrac_api {
      * target the weapons that lock on their own pick from the hero (moby_get_or_find_target: the
      * Lancers, a drone's first choice) is `aim->target` (none for -1, or a moby dead or gone), and a
      * Lancer's or Heavy Lancer's bullet made on any other target (none, or the gun's lock from before)
-     * flies at `aim->point` at its own speed, homing on `aim->target` or on nothing;
+     * flies at `aim->point` at its own speed, homing on `aim->target` or on nothing; the markers the
+     * gun in his hand puts on its lock and on itself (the Lancer's green ring) are not drawn, the mod
+     * drawing its own;
      * the other weapons keep the game's aim (the hero's facing). The game's own lock-on time, range
      * and marker stay. Returns OPENRAC_HOOK_OK, OPENRAC_HOOK_TAKEN while another mod holds the aim,
      * or OPENRAC_HOOK_UNKNOWN (outside a level, a point that is not a number, a game without it).

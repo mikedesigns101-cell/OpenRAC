@@ -207,7 +207,7 @@ int api_collision_line(
 ) {
     if (g_play == nullptr || g_play->collision_line == nullptr || from == nullptr || to == nullptr
         || out == nullptr || out->size < sizeof(openrac_line_hit)
-        || (flags & (OPENRAC_LINE_LEVEL | OPENRAC_LINE_MOBYS)) == 0) {
+        || (flags & (OPENRAC_LINE_LEVEL | OPENRAC_LINE_MOBYS | OPENRAC_LINE_CAMERA)) == 0) {
         return OPENRAC_HOOK_UNKNOWN;
     }
     for (int k = 0; k < 3; ++k) {
@@ -219,10 +219,13 @@ int api_collision_line(
     float point[3] = {}, normal[3] = {};
     std::int32_t surface = -1;
     std::uint32_t moby = 0;
+    // `level`: 1 the level as shots test it, 2 as the game's camera does (OPENRAC_LINE_CAMERA, 1.140:
+    // Going Commando's host reads the 2; a game that tests the level one way reads any nonzero).
+    const int level = (flags & OPENRAC_LINE_CAMERA) != 0 ? 2 : (flags & OPENRAC_LINE_LEVEL) != 0 ? 1 : 0;
     const int hit = g_play->collision_line(
         from,
         to,
-        (flags & OPENRAC_LINE_LEVEL) != 0,
+        level,
         (flags & OPENRAC_LINE_MOBYS) != 0,
         skip,
         point,
