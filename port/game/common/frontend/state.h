@@ -12,9 +12,11 @@
 
 #pragma once
 
+#include <algorithm>
 #include <array>
 #include <chrono>
 #include <cstdint>
+#include <cstring>
 #include <filesystem>
 #include <map>
 #include <memory>
@@ -86,6 +88,60 @@ struct XrayRange {
     std::uint32_t number = 0;
 };
 
+// The corners of a tick's effect quads that carry an id (EffectQuad::id), by id: a list sorted by
+// id, made once a tick from the quads (a map built quad by quad cost a third of a millisecond a
+// tick in a Gravity Bomb's blast). Of two quads with one id, the later one's, as before.
+class EffectCorners {
+public:
+    using Corners = std::array<std::array<float, 4>, 4>;
+    using value_type = std::pair<std::uint32_t, Corners>;
+    using const_iterator = const value_type*;
+
+    // The corners of `quads` with an id, replacing any held.
+    void assign(std::span<const renderer::EffectQuad> quads) {
+        m_items.clear();
+        m_keys.clear();
+        for (std::size_t i = 0; i < quads.size(); ++i) {
+            if (quads[i].id != 0) {
+                m_keys.push_back(std::uint64_t{quads[i].id} << 32 | i);
+            }
+        }
+        std::sort(m_keys.begin(), m_keys.end());
+        m_items.reserve(m_keys.size());
+        for (std::size_t k = 0; k < m_keys.size(); ++k) {
+            // The last quad of each id (its keys are in quad order).
+            if (k + 1 < m_keys.size() && m_keys[k + 1] >> 32 == m_keys[k] >> 32) {
+                continue;
+            }
+            const renderer::EffectQuad& q = quads[static_cast<std::uint32_t>(m_keys[k])];
+            value_type& item = m_items.emplace_back();
+            item.first = q.id;
+            std::memcpy(item.second.data(), q.corner, sizeof(q.corner));
+        }
+    }
+
+    void clear() { m_items.clear(); }
+
+    bool empty() const { return m_items.empty(); }
+
+    const_iterator end() const { return m_items.data() + m_items.size(); }
+
+    const_iterator find(std::uint32_t id) const {
+        const auto at = std::lower_bound(
+            m_items.begin(), m_items.end(), id, [](const value_type& v, std::uint32_t key) {
+                return v.first < key;
+            }
+        );
+        return at != m_items.end() && at->first == id ? &*at : end();
+    }
+
+    bool contains(std::uint32_t id) const { return find(id) != end(); }
+
+private:
+    std::vector<value_type> m_items;
+    std::vector<std::uint64_t> m_keys;  // id << 32 | quad index, kept for its storage
+};
+
 // One tick's scene, as frame() read it from the game, for the frames drawn until the next tick
 // (between), and the last tick's camera and moby matrices to move them from.
 struct Kept {
@@ -142,7 +198,7 @@ struct Kept {
     // The last tick's corners of each effect quad with an id (EffectQuad::id), when that tick was
     // the one before (GameProfile::interpolates_effect_quads): a frame between ticks moves the
     // quad from them (scene_hud.cpp). The tick the effects were kept on (Kept::frame).
-    std::unordered_map<std::uint32_t, std::array<std::array<float, 4>, 4>> prev_effect_corners;
+    EffectCorners prev_effect_corners;
     std::uint64_t effects_frame = ~0ull;
     std::array<renderer::Mat4, 8> sky_shells{};
     unsigned sky_shell_mask = 0;
