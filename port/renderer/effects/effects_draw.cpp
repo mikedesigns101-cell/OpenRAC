@@ -548,8 +548,11 @@ void EffectRenderer::draw_prepared(
     unsigned paired_quads = 0;
 
     const auto draw_quads = [&] {
-        // Captured quad order preserves back-to-front blending across shader switches.
-        for (const EffectQuad& q : quads ? input.effects : std::span<const EffectQuad>{}) {
+        // In the order render() laid their vertices out (PreparedEffects::quad_order, which keeps
+        // each pixel's blending order), or the captured one.
+        const auto& order = prepared.quad_order;
+        for (std::size_t n = 0; n < (quads ? input.effects.size() : 0); ++n) {
+            const EffectQuad& q = input.effects[order.empty() ? n : order[n]];
             if (!draws(q, input)) {
                 continue;
             }
@@ -648,6 +651,8 @@ void EffectRenderer::draw_prepared(
         && !texture_pack::dumping()) {
         std::vector<RasterTexture> textures;
         std::set<std::tuple<std::uint64_t, std::uint32_t, std::uint32_t>> sources;
+        // The source the quad before named: most quads name the same as the one before.
+        std::optional<std::tuple<std::uint64_t, std::uint32_t, std::uint32_t>> last_source;
         for (const EffectQuad& quad : input.effects) {
             // A native quad's image is declared by its own texture, not by its zero words.
             if (quad.native) {
@@ -658,10 +663,15 @@ void EffectRenderer::draw_prepared(
                 }
                 continue;
             }
-            if (!draws(quad, input) || quad.untextured
-                || !sources.emplace(quad.tex0, quad.tbp, quad.cbp).second) {
+            if (!draws(quad, input) || quad.untextured) {
                 continue;
             }
+            const std::tuple source{quad.tex0, quad.tbp, quad.cbp};
+            if (source == last_source || !sources.insert(source).second) {
+                last_source = source;
+                continue;
+            }
+            last_source = source;
             if (const unsigned panel = offscreen_texture(quad.tex0, quad.tbp)) {
                 textures.push_back({panel});
                 continue;

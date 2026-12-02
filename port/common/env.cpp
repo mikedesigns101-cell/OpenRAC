@@ -143,6 +143,10 @@ constexpr std::array<Variable, kVariableCount> kVariables = {{
     {Var::EarlyLightingOff, "OPENRAC_EARLY_LIGHTING_OFF",
      Kind::Flag, Truth::Set, "off",
      "reference: full-resolution GI and cascades (reload the level)"},
+    {Var::EffectOrderOff, "OPENRAC_EFFECT_ORDER_OFF",
+     Kind::Flag, Truth::Set, "off",
+     "reference: effect quads are drawn in their captured order, not grouped by state where they "
+     "do not overlap"},
     {Var::EffectPairsOff, "OPENRAC_EFFECT_PAIRS_OFF",
      Kind::Flag, Truth::Set, "off",
      "reference: effect quads that take turns with two textures are drawn one texture a draw"},

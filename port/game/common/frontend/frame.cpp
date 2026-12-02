@@ -4246,18 +4246,15 @@ void keep_effects(
     // set_packets). Kept effects of an older tick, or of a tick that kept no world, move nothing.
     k.prev_effect_corners.clear();
     if (g->render.profile->interpolates_effect_quads() && k.effects_frame + 1 == k.frame) {
-        for (const renderer::EffectQuad& e : k.effects) {
-            if (e.id != 0) {
-                auto& corners = k.prev_effect_corners[e.id];
-                std::memcpy(corners.data(), e.corner, sizeof(e.corner));
-            }
-        }
+        k.prev_effect_corners.assign(k.effects);
     }
     const bool sky_adjacent = k.effects_frame + 1 == k.frame;
     k.effects_frame = k.frame;
     ++g->effect_generation;
-    k.effects = std::move(g->effects);
-    k.effect_uploads = std::move(g->effect_uploads);
+    // Swapped, not moved: the next tick gathers its quads into the storage the last kept ones
+    // had (cleared below), rather than growing a new list from nothing, quad by quad.
+    k.effects.swap(g->effects);
+    k.effect_uploads.swap(g->effect_uploads);
     // The last tick's sky shells, when it was the tick before this one, for a frame drawn between
     // ticks to turn each from (scene_hud.cpp), as the mobys move from theirs: the loading screen's
     // stars and galaxy turn a little each pass (SkyDraw's copy, 0x003CE568).

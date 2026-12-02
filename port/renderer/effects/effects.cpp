@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <limits>
 #include <optional>
 #include <set>
 #include <span>
@@ -652,8 +653,17 @@ void EffectRenderer::render(const FrameInput& input, RenderState& state) {
     constexpr std::array indexed_corners{0, 1, 2, 3};
     const std::span<const int> order =
         m_quad_indices ? std::span<const int>(indexed_corners) : std::span<const int>(corners);
-    std::vector<QuadPair> quad_pairs = quads ? pair_quads(input, state) : std::vector<QuadPair>{};
-    for (std::size_t i = 0; i < (quads ? input.effects.size() : 0); ++i) {
+    std::vector<std::uint32_t> drawn_order =
+        quads ? quad_order(input, view_projection) : std::vector<std::uint32_t>{};
+    // Pair runs only in the captured order: paired in a regrouped order, Oozla's rain and a Gravity
+    // Bomb's blast came out unlike the captured order's (137 000 to 409 000 pixels of a 1280 x 720
+    // frame), while the same regrouping without pairs draws the captured order's picture. Why the
+    // pairs do not survive the regrouping is not known yet.
+    std::vector<QuadPair> quad_pairs =
+        quads && drawn_order.empty() ? pair_quads(input, state) : std::vector<QuadPair>{};
+    // In the order they are drawn (quad_order): draw_prepared takes them in the same order.
+    for (std::size_t n = 0; n < (quads ? input.effects.size() : 0); ++n) {
+        const std::size_t i = drawn_order.empty() ? n : drawn_order[n];
         const EffectQuad& q = input.effects[i];
         if (!draws(q, input)) {
             continue;
@@ -704,7 +714,8 @@ void EffectRenderer::render(const FrameInput& input, RenderState& state) {
         std::move(material_meshes),
         quads_from,
         quads,
-        std::move(quad_pairs)
+        std::move(quad_pairs),
+        std::move(drawn_order)
     });
     record_colour(input, state, prepared);
 }
@@ -966,6 +977,153 @@ bool EffectRenderer::apply(
         tex0, state.textures.alpha_scale(texture) == AlphaScale::Full ? 0.5f : 1.0f, alpha_bits
     );
     return texture != state.textures.placeholder();
+}
+
+namespace {
+
+// A quad's place on the screen, in normalised device coordinates, widened by kQuadMargin.
+struct QuadRect {
+    float x0, y0, x1, y1;
+
+    bool meets(const QuadRect& o) const {
+        return x0 <= o.x1 && o.x0 <= x1 && y0 <= o.y1 && o.y0 <= y1;
+    }
+
+    void grow(const QuadRect& o) {
+        x0 = std::min(x0, o.x0);
+        y0 = std::min(y0, o.y0);
+        x1 = std::max(x1, o.x1);
+        y1 = std::max(y1, o.y1);
+    }
+};
+
+// More than a pixel at any size the window draws at (2 / width per pixel): a quad's corners are
+// projected here on the CPU, its pixels by the rasteriser.
+constexpr float kQuadMargin = 0.02f;
+constexpr QuadRect kWholeScreen{-1.0e30f, -1.0e30f, 1.0e30f, 1.0e30f};
+
+// Its four corners through the camera, as effect.vert puts them: the box around them, or the whole
+// screen when a corner is at or behind the eye (the clipped quad can then reach anywhere).
+QuadRect quad_rect(const EffectQuad& q, const Mat4& m) {
+    QuadRect r{1.0e30f, 1.0e30f, -1.0e30f, -1.0e30f};
+    for (const auto& c : q.corner) {
+        const float x = m[0] * c[0] + m[4] * c[1] + m[8] * c[2] + m[12];
+        const float y = m[1] * c[0] + m[5] * c[1] + m[9] * c[2] + m[13];
+        const float w = m[3] * c[0] + m[7] * c[1] + m[11] * c[2] + m[15];
+        if (!(w > 1.0e-3f) || !std::isfinite(x) || !std::isfinite(y)) {
+            return kWholeScreen;
+        }
+        r.grow({x / w, y / w, x / w, y / w});
+    }
+    return {r.x0 - kQuadMargin, r.y0 - kQuadMargin, r.x1 + kQuadMargin, r.y1 + kQuadMargin};
+}
+
+// What a quad's draw state is made of in draw_prepared (its State): quads with the same key are
+// drawn by one draw when they follow each other.
+struct QuadKey {
+    std::uint64_t tex0, tex1, clamp, alpha, test, zbuf;
+    std::uint32_t tbp, cbp;
+    bool registers, untextured;
+
+    bool operator==(const QuadKey&) const = default;
+};
+
+QuadKey quad_key(const EffectQuad& q) {
+    return {q.tex0,
+            q.tex1,
+            q.clamp,
+            q.alpha,
+            q.registers ? q.test : 0,
+            q.registers ? q.zbuf : 0,
+            q.tbp,
+            q.cbp,
+            q.registers,
+            q.untextured};
+}
+
+}  // namespace
+
+// The order the quads are drawn in, with fewer state changes. The captured order is back to front
+// (the particles sorted by depth, between the game's own quads), and it changes texture or blend
+// from one quad to the next: a draw each, 500 a frame in a Gravity Bomb's blast, each with its own
+// pipeline, descriptors and uniforms in the backend. A quad goes into an earlier draw of its own
+// state only past draws whose pixels it does not touch (their boxes on the screen apart): the
+// order of two primitives matters only where they cover the same pixel, so every pixel is still
+// blended, tested and written by the same quads in the same order, colour, alpha and depth alike.
+// It looks back over the last kWindow draws, and stops at the first one it overlaps.
+std::vector<std::uint32_t> EffectRenderer::quad_order(
+    const FrameInput& input, const Mat4& view_projection
+) const {
+    static const bool& order_off = stats::probe(
+        "OPENRAC_EFFECT_ORDER_OFF", "Reference: effect quads drawn in their captured order"
+    );
+    const std::size_t n = input.effects.size();
+    // A material's vertex program may move the corners (effect_vertex); the opaque pass's quads
+    // are drawn as they come.
+    if (order_off || n < 3 || m_material || m_part == EffectPart::Opaque
+        || n >= std::numeric_limits<std::uint32_t>::max()) {
+        return {};
+    }
+    constexpr std::size_t kWindow = 32;
+    constexpr std::uint32_t kNotDrawn = std::numeric_limits<std::uint32_t>::max();
+    struct Batch {
+        QuadKey key;
+        QuadRect rect;  // around all its quads
+    };
+    std::vector<Batch> batches;
+    batches.reserve(256);
+    std::vector<std::uint32_t> batch_of(n, kNotDrawn);
+    bool moved = false;
+    for (std::size_t i = 0; i < n; ++i) {
+        const EffectQuad& q = input.effects[i];
+        // A native quad's state is a material's: the frame is drawn as it came.
+        if (q.native) {
+            return {};
+        }
+        if (!draws(q, input)) {
+            continue;
+        }
+        const QuadKey key = quad_key(q);
+        const QuadRect rect = quad_rect(q, view_projection);
+        const std::size_t last = batches.size();
+        std::size_t into = last;
+        for (std::size_t b = last; b-- > 0 && last - b <= kWindow;) {
+            if (batches[b].key == key) {
+                into = b;
+                break;
+            }
+            // Never before a draw that may cover one of its pixels.
+            if (batches[b].rect.meets(rect)) {
+                break;
+            }
+        }
+        if (into == last) {
+            batches.push_back({key, rect});
+        } else {
+            batches[into].rect.grow(rect);
+            moved = moved || into + 1 != last;
+        }
+        batch_of[i] = static_cast<std::uint32_t>(into);
+    }
+    if (!moved) {
+        return {};
+    }
+    // By draw, each draw's quads in their captured order; the quads this pass does not draw last.
+    const auto slot = [&](std::uint32_t b) {
+        return b == kNotDrawn ? batches.size() : static_cast<std::size_t>(b);
+    };
+    std::vector<std::uint32_t> starts(batches.size() + 2, 0);
+    for (const std::uint32_t b : batch_of) {
+        ++starts[slot(b) + 1];
+    }
+    for (std::size_t b = 1; b < starts.size(); ++b) {
+        starts[b] += starts[b - 1];
+    }
+    std::vector<std::uint32_t> order(n);
+    for (std::size_t i = 0; i < n; ++i) {
+        order[starts[slot(batch_of[i])]++] = static_cast<std::uint32_t>(i);
+    }
+    return order;
 }
 
 std::vector<EffectRenderer::QuadPair> EffectRenderer::pair_quads(

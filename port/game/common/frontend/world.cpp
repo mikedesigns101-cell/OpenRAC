@@ -21,6 +21,7 @@
 #include <format>
 #include <future>
 #include <memory>
+#include <numeric>
 #include <optional>
 #include <set>
 #include <span>
@@ -1522,7 +1523,11 @@ void particle_quads(std::span<const std::uint8_t> ram, const host::GameState& st
         renderer::EffectQuad quad;
     };
 
-    std::vector<Item> items;
+    // Kept from tick to tick for their storage (a list of whole quads, ~0.5 MB in a blast).
+    static std::vector<Item> items;
+    static std::vector<std::uint32_t> by_depth;
+    items.clear();
+    items.reserve(g->particles.size());
     // RAM cannot change during extraction. Resolve each visible address pair once,
     // retaining the content cache in particle_texture across passes/animation.
     game::ParticleTextureCache texture_cache;
@@ -1752,11 +1757,16 @@ void particle_quads(std::span<const std::uint8_t> ram, const host::GameState& st
     }
     stats::gauge("particle texture resolves", double(texture_resolves));
     stats::gauge("particle texture reuse", reuse_textures ? 1 : 0);
-    std::stable_sort(items.begin(), items.end(), [](const Item& a, const Item& b) {
-        return a.depth > b.depth;
+    // Back to front, as the items' own stable sort put them: their indices sorted, not the items
+    // (each holds a whole quad, and a sort moves them many times over).
+    by_depth.resize(items.size());
+    std::iota(by_depth.begin(), by_depth.end(), 0u);
+    std::stable_sort(by_depth.begin(), by_depth.end(), [&](std::uint32_t a, std::uint32_t b) {
+        return items[a].depth > items[b].depth;
     });
-    for (const Item& it : items) {
-        g->effects.push_back(it.quad);
+    g->effects.reserve(g->effects.size() + items.size());
+    for (const std::uint32_t i : by_depth) {
+        g->effects.push_back(items[i].quad);
     }
     g->particles.clear();
     g->sky_sprites.clear();

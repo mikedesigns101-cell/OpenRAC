@@ -90,6 +90,7 @@ enum class Var : std::uint16_t {
     DumpTextures,
     DumpVif,
     EarlyLightingOff,
+    EffectOrderOff,
     EffectPairsOff,
     Enhanced,
     FocusedPacing,
