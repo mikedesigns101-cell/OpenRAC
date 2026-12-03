@@ -147,6 +147,7 @@ enum class Var : std::uint16_t {
     MobyLog,
     MobySphereCullOff,
     MotionLog,
+    MovieAudioMs,
     NativeLibraryDir,
     NoBlend,
     NoPumpFiber,
