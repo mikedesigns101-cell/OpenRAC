@@ -242,9 +242,33 @@ struct Stream {
     std::int32_t held_volume = audio::kFullVolume;
     // The output frames in which it has moved on (to count its share of the frames not heard).
     std::uint64_t mixed = 0;
+    // The output frames it may still play ahead of the game's ticks (OPENRAC_STREAM_LEAD_MS), and
+    // whether it waits for them: a stream that is not music stops while the game stands still.
+    double lead = 0.0;
+    bool held = false;
 };
 
 std::vector<std::unique_ptr<Stream>> g_streams;
+
+// OPENRAC_STREAM_LEAD_MS: how far a stream other than the music (a scene's speech) may play ahead
+// of the game's ticks. A scene's picture moves by ticks and its speech by the device's clock; when
+// the game stands still (a hitch, a function table built on first call), the pacer drops whatever
+// is over 100 ms late, and the speech would stay that far ahead to the scene's end. Held to the
+// ticks, the speech waits with the picture instead. 0: streams follow the device alone, as before.
+double stream_lead_frames() {
+    static const double frames =
+        static_cast<double>(std::clamp<std::int64_t>(env::integer(env::Var::StreamLeadMs, 100), 0, 2000))
+        * audio::kOutputRate / 1000.0;
+    return frames;
+}
+
+bool lead_limited(const Stream& s) {
+    return s.group != 1 && stream_lead_frames() > 0.0;
+}
+
+// Counted while the lead holds streams back: the frames held and how often.
+std::uint64_t g_lead_holds = 0;
+std::uint64_t g_lead_held_frames = 0;
 
 // The reverb the game last set (openrac_sound_set_reverb), set again on a snapshot's new player.
 struct ReverbSetting {
@@ -401,7 +425,20 @@ void mix_streams(std::span<float> out) {
         const double eased_from = gain_from[group];
         const double eased_by = frames > 0 ? (gain_to[group] - eased_from) / frames : 0.0;
 
-        for (std::size_t f = 0; f < frames && !s.parts.empty() && !s.paused;) {
+        // Held to the game's ticks: as much as its lead allows; once out, until half of it is back.
+        std::size_t limit = frames;
+        const std::uint64_t mixed_before = s.mixed;
+        if (lead_limited(s) && !s.paused && !s.parts.empty()) {
+            if (s.held && s.lead >= stream_lead_frames() / 2) {
+                s.held = false;
+            }
+            limit = s.held ? 0 : std::min<std::size_t>(frames, static_cast<std::size_t>(std::max(s.lead, 0.0)));
+            if (limit < frames) {
+                g_lead_held_frames += frames - limit;
+            }
+        }
+
+        for (std::size_t f = 0; f < limit && !s.parts.empty() && !s.paused;) {
             const Track& t = *s.parts.front().track;
             const Track* left = s.parts.front().left.get();
 
@@ -423,7 +460,7 @@ void mix_streams(std::span<float> out) {
             const auto channels = static_cast<std::size_t>(t.channels);
             const double step = static_cast<double>(t.rate) / audio::kOutputRate;
 
-            for (; f < frames; ++f) {
+            for (; f < limit; ++f) {
                 auto i = static_cast<std::size_t>(s.position);
 
                 if (i >= n) {
@@ -461,6 +498,14 @@ void mix_streams(std::span<float> out) {
                 if (!s.parts.front().loop || s.parts.size() > 1) {
                     s.parts.pop_front();
                 }
+            }
+        }
+
+        if (lead_limited(s)) {
+            s.lead -= static_cast<double>(s.mixed - mixed_before);
+            if (!s.held && !s.paused && !s.parts.empty() && s.lead < 1.0) {
+                s.held = true;
+                ++g_lead_holds;
             }
         }
 
@@ -1127,6 +1172,7 @@ uint32_t openrac_stream_play_stereo(
             stream->volume = volume;
             stream->group = std::clamp<std::int32_t>(group, 0, audio::kVolumeGroups - 1);
             stream->paused = (flags & 1) != 0;
+            stream->lead = stream_lead_frames();
         }
 
         // A part queued behind a loop replaces the loop when the loop ends its pass.
@@ -1258,6 +1304,27 @@ void openrac_music_hold(int held) {
                 s->volume = std::max(s->volume, s->held_volume);
             }
         }
+    }
+}
+
+void openrac_sound_game_tick(uint32_t frames) {
+    std::lock_guard lock(g_lock);
+    const double most = stream_lead_frames();
+    for (auto& s : g_streams) {
+        if (lead_limited(*s) && !s->paused) {
+            s->lead = std::min(s->lead + static_cast<double>(frames), most);
+        }
+    }
+    // Said in the log at most every 10 s of ticks, when a stream was held back.
+    static std::uint64_t ticks = 0;
+    if (++ticks % 600 == 0 && g_lead_holds > 0) {
+        log::info(
+            "sound: streams held to the game's ticks {} times ({} ms) in the last 600 ticks (OPENRAC_STREAM_LEAD_MS)",
+            g_lead_holds,
+            g_lead_held_frames * 1000 / audio::kOutputRate
+        );
+        g_lead_holds = 0;
+        g_lead_held_frames = 0;
     }
 }
 

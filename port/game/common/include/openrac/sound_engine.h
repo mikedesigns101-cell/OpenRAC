@@ -91,6 +91,9 @@ void openrac_stream_set_volume(uint32_t stream, int32_t volume);
  * `interleaved` (1 = full scale, not limited: the caller's output has the one limiter,
  * audio/limiter.h); the 16-bit form mixes, limits and converts (OPENRAC_AUDIO_TICKED, tests). */
 void openrac_sound_render_float(float* interleaved, size_t frames);
+/* A game tick has run: the streams other than the music may play `frames` more output frames
+ * (OPENRAC_STREAM_LEAD_MS keeps them that close to the ticks). */
+void openrac_sound_game_tick(uint32_t frames);
 void openrac_sound_render(int16_t* interleaved, size_t frames);
 /* The output's limiter turned `limited` frames down since its last word, to `lowest` at most: for
  * OPENRAC_AUDIO_STATS's report of the mix. */

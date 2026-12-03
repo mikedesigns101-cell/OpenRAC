@@ -228,6 +228,7 @@ enum class Var : std::uint16_t {
     SoftFaults,
     SoundLog,
     StateDump,
+    StreamLeadMs,
     Strict,
     StripFogOff,
     StripTrace,
