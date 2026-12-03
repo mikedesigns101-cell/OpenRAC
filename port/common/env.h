@@ -247,6 +247,7 @@ enum class Var : std::uint16_t {
     TraceRelocation,
     TraceSif,
     TraceWad,
+    Turbo,
     UiColors,
     UiLog,
     UiReplay,

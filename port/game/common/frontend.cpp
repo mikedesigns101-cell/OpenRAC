@@ -169,8 +169,15 @@ float picture_aspect(int window_width, int window_height) {
 
 // The development switches that keep one frame a tick whatever the settings say.
 bool one_frame_a_tick() {
-    static const bool on = env::flag(env::Var::Uncapped) || env::flag(env::Var::NoBlend);
+    static const bool on = env::flag(env::Var::Uncapped) || env::flag(env::Var::NoBlend)
+                           || turbo().on;
     return on;
+}
+
+// OPENRAC_TURBO, read once (frame_pacing.h).
+const frame_pacing::Turbo& turbo() {
+    static const frame_pacing::Turbo read = frame_pacing::turbo_from(env::value(env::Var::Turbo));
+    return read;
 }
 
 // Whether a swap waits for a refresh: the player's vsync setting, when frames are drawn between

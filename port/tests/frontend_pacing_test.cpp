@@ -252,9 +252,31 @@ void test_the_tick_waits_for_a_frame_no_longer_than_its_work_allows() {
     CHECK(tick_slip(1.0 / 144.0, period, kLowLatencyLagTicks, 0.001) == 0.0);
 }
 
+// OPENRAC_TURBO: unset, empty, 1 or less and text that is not all a number leave it off and
+// the tick's period as it was; "max" waits for nothing; a speed shortens the wait by itself.
+void test_turbo_shortens_only_the_wait_between_ticks() {
+    using openrac::frontend::frame_pacing::turbo_from;
+    using openrac::frontend::frame_pacing::turbo_step;
+    const auto period = duration_cast<steady_clock::duration>(duration<double>(1.0 / 60.0));
+    for (const char* off : {"", "1", "0.5", "-3", "fast", "4x"}) {
+        CHECK(!turbo_from(std::string_view(off)).on);
+        CHECK(turbo_step(period, turbo_from(std::string_view(off))) == period);
+    }
+    CHECK(!turbo_from(std::nullopt).on);
+    CHECK(turbo_from(std::string_view("max")).on);
+    CHECK(turbo_step(period, turbo_from(std::string_view("max"))) == steady_clock::duration::zero());
+    CHECK(turbo_from(std::string_view("4")).speed == 4.0);
+    CHECK(
+        turbo_step(period, turbo_from(std::string_view("4")))
+        == duration_cast<steady_clock::duration>(duration<double>(period) / 4.0)
+    );
+    CHECK(turbo_from(std::string_view("2.5")).on);
+}
+
 }  // namespace
 
 int main() {
+    test_turbo_shortens_only_the_wait_between_ticks();
     test_a_frame_without_a_refresh_is_shown_when_drawn();
     test_a_frame_is_shown_at_the_next_refresh();
     test_a_frame_is_shown_one_refresh_after_the_swap_at_least();

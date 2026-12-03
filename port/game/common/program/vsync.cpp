@@ -29,6 +29,7 @@
 #include "common/log.h"
 #include "common/precise_wait.h"
 #include "common/stats.h"
+#include "frame_pacing.h"
 #include "mods.h"
 #include "openrac/game_host.h"
 #include "openrac/guest.h"
@@ -215,6 +216,14 @@ void apply_writes() {
 // before the first).
 std::chrono::steady_clock::time_point g_tick_resumed{};
 
+// OPENRAC_TURBO=SPEED|max (frame_pacing.h), read once: the wait between ticks shortened SPEED
+// times, or none with max, for scripted runs that count ticks; each tick is the one it was.
+const frontend::frame_pacing::Turbo& turbo() {
+    static const frontend::frame_pacing::Turbo read =
+        frontend::frame_pacing::turbo_from(env::value(env::Var::Turbo));
+    return read;
+}
+
 // The game's tick length, stretched by a mod's slow motion (time_stretch) and the overlay's
 // [debug tools] (debug_overlay.h).
 std::chrono::microseconds tick_period() {
@@ -358,8 +367,10 @@ int vsync() {
         const auto now = std::chrono::steady_clock::now();
         // How late the tick is, for the window to leave a frame out rather than fall further behind
         // (not after a long stop, a level loading: the count below starts again from now).
+        // With OPENRAC_TURBO a tick is never late: the window draws every one, as a shot on any
+        // tick needs, instead of leaving frames out to catch up with a faster clock.
         const bool counted = g_next_frame.time_since_epoch().count() != 0
-                             && now <= g_next_frame + std::chrono::milliseconds(100);
+                             && now <= g_next_frame + std::chrono::milliseconds(100) && !turbo().on;
         entered_late = std::chrono::duration<double>(entered - g_next_frame).count();
         set_late = std::chrono::duration<double>(now - g_next_frame).count();
         frontend::set_tick(
@@ -466,6 +477,9 @@ int vsync() {
     // not a way to play, since the game's tick is its frame).
     static const bool& fps =
         stats::probe("OPENRAC_FPS", "the ticks per second over each 300 ticks, in the log");
+    // OPENRAC_TURBO goes through the wait below with a shorter step (none with max), not this
+    // early return, so that a paused tick and the pads read at the tick's start work as at real
+    // time.
     static const bool uncapped =
         env::flag(env::Var::Uncapped) || moby_states::requested() || control::requested();
     static steady_clock::time_point fps_from = now;
@@ -581,7 +595,7 @@ int vsync() {
         g_next_frame = now;
     }
 
-    const auto period = tick_period();
+    const auto period = frontend::frame_pacing::turbo_step(tick_period(), turbo());
     g_next_frame += period;
 #ifdef OPENRAC_FRONTEND
     // Until the next tick is due, frames at the display's rate (each swap waits for a refresh),

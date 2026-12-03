@@ -33,6 +33,7 @@
 #include "enhanced/renderer/bloom.h"
 #include "game/common/controls_store.h"
 #include "game/common/debug_camera.h"
+#include "game/common/frame_pacing.h"
 #include "game/common/frontend/geometry.h"
 #include "game/common/frontend/render_worker.h"
 #include "game/common/frontend/sleeping_mobys.h"
@@ -641,6 +642,9 @@ const Shots& shots();
 
 // Whether a development switch keeps one frame a tick whatever the settings say (frontend.cpp).
 bool one_frame_a_tick();
+
+// OPENRAC_TURBO read once (frontend.cpp; frame_pacing.h): a scripted run faster than real time.
+const frame_pacing::Turbo& turbo();
 
 void swap_rendered_frame(std::int64_t frame);
 void run_vulkan_graphics(
