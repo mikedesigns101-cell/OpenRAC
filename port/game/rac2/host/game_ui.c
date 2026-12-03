@@ -776,7 +776,10 @@ static void draw_elements(int screen) {
     openrac_game_gui_side_now(side);
     int n = openrac_game_gui_elements(s_elements, ELEMENTS);
     n = n < ELEMENTS ? n : ELEMENTS;
-    const int boxes = screen == OPENRAC_GUI_SCREEN_PLAY ? s_box_count : 0;
+    /* A mod's help boxes step only in play (mode 0) and mode 7 (boxes_tick): under the Quick Select ring (mode 4)
+     * they would stay frozen half open or half closed, a frame with no text over the ring. Drawn when they step. */
+    const int mode = GREF(int32_t, GAME_MODE);
+    const int boxes = screen == OPENRAC_GUI_SCREEN_PLAY && (mode == 0 || mode == 7) ? s_box_count : 0;
     int any = 0;
     for (int i = 0; i < n && !any; ++i) {
         any = element_on(&s_elements[i], screen);
