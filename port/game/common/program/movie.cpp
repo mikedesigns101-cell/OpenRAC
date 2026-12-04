@@ -7,6 +7,7 @@
 // support (OPENRAC_MOVIES) there is none, and the game goes on as if it had played.
 // The player follows ReRAC's movie mode (ISC License): the comment above play_movie credits it.
 
+#include <algorithm>
 #include <chrono>
 #include <cstdint>
 #include <cstdio>
@@ -17,6 +18,7 @@
 #include <vector>
 
 #include "common/breadcrumbs.h"
+#include "common/env.h"
 #include "common/log.h"
 #include "common/precise_wait.h"
 #include "openrac/game_host.h"
@@ -39,6 +41,11 @@ namespace openrac::program {
  * 48 kHz audio, and the picture shown is the one whose time holds the sample being heard (what has
  * been handed over less what the device still holds), so picture and sound cannot drift apart.
  * When the video ends (or is skipped) the last picture stays up for the console's FadeToBlack(4).
+ *
+ * The device is kept OPENRAC_MOVIE_AUDIO_MS (100) ahead: a blank's worth alone (0, as before) runs
+ * dry whenever a blank comes late (a slow frame, the swap's wait, the game's tick work), and each
+ * dry spell is a gap in the sound. The picture still follows what is heard, so the frames ahead
+ * only delay both by the same time. The movie's end says in the log how often the queue ran dry.
  */
 int play_movie(
     uint32_t lsn,
@@ -97,6 +104,18 @@ int play_movie(
 
     const int rate = tick_rate();
     const std::size_t per_blank = static_cast<std::size_t>(platform::kAudioRate / rate);
+    const auto ahead = static_cast<std::size_t>(
+        std::clamp<std::int64_t>(env::integer(env::Var::MovieAudioMs, 100), 0, 500) * platform::kAudioRate
+        / 1000
+    );
+    // Frames read past one blank's each blank (to keep `ahead` queued), and the queue's health:
+    // blanks that found it empty (the device ran dry before them), the least it held once started,
+    // and the longest time between two blanks.
+    std::uint64_t extra = 0;
+    std::uint64_t dry = 0;
+    std::uint64_t least = ~0ull;
+    double longest_ms = 0.0;
+    auto last_blank = std::chrono::steady_clock::now();
     std::vector<std::int16_t> samples(per_blank * 2);
     std::vector<std::uint8_t> rgba;
     std::shared_ptr<const media::VideoFrame> shown;
@@ -137,16 +156,42 @@ int play_movie(
     } movie_playing(overlay != nullptr);
 
     for (std::uint64_t blank = 0;; ++blank) {
+        {
+            const auto now = std::chrono::steady_clock::now();
+            if (blank > 0) {
+                longest_ms = std::max(
+                    longest_ms, std::chrono::duration<double, std::milli>(now - last_blank).count()
+                );
+            }
+            last_blank = now;
+        }
+
         if (output) {
             output->set_gain(settings::output_gain());
-            const std::size_t got = player->read_audio(samples);
+            auto queued = static_cast<std::size_t>(output->queued_frames());
 
-            if (got > 0) {
-                output->queue(std::span<const std::int16_t>(samples.data(), got * 2));
+            if (blank > 0 && !player->audio_finished()) {
+                dry += queued == 0 ? 1 : 0;
+                least = std::min<std::uint64_t>(least, queued);
+            }
+
+            // This blank's sound, then more while the queue is under the frames ahead.
+            for (bool first = true;; first = false) {
+                const std::size_t got = player->read_audio(samples);
+
+                if (got > 0) {
+                    output->queue(std::span<const std::int16_t>(samples.data(), got * 2));
+                    queued += got;
+                    extra += first ? 0 : got;
+                }
+
+                if (got < per_blank || queued >= ahead) {
+                    break;
+                }
             }
         }
 
-        const std::uint64_t handed = (blank + 1) * per_blank;
+        const std::uint64_t handed = (blank + 1) * per_blank + extra;
         const std::uint64_t held = output ? static_cast<std::uint64_t>(output->queued_frames()) : 0;
         const double heard =
             static_cast<double>(handed > held ? handed - held : 0) / platform::kAudioRate;
@@ -226,6 +271,17 @@ int play_movie(
 
     crash::breadcrumb(crash::BreadcrumbThread::Main, "movie returning to game");
     log::info("movie at sector {}: {}", lsn, skipped ? "skipped" : "played");
+    if (output) {
+        log::info(
+            "movie at sector {}: sound {} ms ahead; the queue ran dry before {} blanks, held at least "
+            "{} frames; longest blank {:.1f} ms",
+            lsn,
+            ahead * 1000 / platform::kAudioRate,
+            dry,
+            least == ~0ull ? 0 : least,
+            longest_ms
+        );
+    }
     return skipped;
 #else
     (void)lsn;

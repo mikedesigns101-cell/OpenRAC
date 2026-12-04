@@ -184,6 +184,9 @@ bool audio_ticked() {
 
 void audio_tick() {
 #ifdef OPENRAC_FRONTEND
+    // The streams' allowance for this tick (a scene's speech keeps to the picture), before the
+    // ticked output renders it.
+    openrac_sound_game_tick(static_cast<std::uint32_t>(platform::kAudioRate / tick_rate()));
     if (!audio_ticked() || !g_window) {
         return;
     }
