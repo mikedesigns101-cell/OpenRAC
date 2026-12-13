@@ -411,13 +411,17 @@ openrac_add_c_test(rac1_shared INCLUDES tests/rac1_shared_stub)
 # loader with hook points of the test's own; test-old is built for interface 1.5, as a mod made
 # before the snapshot calls is.
 openrac_add_test(mod_loader LIBS openrac_mods openrac_sharp_cells openrac_overlay_images)
-foreach(which a b old current)
+foreach(which a b old current stale)
   # No openrac_warnings yet: -Wextra warns on the C's {sizeof x} initialisers.
   add_library(mod_loader_test_${which} MODULE tests/mod_loader_test_mod.c)
   target_include_directories(mod_loader_test_${which} PRIVATE "${PROJECT_SOURCE_DIR}/../sdk/include")
   target_compile_definitions(mod_loader_test_${which} PRIVATE "TEST_MOD_ID=\"test-${which}\"")
   if(which STREQUAL "old")
-    target_compile_definitions(mod_loader_test_${which} PRIVATE OPENRAC_MOD_TARGET_MINOR=5)
+    # Also as an SDK before 1.144 builds it: its query tells no OPENRAC_MOD_API_SHARED_LAST.
+    target_compile_definitions(mod_loader_test_${which} PRIVATE OPENRAC_MOD_TARGET_MINOR=5 TEST_MOD_SHARED_LAST=0)
+  elseif(which STREQUAL "stale")
+    # As an OpenRAC Commando SDK with its block at another place of the table builds it.
+    target_compile_definitions(mod_loader_test_${which} PRIVATE OPENRAC_MOD_TARGET_MINOR=19 TEST_MOD_SHARED_LAST=40)
   elseif(NOT which STREQUAL "current")
     target_compile_definitions(mod_loader_test_${which} PRIVATE OPENRAC_MOD_TARGET_MINOR=19)
   endif()

@@ -29,7 +29,15 @@ No entran (aún sin unir en el oficial a 13-12): #1257, #1258, #1262, #1263.
 - OJO: cambian los desplazamientos de nuestros miembros en la tabla. El mod Commando Protocol
   tiene que compilarse con el SDK de esta rama (`sdk/` de este worktree); un mod compilado con el
   SDK anterior no funciona con este exe, ni el mod nuevo con un exe anterior. El manifiesto del mod
-  dice "api": "1.40", así que el cargador no lo detecta: exe y mod tienen que ir siempre juntos.
+  dice "api": "1.40", así que el manifiesto no basta para detectarlo.
+- Desde la 1.144 (OPENRAC_MOD_API_COMMANDO_LAYOUT, sin miembros nuevos) se detecta en los dos
+  sentidos: el mod dice en `openrac_mod_info.shared_last` el SHARED_LAST de su SDK (lo escriben
+  OPENRAC_MOD_DEFINE y OPENRAC_MOD_CPP). El exe rechaza un mod con otro valor («its library was
+  built with an OpenRAC Commando SDK that shares OpenRAC's 1.40...»); a un mod que no dice nada (SDK
+  anterior u oficial) le da la tabla SIN el bloque Commando (api_minor 43, size hasta effect_tint)
+  y avisa en el registro: no lee nada en sitio ajeno, pero corre sin lo propio de Commando. El
+  mod nuevo (mod.hpp) se niega a cargar en un exe Commando anterior a la 1.144 con el motivo.
+  Prueba: `a_mod_of_another_layout_is_kept_off_the_block` en mod_loader_test.
 - Historia 1.100–1.108 movida de la cabecera a `sdk/changes/1.100..1.108/notes.md`; locks
   (`sdk/api/*.lock`), referencia (`sdk/docs/reference/`), `script_binding.c` y `rac2.d.luau`
   regenerados con las herramientas del SDK (`gen_api_lock.py --check`, `gen_reference.py --check`,

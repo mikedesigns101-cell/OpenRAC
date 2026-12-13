@@ -4,6 +4,12 @@
 
 Newest first. A mod built for a minor loads on every port with that minor or a newer one.
 
+## 1.144
+
+OpenRAC Commando's table laid out with OpenRAC's members up to 1.43 before its own block (OPENRAC_MOD_API_COMMANDO_LAYOUT): a mod tells the SHARED_LAST it was built with (openrac_mod_info.shared_last), the port refuses another one and gives a mod that tells none the table without the block, and mod.hpp refuses a Commando port before 1.144.
+
+No new members (the table is unchanged).
+
 ## 1.143
 
 Members: `gui_hud_side`.

@@ -103,6 +103,15 @@ OPENRAC_MOD_EXPORT void openrac_mod_query(openrac_mod_info* info) {
     info->api_minor = OPENRAC_MOD_TARGET_MINOR;
     info->id = TEST_MOD_ID;
     info->version = "1.0.0";
+    /* As OPENRAC_MOD_DEFINE: the table's layout it was built for (1.144). TEST_MOD_SHARED_LAST
+     * plays another SDK's: 0, one before 1.144 (test-old); 40, one with the block elsewhere. */
+#ifndef TEST_MOD_SHARED_LAST
+#define TEST_MOD_SHARED_LAST OPENRAC_MOD_API_SHARED_LAST
+#endif
+    if (TEST_MOD_SHARED_LAST != 0
+        && info->size >= offsetof(openrac_mod_info, shared_last) + sizeof(uint32_t)) {
+        info->shared_last = TEST_MOD_SHARED_LAST;
+    }
 }
 
 /* Interface 1.42: the service "<id>/adder" a "service_provider" offers (version 2, its add gives x
@@ -1053,6 +1062,13 @@ OPENRAC_MOD_EXPORT int openrac_mod_load(const openrac_api* api, openrac_mod* mod
     s_tag = (int)api->setting_int(mod, "tag");
     s_record = (void (*)(int))api->function("Test_Record");
     const char* behaviour = api->setting_string(mod, "behaviour");
+
+    /* "table": reports the table it was given (15000 + its minor; 15999 when it ends before
+     * OpenRAC Commando's block, 15998 when the block is there). */
+    if (strcmp(behaviour, "table") == 0 && s_record != NULL) {
+        s_record(15000 + (int)api->api_minor);
+        s_record(api->size == offsetof(openrac_api, effect_tint) ? 15999 : 15998);
+    }
 
     api->log(mod, OPENRAC_LOG_INFO, behaviour);
 

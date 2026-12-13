@@ -191,6 +191,12 @@ std::vector<crash::ModImage> g_images;
 openrac_api g_api;
 // The same table for a mod not allowed native Vulkan: its graphics call hides the Vulkan handles.
 openrac_api g_api_without_native_vulkan;
+// The two tables as a mod of an older SDK is given them (OPENRAC_MOD_API_COMMANDO_LAYOUT): OpenRAC's
+// members only, the size ending before OpenRAC Commando's block and api_minor at most
+// OPENRAC_MOD_API_SHARED_LAST, so that the block's members, which it would read at other places,
+// are not there for it.
+openrac_api g_api_shared_only;
+openrac_api g_api_shared_only_without_native_vulkan;
 
 // NOLINTEND(cppcoreguidelines-avoid-non-const-global-variables)
 // A number for this run of the program, so a snapshot of another run is loaded cold. Set once at
@@ -1603,6 +1609,12 @@ void fill_api(const Host& host) {
     g_api.gui_hud_side = api_gui_hud_side;
     g_api_without_native_vulkan = g_api;
     g_api_without_native_vulkan.graphics = api_graphics_without_native_vulkan;
+
+    for (openrac_api* shared : {&g_api_shared_only, &g_api_shared_only_without_native_vulkan}) {
+        *shared = shared == &g_api_shared_only ? g_api : g_api_without_native_vulkan;
+        shared->size = static_cast<uint32_t>(offsetof(openrac_api, effect_tint));
+        shared->api_minor = static_cast<uint16_t>(std::min<int>(g_api.api_minor, OPENRAC_MOD_API_SHARED_LAST));
+    }
 }
 
 // ---- status.json ----
@@ -2009,6 +2021,30 @@ openrac_mod_load_fn library_load_entry(
         return nullptr;
     }
 
+    // A library of an SDK whose table has OpenRAC Commando's block elsewhere (its
+    // OPENRAC_MOD_API_SHARED_LAST another than this port's) would read every member of the block at
+    // another place.
+    if (info.shared_last != 0 && info.shared_last != OPENRAC_MOD_API_SHARED_LAST) {
+        give_up_library(
+            mod,
+            std::format(
+                "its library was built with an OpenRAC Commando SDK that shares OpenRAC's {}.{}; "
+                "this OpenRAC Commando shares {}.{}: use the mod's release made for this OpenRAC",
+                info.api_major,
+                info.shared_last,
+                OPENRAC_MOD_API_MAJOR,
+                OPENRAC_MOD_API_SHARED_LAST
+            ),
+            state,
+            reason
+        );
+        return nullptr;
+    }
+
+    // A library that tells none is of an SDK before 1.144 (or OpenRAC's own): it gets the table
+    // without the block, which it would misread (OPENRAC_MOD_API_COMMANDO_LAYOUT).
+    mod.shared_only = info.shared_last == 0;
+
     // The library must be the mod its manifest names.
     if (info.id == nullptr || mod.id != info.id) {
         give_up_library(
@@ -2037,8 +2073,22 @@ bool run_mod_load(
     g_loading = &mod;
     play_loading(&mod);
     // A mod not allowed native Vulkan gets the table that hides the Vulkan handles.
+    const bool vulkan = native_vulkan_allowed(mod.manifest);
     const openrac_api& api =
-        native_vulkan_allowed(mod.manifest) ? g_api : g_api_without_native_vulkan;
+        mod.shared_only ? (vulkan ? g_api_shared_only : g_api_shared_only_without_native_vulkan)
+                        : (vulkan ? g_api : g_api_without_native_vulkan);
+
+    // Said in the log: such a mod runs without anything of OpenRAC Commando's own.
+    if (mod.shared_only) {
+        log::warn(
+            "mod {}: built with an SDK before OpenRAC Commando's 1.{} (its table had the block at "
+            "another place): it gets OpenRAC's interface only, up to 1.{}; rebuild it with this "
+            "OpenRAC's SDK for the rest",
+            mod.id,
+            OPENRAC_MOD_API_COMMANDO_LAYOUT,
+            OPENRAC_MOD_API_SHARED_LAST
+        );
+    }
     const int result = load(&api, &mod);
 
     g_loading = nullptr;

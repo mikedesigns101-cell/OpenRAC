@@ -163,6 +163,7 @@ void install_with(
                                   {"value": "input", "name": "Input"},
                                   {"value": "views", "name": "Views"},
                                   {"value": "native_handles", "name": "Native handles"},
+                                  {"value": "table", "name": "Table"},
                                   {"value": "menu", "name": "Menu"},
                                   {"value": "savestate", "name": "Savestate"},
                                   {"value": "developer_menu", "name": "Developer menu"},
@@ -2263,6 +2264,39 @@ void a_mod_for_1_5_still_loads(const fs::path& plugins) {
     mods::reset();
 }
 
+// A mod of an SDK before 1.144 (its query tells no OPENRAC_MOD_API_SHARED_LAST) loads with the
+// table without OpenRAC Commando's block, which it would read at other places; one of an SDK whose
+// block is elsewhere (another SHARED_LAST) is refused (OPENRAC_MOD_API_COMMANDO_LAYOUT).
+void a_mod_of_another_layout_is_kept_off_the_block(const fs::path& plugins) {
+    install(plugins, "old", OPENRAC_TEST_MOD_OLD, "1.5");
+    write(plugins / "plugins.json", R"({"format": 1, "mods": [
+        {"id": "test-old", "enabled": true, "settings": {"behaviour": "table"}}]})");
+    g_records.clear();
+    CHECK(mods::load(host(plugins)) == "test-old 1.0.0");
+    CHECK(status_of(plugins, "test-old").first == "loaded");
+    CHECK((g_records == std::vector<int>{15000 + OPENRAC_MOD_API_SHARED_LAST, 15999}));
+    mods::reset();
+
+    install(plugins, "a", OPENRAC_TEST_MOD_A);
+    write(plugins / "plugins.json", R"({"format": 1, "mods": [
+        {"id": "test-a", "enabled": true, "settings": {"behaviour": "table"}}]})");
+    g_records.clear();
+    CHECK(mods::load(host(plugins)) == "test-a 1.0.0");
+    CHECK((g_records == std::vector<int>{15000 + OPENRAC_MOD_API_MINOR, 15998}));
+    mods::reset();
+
+    install(plugins, "stale", OPENRAC_TEST_MOD_STALE);
+    write(plugins / "plugins.json", R"({"format": 1, "mods": [
+        {"id": "test-stale", "enabled": true, "settings": {"behaviour": "table"}}]})");
+    g_records.clear();
+    mods::load(host(plugins));
+    const auto stale = status_of(plugins, "test-stale");
+    CHECK(stale.first == "failed");
+    CHECK(stale.second.find("shares OpenRAC's 1.40") != std::string::npos);
+    CHECK(g_records.empty());
+    mods::reset();
+}
+
 // A library another user of the computer could swap is not loaded (POSIX desktops); one of this
 // user's own that all may write in (Steam may start the launcher with umask 0) is closed and loads.
 void a_library_others_can_change_is_refused(const fs::path& plugins) {
@@ -4215,6 +4249,7 @@ void run_the_game_and_list_tests(const fs::path& plugins, const fs::path& dir) {
     a_scene_reaches_the_game(plugins);
     a_mod_reads_the_pack(plugins, dir);
     a_mod_for_1_5_still_loads(plugins);
+    a_mod_of_another_layout_is_kept_off_the_block(plugins);
     a_library_others_can_change_is_refused(plugins);
     a_mod_gives_sharper_cells(plugins);
     a_mod_keeps_overlay_pictures(plugins);

@@ -4165,6 +4165,19 @@ int load(const openrac_api* api, openrac_mod* handle, Load&& load_fn) {
     taken().clear();
     loading() = nullptr;
 
+    // An OpenRAC Commando port before 1.144 has its block of members right after OpenRAC's 1.40,
+    // where this SDK has OpenRAC's 1.41 to 1.43: every member of the block would be read at another
+    // place. Refused with a reason the player can act on (OPENRAC_MOD_API_COMMANDO_LAYOUT).
+    if (api->api_minor >= OPENRAC_MOD_API_COMMANDO_FIRST
+        && api->api_minor < OPENRAC_MOD_API_COMMANDO_LAYOUT) {
+        const std::string why = "built for OpenRAC Commando 1." + std::to_string(OPENRAC_MOD_API_COMMANDO_LAYOUT)
+                                + " or later (its table shares OpenRAC's 1." + std::to_string(OPENRAC_MOD_API_SHARED_LAST)
+                                + "); this OpenRAC Commando is 1." + std::to_string(api->api_minor)
+                                + ": update OpenRAC Commando, or use the mod's release made for it";
+        api->fail(handle, why.c_str());
+        return 1;
+    }
+
     return run_load(api, handle, std::forward<Load>(load_fn));
 }
 
@@ -4203,6 +4216,9 @@ int load_built_in(const openrac_api* api, openrac_mod* handle, const char* id, L
         info->api_minor = OPENRAC_MOD_TARGET_MINOR;                                                \
         info->id = (mod_id);                                                                       \
         info->version = (mod_version);                                                             \
+        if (info->size >= offsetof(openrac_mod_info, shared_last) + sizeof(std::uint32_t)) {       \
+            info->shared_last = OPENRAC_MOD_API_SHARED_LAST;                                       \
+        }                                                                                          \
     }                                                                                              \
     extern "C" OPENRAC_MOD_EXPORT int openrac_mod_load(const openrac_api* api, openrac_mod* mod) { \
         return ::openrac::detail::load(api, mod, load_fn);                                         \

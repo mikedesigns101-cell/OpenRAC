@@ -65,6 +65,9 @@ struct openrac_mod {
     std::map<std::string, openrac::mods::SettingValue> settings;  // Its settings for this run.
     std::string failure;        // fail()'s reason, or a hook point refused
     bool hook_refused = false;  // A hook point it asked for was refused, so it is not loaded.
+    // Its query told no OPENRAC_MOD_API_SHARED_LAST (an SDK before 1.144, or OpenRAC's own): it is
+    // given the table without OpenRAC Commando's block (shared_only_api).
+    bool shared_only = false;
     std::vector<std::pair<void**, void*>> taken;  // each slot it filled, and what was there before
     std::vector<std::string> hooks;               // the hook points it took
     std::string data_dir;                         // data_dir's answer, once made (1.11)

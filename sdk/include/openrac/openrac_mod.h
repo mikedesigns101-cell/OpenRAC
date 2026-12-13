@@ -45,8 +45,9 @@ extern "C" {
  * docs/reference/changelog.md (made from sdk/changes/). OpenRAC Commando's own minors (1.100 on)
  * are listed in sdk/changes/ too: 1.100 the block's first, up to 1.143 a mod's 2D out to the
  * picture's edges with the HUD (gui_hud_side) and every weapon in the hero's hand aimed by
- * hero_aim_set. */
-#define OPENRAC_MOD_API_MINOR 143
+ * hero_aim_set, and 1.144 the table laid out with OpenRAC's 1.41 to 1.43 before the block
+ * (OPENRAC_MOD_API_COMMANDO_LAYOUT, openrac_mod_info.shared_last). */
+#define OPENRAC_MOD_API_MINOR 144
 
 /* OpenRAC Commando's block of minors: the last minor it shares with OpenRAC's interface, and its
  * own first. OpenRAC Commando (the fork mikedesigns101-cell/OpenRAC) shares OpenRAC's interface up
@@ -57,6 +58,16 @@ extern "C" {
  * develop of 13-12). */
 #define OPENRAC_MOD_API_SHARED_LAST 43
 #define OPENRAC_MOD_API_COMMANDO_FIRST 100
+
+/* The first OpenRAC Commando minor whose table has OpenRAC's members up to 1.43 before the block
+ * (OPENRAC_MOD_API_SHARED_LAST 43): from it on, the block's members sit after play_card and
+ * text_table, so a mod built with an SDK before it reads them at other places, and one built with
+ * it reads an earlier port's at other places. Both sides check: a mod built with this SDK tells
+ * the port its SHARED_LAST (openrac_mod_info.shared_last) and refuses a Commando port below this
+ * minor (mod.hpp's load); the port refuses a mod that tells another SHARED_LAST, and gives a mod
+ * that tells none (an older SDK's, OpenRAC's own) the table without the block: OpenRAC's members
+ * only, api_minor at most SHARED_LAST. Since 1.144. */
+#define OPENRAC_MOD_API_COMMANDO_LAYOUT 144
 
 /* What collision_line tests (openrac_api.collision_line): the level's walls and
  * ground, the mobys (their collision meshes, and creatures' shapes on their
@@ -178,6 +189,10 @@ typedef struct openrac_mod_info {
     const char* id;
     /* The mod's version, as its manifest's. Static storage in the mod. */
     const char* version;
+    /* OPENRAC_MOD_API_SHARED_LAST as the mod was built, so that a port with its block elsewhere in
+     * the table refuses it (OPENRAC_MOD_API_COMMANDO_LAYOUT). Set only when `size` reaches it; 0
+     * from a mod of an older SDK or of OpenRAC's own. OpenRAC Commando only. Since 1.144. */
+    uint32_t shared_last;
 } openrac_mod_info;
 
 /* ------------------------------------------------------------------------------------------ *
@@ -4633,6 +4648,9 @@ typedef void (*openrac_mod_unload_fn)(void);
         info->api_minor = OPENRAC_MOD_TARGET_MINOR;                                                \
         info->id = (mod_id);                                                                       \
         info->version = (mod_version);                                                             \
+        if (info->size >= offsetof(openrac_mod_info, shared_last) + sizeof(uint32_t)) {            \
+            info->shared_last = OPENRAC_MOD_API_SHARED_LAST;                                       \
+        }                                                                                          \
     }
 
 #ifdef __cplusplus

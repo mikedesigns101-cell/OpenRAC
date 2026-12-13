@@ -351,12 +351,13 @@ openrac_mod_entry	name	16	const char *
 openrac_mod_entry	version	24	const char *
 openrac_mod_entry	party	32	int32_t
 openrac_mod_entry	settings	36	int32_t
-openrac_mod_info	(size)	32	-
+openrac_mod_info	(size)	40	-
 openrac_mod_info	size	0	uint32_t
 openrac_mod_info	api_major	4	uint32_t
 openrac_mod_info	api_minor	8	uint32_t
 openrac_mod_info	id	16	const char *
 openrac_mod_info	version	24	const char *
+openrac_mod_info	shared_last	32	uint32_t
 openrac_mod_setting	(size)	48	-
 openrac_mod_setting	size	0	uint32_t
 openrac_mod_setting	key	8	const char *
