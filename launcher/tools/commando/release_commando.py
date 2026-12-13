@@ -121,7 +121,9 @@ def main() -> int:
     # 3. The beta download.
     beta = wt / "build" / "beta-release" / "OpenRAC Commando"
     run([a.python, "-X", "utf8", wt / "tools" / "beta" / "armar_descarga.py", "--sin-zip", "--salida", beta,
-         "--commit", exe_commit, "--exe-dir", exe_dir, "--fork", port, "--mod", mod])
+         "--commit", exe_commit, "--exe-dir", exe_dir, "--fork", port, "--mod", mod,
+         # The model builder of main's commit (sub/beta-constructor is gone since it was joined to main).
+         "--constructor", main_commit])
     print("3. beta", beta, flush=True)
 
     # 4. The launcher's copy.
