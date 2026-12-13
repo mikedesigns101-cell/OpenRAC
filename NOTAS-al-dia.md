@@ -52,9 +52,20 @@ No entran (aún sin unir en el oficial a 13-12): #1257, #1258, #1262, #1263.
   Lancer, push de golpes). Los registros de `pages_all` pasan a 16100/16200 (el oficial usa 151xx
   y 152xx para servicios).
 
-## Comprobado
+## Comprobado (13-12)
 
-(se rellena abajo)
+- `openrac-rac2-ntsc` compila con el preset release. Tras el merge hubo que arreglar 4 cosas:
+  `own_prop` en dos espacios de nombres, `overlay_wanted_under_hud` repetida, `release_` →
+  `m_release` en profile.cpp, y `Value::kString/kNumber` en el peek/poke de control.cpp.
+- Tests: mod_loader, mod_manifest, env, rac2_save, rac2_weapon_shots, rac2_enemy_copies,
+  rac2_bolt_totals, rac2_bolt_limit, frontend_geometry, frontend_pacing, mc_backup y
+  moby_material_pack pasan. En los tests también se quitaron una función repetida
+  (`a_mod_keeps_overlay_pictures`) y dos símbolos que faltaban en rac2_enemy_copies_test.
+- El mod Commando Protocol (build de pruebas) compila contra `sdk/` de esta rama.
+- Juego con el mod, sin sonido y oculto (tools/escenario.py), en Aranos y en Dobbo: llega a
+  jugar, el mod carga y se ven su HUD y un Commando en Dobbo. Capturas en
+  `build/capturas/al-dia/`.
+- `tools/pruebas/balance_reglas.sh` en main: 0 fallos.
 
 ## Pendiente
 
