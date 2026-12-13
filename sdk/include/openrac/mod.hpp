@@ -40,6 +40,7 @@
 #include <deque>
 #include <exception>
 #include <functional>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -160,9 +161,9 @@ inline bool overlay_set_blend(const openrac_overlay* overlay, std::uint32_t blen
     return overlay_has_set_blend(overlay) && overlay->set_blend(overlay->context, blend) != 0;
 }
 
-// Whether `overlay` has 1.103's members (image, image_quad, layer, aspect): the port that made it
+// Whether `overlay` has 1.41's members (image, image_quad, layer, aspect): the port that made it
 // says so in `size`. Check it before overlay_image, overlay_image_quad or a read of those members.
-// Since 1.103.
+// Since 1.41.
 inline bool overlay_has_images(const openrac_overlay* overlay) {
     return overlay != nullptr
            && overlay->size >= offsetof(openrac_overlay, aspect) + sizeof(overlay->aspect)
@@ -171,14 +172,14 @@ inline bool overlay_has_images(const openrac_overlay* overlay) {
 
 // Which call this is: OPENRAC_OVERLAY_LAYER_TOP (over the finished frame), or
 // OPENRAC_OVERLAY_LAYER_UNDER_HUD (under the game's 2D, for a mod that asked with
-// OPENRAC_OVERLAY_UNDER_HUD). A port before 1.103 only has the top. Since 1.103.
+// OPENRAC_OVERLAY_UNDER_HUD). A port before 1.41 only has the top. Since 1.41.
 inline std::uint32_t overlay_layer(const openrac_overlay* overlay) {
     return overlay_has_images(overlay) ? overlay->layer : OPENRAC_OVERLAY_LAYER_TOP;
 }
 
 // Draws the mod's picture `image` centred on (x, y), `w` by `h` in the picture's units down (it
 // keeps its shape: w == h is square as shown), turned `angle` radians counter-clockwise, each texel
-// times `rgba` (0xRRGGBBAA). False for a port without it. Since 1.103.
+// times `rgba` (0xRRGGBBAA). False for a port without it. Since 1.41.
 inline bool overlay_image(
     const openrac_overlay* overlay, int image, float x, float y, float w, float h,
     float angle = 0.0f, std::uint32_t rgba = 0xFFFFFFFFu
@@ -192,7 +193,7 @@ inline bool overlay_image(
 
 // Draws the mod's picture `image` over four corners (`xy`: top left, top right, bottom left,
 // bottom right, in the picture's 512 x 448 units) from the places `uv` (0 to 1 from its top left).
-// False for a port without it. Since 1.103.
+// False for a port without it. Since 1.41.
 inline bool overlay_image_quad(
     const openrac_overlay* overlay, int image, const float xy[8], const float uv[8],
     std::uint32_t rgba = 0xFFFFFFFFu
@@ -570,12 +571,25 @@ inline Mod*& instance() {
 // Logs an exception that a hook or a callback let out, under the mod's id; defined after Mod.
 inline void report(const char* where, const char* what);
 
-// Returns the list of what a load took (one release function per hook point), to be let go of
-// before the library's next load: a load that the port called again on a library it opened again
-// before the system had unloaded it, or a test's. Never destroyed, for the reason of instance().
-inline std::deque<void (*)()>& taken() {
-    static auto* list = new std::deque<void (*)()>();
+// One hook point a load took: the built-in mod that took it (nullptr for a mod in a library of its
+// own) and the function that lets go of it.
+struct Taken {
+    const char* owner;
+    void (*release)();
+};
+
+// Returns the list of what a load took, to be let go of before that mod's next load: a load that
+// the port called again on a library it opened again before the system had unloaded it, or a
+// test's. Never destroyed, for the reason of instance().
+inline std::deque<Taken>& taken() {
+    static auto* list = new std::deque<Taken>();
     return *list;
+}
+
+// Returns the built-in mod whose load runs now (nullptr for a mod in a library of its own).
+inline const char*& loading() {
+    static const char* owner = nullptr;
+    return owner;
 }
 
 // Each hook point's replacement and original, one set per library: the statics of the specialisation
@@ -885,7 +899,7 @@ public:
         }
 
         H::original() = reinterpret_cast<typename H::Fp>(original);
-        detail::taken().push_back(&H::release);
+        detail::taken().push_back({detail::loading(), &H::release});
     }
 
     // Returns what a hook point this mod took goes on to (as the callable's `original`), for
@@ -1267,6 +1281,28 @@ public:
     // 0 at the limit or on a port without it.
     gaddr guest_text(const char* text) const {
         return has_presentation() ? m_api->guest_text(m_handle, text) : 0;
+    }
+
+    // Since 1.43: whether the port has text_table().
+    bool has_text_table() const {
+        return m_api->api_minor >= 43
+               && m_api->size >= offsetof(openrac_api, text_table) + sizeof(void*);
+    }
+
+    // Since 1.43: the game's texts as the mod gives them (openrac_text, in the game's own bytes):
+    // replaces the mod's table, an empty one clears it. False for bad input or a port without it.
+    bool text_table(const openrac_text* texts, int count) const {
+        return has_text_table() && m_api->text_table(m_handle, texts, count) == OPENRAC_OK;
+    }
+
+    // The key of a line the game has no id for (OPENRAC_TEXT_LINE): the 32-bit FNV-1a of its
+    // bytes, as the game has them in the disc's first language.
+    static constexpr std::uint32_t text_line_key(std::string_view line) {
+        std::uint32_t hash = 2166136261u;
+        for (const char c : line) {
+            hash = (hash ^ static_cast<unsigned char>(c)) * 16777619u;
+        }
+        return hash;
     }
 
     // Since 1.22: tints the game's UI sprites `rgb` (0 to 128 a channel; UINT32_MAX: off) and
@@ -3124,6 +3160,36 @@ public:
         return has_notice() && m_api->play_notice(m_handle, text.c_str()) == OPENRAC_HOOK_OK;
     }
 
+    // Since 1.43: whether the port offers cards (play_card()).
+    bool has_card() const {
+        return has_world() && m_api->size >= offsetof(openrac_api, play_card) + sizeof(void*);
+    }
+
+    // Since 1.43: shows the card `key` at the top of the screen, as the port's own messages, or
+    // updates it in place: `title`, a quieter `text` under it, an OPENRAC_CARD_* icon, `seconds` on
+    // screen (0: until changed or taken away) and a bar of `progress` (0 to 1; below 0, the time
+    // left). An empty title takes it away. False for a port without cards.
+    bool play_card(
+        const std::string& key,
+        const std::string& title,
+        const std::string& text = {},
+        std::uint32_t icon = OPENRAC_CARD_INFO,
+        float seconds = 0.0f,
+        float progress = -1.0f
+    ) const {
+        if (!has_card()) {
+            return false;
+        }
+        openrac_card card{};
+        card.size = sizeof card;
+        card.title = title.c_str();
+        card.text = text.c_str();
+        card.icon = icon;
+        card.seconds = seconds;
+        card.progress = progress;
+        return m_api->play_card(m_handle, key.c_str(), &card) == OPENRAC_OK;
+    }
+
     // Since 1.9: whether the port offers items of the pause menu's Options page (ui_pause_item()).
     bool has_pause_items() const {
         return has_ui() && m_api->api_minor >= 9
@@ -3229,6 +3295,23 @@ public:
 
         return out;
     }
+
+    // Since 1.14 (in the layer since SDK 1.42): the loaded mod `id` as mods() lists it, none when
+    // it is not loaded (not installed, switched off, refused or failed) or the port cannot list
+    // mods. During load only the mods loaded before this one are there: ask in on_mods_loaded()
+    // (1.42) or later.
+    std::optional<ModEntry> find(std::string_view id) const {
+        for (ModEntry& e : mods()) {
+            if (e.id == id) {
+                return std::move(e);
+            }
+        }
+
+        return std::nullopt;
+    }
+
+    // Since 1.14: whether the mod `id` is loaded, as find() says.
+    bool loaded(std::string_view id) const { return find(id).has_value(); }
 
     // Since 1.14: the settings of the mod `index` as it reads them this run.
     std::vector<ModSetting> mod_settings(int index) const {
@@ -3788,14 +3871,14 @@ public:
         return has_slot14(offsetof(openrac_api, moby_uid)) && m_api->moby_uid != nullptr ? m_api->moby_uid(slot) : -1;
     }
 
-    // Since 1.103: whether the port keeps pictures of the mod's for its overlay
+    // Since 1.41: whether the port keeps pictures of the mod's for its overlay
     // (overlay_image_create, overlay_image_destroy; drawn with overlay_image()).
     bool has_overlay_images() const {
-        return m_api->api_minor >= 103
+        return m_api->api_minor >= 41
                && m_api->size >= offsetof(openrac_api, overlay_image_destroy) + sizeof(void*);
     }
 
-    // Since 1.103: keeps a copy of a `width` x `height` RGBA picture (top row first, straight
+    // Since 1.41: keeps a copy of a `width` x `height` RGBA picture (top row first, straight
     // alpha), smooth or by the nearest pixel, for the mod's overlay. Its id (1 or more), or 0 when
     // refused (see openrac_api.overlay_image_create) or the port has no such call.
     int overlay_image_create(
@@ -3814,7 +3897,7 @@ public:
         return id > 0 ? id : 0;
     }
 
-    // Since 1.103: lets go of the mod's picture `image`. False for one that is not the mod's or a
+    // Since 1.41: lets go of the mod's picture `image`. False for one that is not the mod's or a
     // port without the call.
     bool overlay_image_destroy(int image) const {
         return has_overlay_images()
@@ -3859,6 +3942,68 @@ public:
     bool menu_option_set(const char* option, int state) const {
         return has_slot14(offsetof(openrac_api, menu_option_set))
                && m_api->menu_option_set(m_handle, option, state) == OPENRAC_HOOK_OK;
+    }
+
+    // Since 1.42: whether the port carries services between mods (provide(), service()) and calls
+    // on_mods_loaded().
+    bool has_services() const {
+        return m_api->api_minor >= 42
+               && m_api->size >= offsetof(openrac_api, service_find) + sizeof(void*);
+    }
+
+    // Since 1.42: calls `callable()` once, after every mod's load and before the game's first tick:
+    // where find() and service() see every mod that loaded. Nothing is taken there (hooks,
+    // callbacks, services). Throws openrac::Error when refused or the port has no such call: check
+    // has_services() first to run on older ports. Only during load.
+    template <class F>
+    void on_mods_loaded(F&& callable) {
+        if (!has_services()) {
+            throw Error("on_mods_loaded: requires interface 1.42");
+        }
+
+        // As in on_frame, the port holds the address of the stored callable.
+        auto& stored = m_frames.emplace_back(std::forward<F>(callable));
+
+        // The port refuses a callback once load is over.
+        if (m_api->on_mods_loaded(m_handle, &detail::frame_thunk, &stored) != OPENRAC_OK) {
+            throw Error("on_mods_loaded: refused (only during load)");
+        }
+    }
+
+    // Since 1.42: offers `table` to other mods as the service `name` ("<this mod's id>/<name>"),
+    // `version` 1 up. `table` is a plain C struct whose first member is its uint32_t size, kept
+    // unchanged where it is until the program ends (a static). Only during load. False when refused
+    // (another form of name, a version of 0, a name offered already, after load) or the port has no
+    // services.
+    template <class T>
+    bool provide(const char* name, std::uint32_t version, const T& table) const {
+        static_assert(std::is_trivially_copyable_v<T>, "a service's table is a plain C struct");
+        return has_services()
+               && m_api->service_provide(
+                      m_handle, name, version, &table, static_cast<std::uint32_t>(sizeof(T))
+                  ) == OPENRAC_OK;
+    }
+
+    // Since 1.42: the service `name` of `min_version` or above, as its provider's table `T`; null
+    // for none, an older one or a port without services. `version`, when given, gets the version
+    // offered (0 for none), an older one's too. A provider's older table is shorter than a newer
+    // `T`: check its size before using a member it may not have. Ask in on_mods_loaded() or later,
+    // and keep the pointer: it stays valid until the program ends.
+    template <class T>
+    const T* service(
+        const char* name, std::uint32_t min_version = 1, std::uint32_t* version = nullptr
+    ) const {
+        openrac_service found{};
+        found.size = sizeof found;
+        const int result = has_services()
+                               ? m_api->service_find(m_handle, name, min_version, &found)
+                               : OPENRAC_E_UNKNOWN;
+
+        if (version != nullptr) {
+            *version = found.version;
+        }
+
+        return result == OPENRAC_OK ? static_cast<const T*>(found.table) : nullptr;
     }
 
     // Since 1.9: how the game ran the level's mobys in the last tick, and the moby in `slot` (-1:
@@ -3985,18 +4130,10 @@ inline void report(const char* where, const char* what) {
     }
 }
 
-// Runs `load_fn(mod)` for openrac_mod_load: makes the library's Mod and turns an exception out of
-// `load_fn` into the mod's refusal. Returns 0 to load, 1 to refuse.
+// Makes the Mod and runs `load_fn(mod)`, turning an exception out of `load_fn` into the mod's
+// refusal. Returns 0 to load, 1 to refuse.
 template <class Load>
-int load(const openrac_api* api, openrac_mod* handle, Load&& load_fn) {
-    // The port may load a library again before the system has unloaded it: let go of what the
-    // earlier load took first.
-    for (auto release : taken()) {
-        release();
-    }
-
-    taken().clear();
-
+int run_load(const openrac_api* api, openrac_mod* handle, Load&& load_fn) {
     Mod* mod = nullptr;
 
     // A throw out of load_fn refuses the load with its message, as the interface has it.
@@ -4013,6 +4150,44 @@ int load(const openrac_api* api, openrac_mod* handle, Load&& load_fn) {
     }
 
     return 1;
+}
+
+// Runs `load_fn(mod)` for openrac_mod_load, a mod in a library of its own. Returns 0 to load, 1 to
+// refuse.
+template <class Load>
+int load(const openrac_api* api, openrac_mod* handle, Load&& load_fn) {
+    // The port may load a library again before the system has unloaded it: let go of what the
+    // earlier load took first.
+    for (const Taken& t : taken()) {
+        t.release();
+    }
+
+    taken().clear();
+    loading() = nullptr;
+
+    return run_load(api, handle, std::forward<Load>(load_fn));
+}
+
+// Runs `load_fn(mod)` for a mod built into the port's program, `id` its manifest's id. Returns 0 to
+// load, 1 to refuse. Built-in mods share one program, so they share taken() and instance(): this
+// lets go only of what this mod's own earlier load took, never another built-in mod's hooks.
+template <class Load>
+int load_built_in(const openrac_api* api, openrac_mod* handle, const char* id, Load&& load_fn) {
+    auto& list = taken();
+    for (auto it = list.begin(); it != list.end();) {
+        if (it->owner != nullptr && std::string_view(it->owner) == id) {
+            it->release();
+            it = list.erase(it);
+        } else {
+            ++it;
+        }
+    }
+
+    loading() = id;
+    const int result = run_load(api, handle, std::forward<Load>(load_fn));
+    loading() = nullptr;
+
+    return result;
 }
 
 }  // namespace detail

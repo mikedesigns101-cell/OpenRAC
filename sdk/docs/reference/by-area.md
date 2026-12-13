@@ -32,6 +32,9 @@ The members of `openrac_api` ([c-api.md](c-api.md)) grouped by what they do. The
 | `game_data_dir` | 1.33 | experimental | yes | yes | yes |
 | `pack_folder` | 1.35 | experimental | yes | yes | yes |
 | `game_language` | 1.35 | experimental | yes | yes | yes |
+| `on_mods_loaded` | 1.42 | experimental | yes | yes | yes |
+| `service_provide` | 1.42 | experimental | yes | yes | yes |
+| `service_find` | 1.42 | experimental | yes | yes | yes |
 
 ## settings
 
@@ -80,8 +83,8 @@ The members of `openrac_api` ([c-api.md](c-api.md)) grouped by what they do. The
 | `on_overlay` | 1.14 | stable | yes | yes | yes |
 | `play_live_picture` | 1.14 | stable | yes | no | no |
 | `on_overlay_phases` | 1.31 | stable | yes | yes | yes |
-| `overlay_image_create` | 1.103 | experimental | yes | yes | yes |
-| `overlay_image_destroy` | 1.103 | experimental | yes | yes | yes |
+| `overlay_image_create` | 1.41 | experimental | yes | yes | yes |
+| `overlay_image_destroy` | 1.41 | experimental | yes | yes | yes |
 
 ## menus
 
@@ -279,6 +282,8 @@ The members of `openrac_api` ([c-api.md](c-api.md)) grouped by what they do. The
 | `tie_hide` | 1.35 | experimental | yes | yes | yes |
 | `prop_animate` | 1.35 | experimental | yes | yes | yes |
 | `sharp_cells` | 1.36 | experimental | yes | yes | yes |
+| `play_card` | 1.43 | experimental | yes | yes | yes |
+| `text_table` | 1.43 | experimental | yes | no | no |
 | `effect_tint` | 1.106 | experimental | no | yes | no |
 | `moby_textures_at` | 1.120 | experimental | yes | yes | part |
 | `moby_textures_class` | 1.120 | experimental | yes | yes | yes |

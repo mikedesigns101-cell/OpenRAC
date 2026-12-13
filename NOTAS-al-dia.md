@@ -1,0 +1,61 @@
+# Port al día con el OpenRAC oficial (13-12)
+
+Rama `commando/al-dia` (sale de `commando/oficial-traer`). Merge (no rebase) de `origin/develop`
+en 863bb034a (#1261): nuestra historia se conserva entera. `commando/arreglos-oficial` sin tocar.
+
+## Qué entra
+
+Todo lo que el oficial tenía unido en `develop` desde la base común 050d38845 (#958): 270 commits
+de primer padre. Entre ellos los que quedaban fuera por necesitar rebase (NOTAS-oficial-traer.md):
+
+- #1039 cinemáticas en 16:9, #1087, #1098, #1167 (su reemplazo), #1144.
+- #1242 mundos esféricos en la iluminación mejorada y la cámara libre, #1245, #1247, #1248,
+  #1256 (edificios destructibles de Dobbo fuera del horneado de luz).
+- La reorganización del oficial a sus convenciones (#1183, #1189, #1224, #1156, #1175, #1261...):
+  ficheros partidos en funciones, comentarios por bloque, nombres de miembros `m_*`.
+- Interfaz de mods 1.41–1.43 del oficial: imágenes del overlay (1.41, el PR 865 que ya teníamos
+  como nuestra 1.103), servicios entre mods (1.42) y `play_card` / `text_table` (1.43).
+- La versión del SDK deja de estar en `sdk/VERSION` (sale de las releases, #1003) y la historia
+  de cada minor pasa a `sdk/changes/1.N/`.
+
+No entran (aún sin unir en el oficial a 13-12): #1257, #1258, #1262, #1263.
+
+## Interfaz de mods: cambio que hay que saber
+
+- `OPENRAC_MOD_API_SHARED_LAST` pasa de 40 a 43. La tabla `openrac_api` lleva primero los miembros
+  del oficial hasta 1.43, en su orden, y después nuestro bloque (1.106 en adelante). Las imágenes
+  del overlay (nuestra 1.103) son ahora los miembros 1.41 del oficial, una sola vez.
+- Un puerto Commando rechaza mods de 1.44 a 1.99; los del oficial hasta 1.43 cargan.
+- OJO: cambian los desplazamientos de nuestros miembros en la tabla. El mod Commando Protocol
+  tiene que compilarse con el SDK de esta rama (`sdk/` de este worktree); un mod compilado con el
+  SDK anterior no funciona con este exe, ni el mod nuevo con un exe anterior. El manifiesto del mod
+  dice "api": "1.40", así que el cargador no lo detecta: exe y mod tienen que ir siempre juntos.
+- Historia 1.100–1.108 movida de la cabecera a `sdk/changes/1.100..1.108/notes.md`; locks
+  (`sdk/api/*.lock`), referencia (`sdk/docs/reference/`), `script_binding.c` y `rac2.d.luau`
+  regenerados con las herramientas del SDK (`gen_api_lock.py --check`, `gen_reference.py --check`,
+  `gen_binding.py --check` pasan).
+
+## Conflictos resueltos (164 ficheros)
+
+- Tocados solo por cherry-picks del oficial o por los commits previos del PR 865: los del oficial.
+- Reorganizados por el oficial (frame.cpp, world.cpp, interpolation.cpp, scene_frame.cpp,
+  capture.cpp, vsync.cpp, movie.cpp, control.cpp, levels.cpp, level.cpp, level_renderer.*,
+  effects*, mod_overlay.cpp, mesh.frag...): la versión del oficial y encima, a mano, nuestros
+  cambios: turbo, rayos X (`XrayRenderer`), cámara dibujada (1.128), cola de audio de las
+  películas, peek/poke del canal de control, clases de otros niveles (`import_foreign_classes`),
+  orden de quads de efectos (`quad_order`), caras de brillo (1.108), iconos de gadgets en el
+  overlay, iconos y textos de gadgets, ranuras de pausa Commando, DMA a la RAM ampliada, etc.
+- rac2/host: se conservan nuestros ganchos (`__hooked` del HUD, bolts, nanotech, draw_element),
+  copias de enemigos de arena, disparos del Lancer, guardado de los datos de mods
+  (`save_slot_current` con `rac2_save_capture_seconds`). `hero_sound_play/stop`: el del oficial.
+- Tests: los del oficial más los nuestros (manifest Commando con 1.43/1.44, páginas, arena,
+  Lancer, push de golpes). Los registros de `pages_all` pasan a 16100/16200 (el oficial usa 151xx
+  y 152xx para servicios).
+
+## Comprobado
+
+(se rellena abajo)
+
+## Pendiente
+
+- #1257, #1258, #1262, #1263 cuando el oficial los una.

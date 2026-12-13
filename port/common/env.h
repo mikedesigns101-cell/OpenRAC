@@ -60,6 +60,7 @@ enum class Var : std::uint16_t {
     AudioReverb,
     AudioStats,
     AudioTicked,
+    BlackClear,
     BlitzLog,
     BlitzQuiet,
     Camera,
@@ -92,6 +93,8 @@ enum class Var : std::uint16_t {
     EarlyLightingOff,
     EffectOrderOff,
     EffectPairsOff,
+    EffectQuadsOff,
+    EmbreeMaxIsa,
     Enhanced,
     FocusedPacing,
     ForeignClasses,
@@ -139,6 +142,7 @@ enum class Var : std::uint16_t {
     JointCheck,
     Keys,
     LauncherVersion,
+    ListStream,
     Log,
     MapWatch,
     MeatProxyReview,
@@ -151,12 +155,14 @@ enum class Var : std::uint16_t {
     NativeLibraryDir,
     NoBlend,
     NoPumpFiber,
+    NoRender,
     OpaqueColourBatchOff,
     OpaqueEffectsOff,
     OpaqueSpecialiseOff,
     Overlay,
     OverlayShot,
     Pacing,
+    PassTape,
     PauseAt,
     Pcsx2TexturePack,
     PerfCapture,
@@ -178,6 +184,7 @@ enum class Var : std::uint16_t {
     ProbeTiledReference,
     ProbeView,
     ProbeZeroWeightReference,
+    ProfileMobyColour,
     PvsOff,
     Rac2DeathTrace,
     Rac2EffectTrace,
@@ -185,16 +192,17 @@ enum class Var : std::uint16_t {
     Rac3Chains,
     Rac3FlightLog,
     Rac3Hero,
+    Rac3LoadSeconds,
     Rac3MaxPlayers,
     Rac3MenuLog,
     Rac3Mobys,
     Rac3MpFixesLog,
+    Rac3MpScreens,
     Rac3MpStock,
     Rac3MpUi,
     Rac3MpUiMock,
     Rac3NetLog,
     Rac3Next,
-    Rac3PortReady,
     Rac3Profile,
     Rac3StripTrace,
     Reach,
@@ -231,8 +239,10 @@ enum class Var : std::uint16_t {
     StreamLeadMs,
     Strict,
     StripFogOff,
+    StripOnly,
     StripTrace,
     Stuck,
+    SunDepthClamp,
     SunInstanceCullOff,
     SunReceiverCullOff,
     SunShadows,
@@ -301,8 +311,9 @@ struct Variable {
 // life of the program, and its data() ends in a NUL, so it can be handed to C as a string.
 [[nodiscard]] std::optional<std::string_view> value(Var var);
 
-// A Kind::Path in the filesystem's native encoding, from the same startup snapshot as value().
-// Windows paths retain characters outside the process's narrow code page.
+// Returns the Kind::Path `var` in the filesystem's native encoding, from the same startup snapshot
+// as value(), or nothing when it is unset. Windows paths retain characters outside the process's
+// narrow code page.
 [[nodiscard]] std::optional<std::filesystem::path> path(Var var);
 
 // Returns whether the flag `var` is on, by its row's Truth. `var` is a Kind::Flag.

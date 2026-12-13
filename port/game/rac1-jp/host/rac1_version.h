@@ -95,6 +95,7 @@ static inline unsigned rac1_moby_vtbl_address(int level) {
 /* Native screen tint and the AA pass left out (screen_fade.c): checked on PAL v2.00 only. */
 #define RAC1_OMIT_func_001F55C0 1
 #define RAC1_OMIT_func_001FB848 1
+#define RAC1_OMIT_func_001FB8A8 1
 /* Native stripes of the screen colour effect and the frame copy (screen_fade.c, screen_copy.c): checked on PAL v2.00 only. */
 #define RAC1_OMIT_func_001F5368 1
 #define RAC1_OMIT_func_001F4E08 1
@@ -103,12 +104,15 @@ static inline unsigned rac1_moby_vtbl_address(int level) {
 /* The vendor and pause panels as recorder panels (render_panel.c): checked on PAL v2.00 only. */
 #define RAC1_OMIT_func_001FB608 1
 #define RAC1_OMIT_func_001FB498 1
+#define RAC1_OMIT_func_001FB908 1
 /* FontPrintWindow as NTSC-J's own C calls it: its font_print_window_regular (src/versions/jp/game/render/draw/func_001F7560.c) draws with func_J_001F81F8, its own routine, not PAL v2.00's func_001F7070. */
 #define RAC1_FONT_PRINT_WINDOW func_001F81F8
 
 /* Imported moby classes (rac1/host/foreign_class.c): register_moby_class and
  * resident_class_id_by_slot in this release (release_names.json, the release's check). */
 #define RAC1_FOREIGN_CLASSES 1
+#define RAC1_ADDR_0x0015F780u 0x0015F780u
+#define RAC1_ADDR_0x001997D0u 0x001995D0u
 #define RAC1_ADDR_0x00203E78u 0x00204D98u
 #define RAC1_ADDR_0x001B3C80u 0x001B3A80u
 
@@ -267,6 +271,10 @@ static inline unsigned rac1_moby_vtbl_address(int level) {
 #define RAC1_ADDR_0x001D9A70u 0x001D9870u
 #define RAC1_ADDR_0x001DE0C0u 0x001DDEC0u
 #define RAC1_ADDR_0x001DF3D0u 0x001DFCB0u
+/* The large font's texture for an added planet's flight caption (flight_pictures.c):
+ * level_texture_payload_address and effect_texture_definitions. */
+#define RAC1_ADDR_0x0015F560u 0x0015F560u
+#define RAC1_ADDR_0x0018D540u 0x0018D540u
 #define RAC1_ADDR_0x001DF770u 0x001DFCB0u
 #define RAC1_ADDR_0x001DFB10u 0x001DFCB0u
 #define RAC1_ADDR_0x001E8F00u 0x001E9280u

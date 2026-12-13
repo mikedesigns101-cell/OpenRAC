@@ -687,7 +687,11 @@ OPENRAC_MOD_EXPORT void openrac_mod_unload(void);                        /* opti
 | `sharp_cells(mod, pages, count)` (1.36) | sharper pictures of cells the mod paints in a texture of the 2D layer (the game's font, its icons), as the built-in keyboard and mouse's key prompts have them: each `openrac_sharp_page` is a texture's size (1 to 1024 texels a side), a `scale` (1 to 16, the picture at most 4096 a side) and its cells (`openrac_sharp_cell`: where, in texels; their colours as the painted texels make them, the palette applied, RGB; and the sharper picture, `scale` times as wide and tall, RGB). When a texture of that size has every cell of a page in its colours, the renderer draws it from a picture `scale` times as big: every texel scaled up smoothly, the cells' pictures put in, their opacity the texels'. Only the picture on the GPU changes: texels, hash and game memory stay, and a texture pack's picture of the texture wins. Replaces the mod's pages (0 clears them; the port copies them; at most 64 pages, 4096 cells a page and 64 MB in one call). The built-ins' pages and each mod's are kept apart and all used: the first matching page sets the scale and the matching pages of that scale add their cells, the built-ins' first, then the mods' in the order they first set pages, the earlier drawn over the later where cells overlap; a page of another scale waits until the first is gone. Set the pages before painting the texels: the renderer reads a texture when its texels change. Kept through level loads, gone with the mod's unload. `OPENRAC_HOOK_UNKNOWN` for a struct size below its type's, a value out of range or null data (the mod's pages stay as they were). Any thread. Port side: renderer/textures/sharp_cells.cpp |
 | `set_motors(mod, port, small_motor, large_motor)` (1.37) | drives pad `port`'s motors (0 or 1, the controller's port as `on_pad` numbers it: the game's pad 1 and pad 2) as the game's own vibration does (libvib): `small_motor` 0 or 1 (the small motor off or on), `large_motor` 0 to 255 (the large motor's strength). The player's `pad_rumble` strength and `pad_rumble_style` apply. Each motor plays the stronger of the game's own value and every mod's, per port, so a mod adds to Going Commando's rumble and never takes it away (Ratchet \& Clank sends none). Like the game's, a command lasts 0.2 s unless sent again: a mod sends it every tick while it rumbles; 0, 0 stops its own. A mod's motors stop with its unload. Call it on the game's thread only (load, `on_frame`, a hook), never from a thread of the mod's: the window's input reads the values without a lock. Once a mod has made a call the port took (0, 0 included), the menu's vibration rows (strength, style, triggers, the phone), greyed out as "Not in this game" in Ratchet \& Clank, which has no rumble of its own, show and apply to its motors until the mod unloads (`mods::any_mod_motors`): a mod that will rumble sends 0, 0 at load so the player's vibration settings show in games without rumble of their own. `OPENRAC_HOOK_UNKNOWN` for a port or value out of range, or a port built without a window. Port side: game/common/mod_api/input.cpp, platform/input.cpp (`Input::set_extra_motors`), debug/menu_controls.cpp (`game_has_rumble`) |
 | `menu_option_set(mod, option, state)` (1.37) | an option of the port's menu, by its stable name ([sdk/docs/menu-options.md](../../sdk/docs/menu-options.md): `"frame_rate"`, `"rumble_strength"`), turned `OPENRAC_MENU_OPTION_ON` (usable, even where the port greys it out), `_OFF` (greyed out with "(set by <the mod's name>)"; its keys, such as F2, F4, F11 and the developer keys, and its row on the game's own Video page leave it alone too) or `_DEFAULT` (the port's choice again). Panels, notes and Quit never change, and the volume, the window options and every Controls option are never turned off, only on. Each mod keeps its own state of an option and the newest call wins; a mod's `_DEFAULT` or unload gives back what another mod set, and the mods' reset forgets them all. `rumble_strength` turned on also shows the other vibration rows. A name the port does not know is taken and does nothing. `OPENRAC_HOOK_UNKNOWN` for no mod, a null or empty name, or another state. The launcher and the settings file can still change an option. Port side: game/common/mod_api/menus.cpp, menu_catalog.cpp (`option_name`), debug/menu_items.cpp (`mods_state`) |
-| `overlay_image_create(mod, &image)`, `overlay_image_destroy(mod, id)` (1.103) | pictures of the mod's own for its overlay: an `openrac_overlay_image` is a size (1 to 4096 pixels a side), its RGBA pixels (top row first, straight alpha) and `OPENRAC_OVERLAY_IMAGE_SMOOTH` (bilinear with mipmaps) or 0 (the nearest pixel). The port copies it and returns its id (1 or more, never given again in the run); the overlay draws it with `openrac_overlay.image` and `image_quad` (below). At most 256 pictures and 128 MB a mod (`OPENRAC_HOOK_FULL` past them); kept through level loads, gone with `overlay_image_destroy` or the mod's unload. `OPENRAC_HOOK_UNKNOWN` for no mod or picture, a struct size below its type's, a side out of range, no pixels, an unknown flag, or (destroy) an id that is not the mod's. Any thread. Port side: renderer/ui/overlay_images.cpp, game/common/mod_api/graphics.cpp |
+| `overlay_image_create(mod, &image)`, `overlay_image_destroy(mod, id)` (1.41) | pictures of the mod's own for its overlay: an `openrac_overlay_image` is a size (1 to 4096 pixels a side), its RGBA pixels (top row first, straight alpha) and `OPENRAC_OVERLAY_IMAGE_SMOOTH` (bilinear with mipmaps) or 0 (the nearest pixel). The port copies it and returns its id (1 or more, never given again in the run); the overlay draws it with `openrac_overlay.image` and `image_quad` (below). At most 256 pictures and 128 MB a mod (`OPENRAC_HOOK_FULL` past them); kept through level loads, gone with `overlay_image_destroy` or the mod's unload. `OPENRAC_HOOK_UNKNOWN` for no mod or picture, a struct size below its type's, a side out of range, no pixels, an unknown flag, or (destroy) an id that is not the mod's. Any thread. Port side: renderer/ui/overlay_images.cpp, game/common/mod_api/graphics.cpp |
+| `on_mods_loaded(mod, fn, user)` (1.42) | `fn(user)` once, after the last mod's `openrac_mod_load` and before the game's first tick, in load order: where a mod looks for other mods (`mod_count`, `mod_entry`, which during a load list only the mods loaded before it) and asks for their services. Nothing is taken there: hooks, callbacks and services are `OPENRAC_HOOK_TOO_LATE`. Only during load. A mod whose load fails is not called. Port side: game/common/mod_api/core.cpp (`run_mods_loaded`, from `mods::load`) |
+| `service_provide(mod, name, version, table, size)` (1.42) | offers other mods `table` (a plain C struct, first member its `uint32_t size`, kept unchanged until the program ends) as `name`: the mod's own id, a slash and one or more of `a-z 0-9 - _ . /`, at most `OPENRAC_SERVICE_NAME_MAX` (128) characters (`"rumble/effects"`). `version` starts at 1 and grows when the table grows at its end; a change that breaks callers takes a new name. Only during load. `OPENRAC_HOOK_TAKEN` for a name offered already (the first stays), `OPENRAC_HOOK_UNKNOWN` for another form of name, a null table, or a size or version of 0. A mod whose load fails takes its services with it (`undo`), before its library closes; the mods' reset forgets them all. The port keeps only the pointer and the size. Port side: game/common/mod_api/core.cpp |
+| `service_find(mod, name, min_version, &out)` (1.42) | the service `name` into `out` (`openrac_service`: its version, table, table size and provider's id), `OPENRAC_HOOK_SIGNATURE` for one older than `min_version` (its version and provider told, no table), `OPENRAC_HOOK_UNKNOWN` for none or a bad `out`. During a load only the services of the mods loaded before it are there; from `on_mods_loaded` on every one is, and an answer stays valid until the program ends (mods are not reloaded while the game runs). sdk/docs/mods-together.md shows a provider and a user. Port side: game/common/mod_api/core.cpp |
+| `text_table(mod, texts, count)` (1.43) | the game's texts as the mod gives them: replaces the mod's table with `count` `openrac_text` (`kind`, `key`, `text`; the port copies them), 0 clears it. `OPENRAC_TEXT_ID` keys a text by the game's id, `OPENRAC_TEXT_LINE` a line the game has no id for by the FNV-1a of its text in the disc's first language (the C++ layer's `Mod::text_line_key`), `OPENRAC_TEXT_CAPTION` a caption the game shows as a picture (Ratchet & Clank: 0 to 18 the flight to that level's, 0x100 + k the story's caption k, 0 to 16, "Approaching Planet Veldin..."; drawn by the port in the large font for every language, a line break starting another line; game/rac1/host/flight_pictures.c). A text is in the game's own bytes (its accented letters' codes, its colour and button bytes), at most 1,023, and goes into game memory at its first showing; when the port's string region has too little room left the game's own text shows instead. Where two mods have the same text, the table set first wins. Ratchet & Clank shows them for `msg_string`, the help window (link_localized_display_text, Help_Update: the entry shown is pointed at the mod's text) and the travel scenes' subtitles (draw_subtitles: the line showing, given to the game as a list of its own). Any time; a mod's table goes with its unload. `OPENRAC_HOOK_UNKNOWN` for no mod, another game (none shows them yet), a count below 0, a null array with a count, a null or too long text or an unknown kind (nothing changes). Port side: game/common/mod_api/visuals.cpp, game/rac1/host/texts.c |
 
 A call answers `OPENRAC_HOOK_UNKNOWN` (0 for a count or a size) in a game that has not got it, and `play_scene_from` always; Ratchet \& Clank has the others on both discs. The C++ layer's `has_save_filter()`, `has_shared_progress()`, `has_hero_place()`, `has_overlay()`, `has_shots2()`, `has_moby_list2()`, `has_camera_scripts()` and `has_metal_detect()` say whether the table has them, `has_overlay_phases()` whether it has `on_overlay_phases`, and `has_camera_shake()` whether it has `camera_shake` (1.33).
 
@@ -719,7 +723,7 @@ change of some of its own effects). From 1.33 a mod can do the same, and add lig
 A mod that must work with a port before 1.33 checks `overlay_has_set_blend()` and, without it,
 draws with alpha.
 
-**Pictures and the layer under the HUD (1.103).** `openrac_overlay.image(context, id, x, y, w, h,
+**Pictures and the layer under the HUD (1.41).** `openrac_overlay.image(context, id, x, y, w, h,
 angle, rgba)` draws one of the mod's pictures (`overlay_image_create`) centred on (x, y) of the
 512 x 448 picture, `w` by `h` in its units *down*, so it keeps its shape on a wide frame as text does
 (`w == h` is square as shown), turned `angle` radians counter-clockwise as shown, each texel times
@@ -1021,10 +1025,12 @@ their classes are a table in `port/game/rac2/host/enemy_copies.c` (`rac2_copy_ar
 member: a mod checks `has_arena_copies()`.
 
 OpenRAC Commando's block. OpenRAC Commando (the fork `mikedesigns101-cell/OpenRAC`) shares
-OpenRAC's interface up to 1.40 and numbers what it adds from 1.100 on
-(`OPENRAC_MOD_API_SHARED_LAST`, `OPENRAC_MOD_API_COMMANDO_FIRST`). A minor of OpenRAC's own past 1.40 has another table, so a Commando port refuses a mod built
-for 1.41 to 1.99 (`port/game/common/mod_manifest.cpp`), and OpenRAC's port refuses a mod built for
-1.100 or more as a minor newer than its own. A mod for OpenRAC Commando asks for 1.100 or more.
+OpenRAC's interface up to 1.43 and numbers what it adds from 1.100 on
+(`OPENRAC_MOD_API_SHARED_LAST`, `OPENRAC_MOD_API_COMMANDO_FIRST`). OpenRAC's own members up to 1.43
+come first in the table, the Commando block after them. A minor of OpenRAC's own past 1.43 has
+another table, so a Commando port refuses a mod built for 1.44 to 1.99
+(`port/game/common/mod_manifest.cpp`), and OpenRAC's port refuses a mod built for 1.100 or more as a
+minor newer than its own. A mod for OpenRAC Commando asks for 1.100 or more.
 
 1.101 (SDK 1.101.0) props at their joint's own scale (`OPENRAC_ATTACH_SCALED`, a flag of
 `prop_attach`; the C++ layer's `has_prop_attach_scaled()`). A prop fixed to a joint is drawn in the
@@ -1046,7 +1052,8 @@ it was then, though the moby fades for 6 more ticks; `moby_spawn_live` makes eit
 trail is one of 16 histories of the gun's: past 16 bullets of one gun alive, two share a trail. No
 new member: a port of 1.101 still tells only the rounds.
 
-1.103 (SDK 1.103.0) pictures of a mod's own for its overlay (`overlay_image_create`,
+1.103 (SDK 1.103.0; OpenRAC numbers it 1.41, and since OpenRAC Commando took in OpenRAC's 1.41 to
+1.43 the members are OpenRAC's own) pictures of a mod's own for its overlay (`overlay_image_create`,
 `overlay_image_destroy`, `openrac_overlay_image`), drawn turned, tinted and kept in shape
 (`openrac_overlay.image`) or over any four corners (`image_quad`), and a second overlay call under
 the game's 2D (`OPENRAC_OVERLAY_UNDER_HUD`, `openrac_overlay.layer`), with the frame's aspect
@@ -1080,6 +1087,28 @@ page as any other. The HUD's parts and the game's 2D are hook points (SDK `games
 The box of the weapon in hand at the top left (its icon, name and ammunition) is drawn by none of
 these; its frame may be among the sprites of `rac2.gui.draw_element`, told apart by their place
 (the element's +0 points to its x and y on the 512 x 416 screen), which is not tried yet. The addresses are v1.01's; `sdk/bindings/rac2.json` has each disc's.
+
+1.41 (SDK 1.41.0) pictures of a mod's own for its overlay (`overlay_image_create`,
+`overlay_image_destroy`, `openrac_overlay_image`), drawn turned, tinted and kept in shape
+(`openrac_overlay.image`) or over any four corners (`image_quad`), and a second overlay call under
+the game's 2D (`OPENRAC_OVERLAY_UNDER_HUD`, `openrac_overlay.layer`), with the frame's aspect
+(`openrac_overlay.aspect`). The overlay's rectangles and text are drawn as before, now through the
+same textured program. The C++ layer's `has_overlay_images()`, `overlay_image_create()`,
+`overlay_image_destroy()`, `overlay_has_images()`, `overlay_image()`, `overlay_image_quad()`,
+`overlay_layer()`.
+
+1.42 (SDK 1.42.0) what mods offer each other: a mod's **services**, tables of its own other mods
+find by name and version (`service_provide`, `service_find`, `openrac_service`,
+`OPENRAC_SERVICE_NAME_MAX`), and a call once every mod has loaded (`on_mods_loaded`), where a mod
+sees every other mod whatever the load order. A base mod can so own something several mods change
+(the pads' rumble, the hero's movement) and the others call it instead of hooking the same thing.
+The C++ layer's `has_services()`, `provide()`, `service<T>()`, `on_mods_loaded()`, and `find()` and
+`loaded()` over the 1.14 list; script mods get `openrac.mod_loaded(id)`, a mod's version or nil
+(services are native only). sdk/docs/mods-together.md.
+1.43 (SDK 1.43.0) the game's texts from a mod (`text_table`, `openrac_text`, `OPENRAC_TEXT_ID`,
+`OPENRAC_TEXT_LINE`, `OPENRAC_TEXT_CAPTION`): a translation, or any text changed, wherever the game shows it, with no limit
+but the port's string region; in Ratchet & Clank its messages, help window and travel scenes'
+subtitles. The C++ layer's `has_text_table()`, `text_table()` and `Mod::text_line_key()`.
 
 The port's own readers of the pad (the movie player) and its Start skip take the
 report the mods leave, so a key a mod binds to Start skips as the pad's
@@ -1126,17 +1155,12 @@ game's thread.
 No copy of OpenRAC is needed to use it: each version is published as one
 archive, `openrac-mod-sdk-<version>.zip`, on the release `sdk-v<version>`
 of OpenRAC/OpenRAC, with its SHA-256 ([sdk.yml](../../.github/workflows/sdk.yml),
-[package_sdk.py](../../sdk/tools/package_sdk.py)). Its version is the
-interface's, `MAJOR.MINOR`, and a patch number for fixes to the SDK itself
-(`sdk/VERSION`): the SDK 1.0.x builds mods for interface 1.0. The archive is
-the same bytes wherever it is made, so a mod's build can pin the version and
-its hash (openrac-mods does: `sdk.lock`).
-
-To add a call to the table, follow [MOD_API.md](https://github.com/OpenRAC/OpenRAC/blob/master/docs/port/MOD_API.md).
-To change the version, run `python3 sdk/tools/bump_api.py minor --note "..."`
-for new table members, or `patch` for other changes mods see (such as hook
-points). It updates all six places that hold the version, and `--check` (CI)
-fails when they differ.
+[package_sdk.py](../../sdk/tools/package_sdk.py)). A stable SDK
+`1.N.0` (made with a stable launcher) has interface 1.N; a dev SDK `1.N.P`
+(made on master) may already have the next minor. The archive is the same
+bytes wherever it is made, so a mod's build can pin it (openrac-mods does:
+`sdk.lock`). To add a call to the table or see how versions are picked,
+follow [MOD_API.md](https://github.com/OpenRAC/OpenRAC/blob/master/docs/port/MOD_API.md).
 
 ```sh
 unzip openrac-mod-sdk-1.0.0.zip

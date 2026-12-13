@@ -2,8 +2,10 @@
 # port/tools/hostgen/release_rac1.py (release_carry.json says how each rests); do not edit.
 func_001E97C8	func_001E9B48
 func_001E9800	func_001E9B80
+func_001E99D8	func_001E9D58
 func_001E9E70	func_001EA320
 func_001E9E70__game	func_001EA320__game
+func_001EBB48	func_001EC0E8
 func_001EC210	func_001EC770
 func_001EC270	func_001EC7D0
 func_001EFD70	func_001F02D0
@@ -15,6 +17,7 @@ func_001F3D78	func_001F42D8
 func_001F4630	func_001F4B90
 func_001F4630__game	func_001F4B90__game
 func_001F4868	func_001F4DC8
+func_001F4868__game	func_001F4DC8__game
 func_001F49B0	func_001F4F10
 func_001F4A00	func_001F4F60
 func_001F4A78	func_001F4FD8
@@ -23,6 +26,8 @@ func_001F4B68	func_001F50C8
 func_001F4BB8	func_001F5118
 func_001F4E08	func_001F5368
 func_001F4E08__game	func_001F5368__game
+func_001F4F90	func_001F54F0
+func_001F4F90__game	func_001F54F0__game
 func_001F5148	func_001F56A8
 func_001F5148__game	func_001F56A8__game
 func_001F5368	func_001F58C8
@@ -66,11 +71,18 @@ func_001FB608	func_001FC730
 func_001FB608__game	func_001FC730__game
 func_001FB848	func_001FC970
 func_001FB848__game	func_001FC970__game
+func_001FB8A8	func_001FC9D0
+func_001FB8A8__game	func_001FC9D0__game
 func_001FB908	func_001FCA30
+func_001FB908__game	func_001FCA30__game
 func_001FD3E8	func_001FE568
 func_001FD3E8__hooked	func_001FE568__hooked
 func_001FE540	func_001FF6C0
 func_001FE540__hooked	func_001FF6C0__hooked
+func_001FE588	func_001FF708
+func_001FE588__game	func_001FF708__game
+func_001FE6C0	func_001FF840
+func_001FE6C0__game	func_001FF840__game
 func_001FFFB8	func_00201138
 func_001FFFB8__game	func_00201138__game
 func_00200198	func_00201318
@@ -95,6 +107,9 @@ func_00204FC0	func_00205EE8
 func_00204FC0__game	func_00205EE8__game
 func_00205270	func_00206198
 func_00205270__game	func_00206198__game
+func_00205660	func_00206588
+func_00205C08	func_00206B30
+func_00205C08__game	func_00206B30__game
 func_00209BB8	func_0020AAE0
 func_00209BB8__game	func_0020AAE0__game
 func_00209CE8	func_0020AC10
@@ -104,6 +119,7 @@ func_00209DC0__hooked	func_0020ACE8__hooked
 func_0020BA00	func_0020C928
 func_0020BFC8	func_0020CEF0
 func_0020C268	func_0020D190
+func_0020C2F8	func_0020D220
 func_0020C468	func_0020D390
 func_0020CC88	func_0020DBB0
 func_0020D348	func_0020E230
@@ -152,6 +168,8 @@ func_0021A610	func_0021B4F8
 func_0021A610__game	func_0021B4F8__game
 func_0021BB90	func_0021CA48
 func_0021BB90__game	func_0021CA48__game
+func_002209A0	func_002217B8
+func_002209A0__game	func_002217B8__game
 func_00222848	func_00223638
 func_00222848__game	func_00223638__game
 func_00224C30	func_002259C0
@@ -186,6 +204,7 @@ func_0022ED80	func_0022FAE8
 func_0022F4A0	func_00230208
 func_00230A90	func_002317F8
 func_00230A90__game	func_002317F8__game
+func_00233308	func_00234050
 func_00234620	func_00235348
 func_002347F0	func_00235518
 func_002348E8	func_00235610
@@ -195,6 +214,7 @@ func_00234948__game	func_00235670__game
 func_002349B8	func_002356E0
 func_00234AC8	func_002357F0
 func_00234C98	func_002359C0
+func_00234F40	func_00235C68
 func_00235118	func_00235E40
 func_002352C8	func_00235FF0
 func_00235EF0	func_00236C18
@@ -376,6 +396,8 @@ func_L05_0031AAA8	func_L05_0031B658
 func_L06_00235E08	func_L06_00236D30
 func_L06_00235E08__hooked	func_L06_00236D30__hooked
 func_L06_00300AB0	func_L06_003015E8
+func_L06_0030D3E8	func_L06_0030DEF0
+func_L06_0030D3E8__game	func_L06_0030DEF0__game
 func_L07_002F9438	func_L07_002F9FF0
 func_L07_0030D8E8	func_L07_0030E4A0
 func_L07_0030D8E8__hooked	func_L07_0030E4A0__hooked
@@ -391,6 +413,8 @@ func_L11_0030BCD8__game	func_L11_0030C888__game
 func_L11_0030F4F8	func_L11_003100A8
 func_L11_0030F4F8__hooked	func_L11_003100A8__hooked
 func_L11_0030FB58	func_L11_00310708
+func_L11_00313218	func_L11_00313DC8
+func_L11_00313218__game	func_L11_00313DC8__game
 func_L12_002407C0	func_L12_002417E8
 func_L12_002407C0__hooked	func_L12_002417E8__hooked
 func_L12_002677B4	func_L12_002687CC
@@ -410,6 +434,10 @@ func_L16_0021EA88	func_L16_0021FAB0
 func_L16_0021EA88__hooked	func_L16_0021FAB0__hooked
 func_L17_0021ED38	func_L17_0021FCE0
 func_L17_0021ED38__hooked	func_L17_0021FCE0__hooked
+func_L17_002EBF08	func_L17_002ECAC0
+func_L17_002EBF08__game	func_L17_002ECAC0__game
+func_L17_002ED498	func_L17_002EE050
+func_L17_002ED498__game	func_L17_002EE050__game
 func_L17_002F1FE0	func_L17_002F2B98
 func_L17_002F1FE0__game	func_L17_002F2B98__game
 func_L17_002F2458	func_L17_002F3010

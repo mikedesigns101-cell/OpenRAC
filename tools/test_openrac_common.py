@@ -28,7 +28,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from openrac_common import digest, files, games, iso9660, paths, proc, tables
+from openrac_common import background, digest, files, games, iso9660, paths, proc, tables
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -320,6 +320,18 @@ class GamesTests(TempDir):
     def test_every_version_in_game_order(self):
         self.assertEqual([(g["id"], name) for g, name, _v in games.versions(self.dir)],
                          [("rac8", "pal"), ("rac8", "ntsc"), ("rac9", "ntsc")])
+
+    def test_shipped_lists_the_versions_a_system_carries(self):
+        eight, nine = json.loads(json.dumps(RAC8)), json.loads(json.dumps(RAC9))
+        eight["versions"]["ntsc"]["ship"] = ["windows", "linux"]
+        nine["versions"]["ntsc"]["ship"] = ["windows", "android"]
+        for game in (eight, nine):
+            self.write(f"games/{game['id']}/game.json", json.dumps(game))
+        self.assertEqual(games.shipped("windows", self.dir), ["rac8-ntsc", "rac9-ntsc"])
+        self.assertEqual(games.shipped("android", self.dir), ["rac9-ntsc"])
+        self.assertEqual(games.shipped(None, self.dir), ["rac8-ntsc", "rac9-ntsc"])
+        with self.assertRaises(ValueError):
+            games.shipped("ios", self.dir)
 
     def test_version_dir_takes_dir_or_the_default(self):
         self.assertEqual(games.version_dir(RAC8, "pal"), "games/rac8")
@@ -780,6 +792,79 @@ class IsoTests(TempDir):
             with self.subTest(read=read.__name__), self.assertRaises(iso9660.IsoError) as caught:
                 read(cut)
             self.assertEqual(caught.exception.detail, "a directory record is cut short")
+
+    def test_a_record_running_past_the_directory_is_refused(self):
+        # End the root after the third record's fixed fields (34 bytes) but before its full length.
+        image = bytearray(self.image.read_bytes())
+        root_lba = struct.unpack_from("<I", image, 16 * SECTOR + 156 + 2)[0]
+        third = root_lba * SECTOR + 2 * 34
+        self.assertGreater(image[third], iso9660.RECORD_NAME + 1)
+        struct.pack_into("<I", image, 16 * SECTOR + 156 + 10, 2 * 34 + iso9660.RECORD_NAME + 1)
+        cut = self.write("past_dir.iso", bytes(image))
+        with self.assertRaises(iso9660.IsoError) as caught:
+            iso9660.files(cut)
+        self.assertEqual(caught.exception.detail, "a directory record is cut short")
+
+    def test_a_record_shorter_than_its_header_is_refused(self):
+        image = bytearray(self.image.read_bytes())
+        root_lba = struct.unpack_from("<I", image, 16 * SECTOR + 156 + 2)[0]
+        image[root_lba * SECTOR + 2 * 34] = 10
+        short = self.write("short_rec.iso", bytes(image))
+        with self.assertRaises(iso9660.IsoError) as caught:
+            iso9660.files(short)
+        self.assertEqual(caught.exception.detail, "a directory record is cut short")
+
+    def test_a_record_whose_name_runs_past_its_length_is_refused(self):
+        image = bytearray(self.image.read_bytes())
+        root_lba = struct.unpack_from("<I", image, 16 * SECTOR + 156 + 2)[0]
+        third = root_lba * SECTOR + 2 * 34
+        image[third + iso9660.RECORD_NAME_LENGTH] = image[third]
+        bad_name = self.write("bad_name.iso", bytes(image))
+        with self.assertRaises(iso9660.IsoError) as caught:
+            iso9660.files(bad_name)
+        self.assertEqual(caught.exception.detail, "a directory record is cut short")
+
+
+class BackgroundTests(unittest.TestCase):
+    """lower_priority never touches the test runner's own priority: both system calls are mocked
+    (WinDLL created where ctypes has none), and each test names the platform it takes."""
+
+    def lower(self, platform: str, wanted: str | None) -> tuple[bool, mock.Mock, mock.Mock]:
+        env = {k: v for k, v in os.environ.items() if k != "OPENRAC_PRIORITY"}
+        if wanted is not None:
+            env["OPENRAC_PRIORITY"] = wanted
+        with mock.patch.dict(os.environ, env, clear=True), \
+                mock.patch.object(background.sys, "platform", platform), \
+                mock.patch("ctypes.WinDLL", create=True) as windll, \
+                mock.patch.object(background.os, "nice", create=True) as nice:
+            windll.return_value.SetPriorityClass.return_value = 1
+            return background.lower_priority(), windll, nice
+
+    def test_lowers_by_default(self):
+        lowered, windll, _ = self.lower("win32", None)
+        self.assertTrue(lowered)
+        set_class = windll.return_value.SetPriorityClass
+        set_class.assert_called_once()
+        self.assertEqual(set_class.call_args.args[1], 0x00004000)  # BELOW_NORMAL_PRIORITY_CLASS
+        lowered, _, nice = self.lower("linux", None)
+        self.assertTrue(lowered)
+        nice.assert_called_once_with(10)
+
+    def test_normal_keeps_the_priority(self):
+        for platform in ("win32", "linux"):
+            for wanted in ("normal", " Normal ", "NORMAL"):
+                with self.subTest(platform=platform, wanted=wanted):
+                    lowered, windll, nice = self.lower(platform, wanted)
+                    self.assertFalse(lowered)
+                    windll.assert_not_called()
+                    nice.assert_not_called()
+
+    def test_other_values_still_lower(self):
+        for wanted in ("", "high", "0", "below"):
+            with self.subTest(wanted=wanted):
+                lowered, _, nice = self.lower("linux", wanted)
+                self.assertTrue(lowered)
+                nice.assert_called_once_with(10)
 
 
 if __name__ == "__main__":

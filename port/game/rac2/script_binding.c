@@ -783,7 +783,7 @@ static const openrac_script_point k_points[70] = {
     {"rac2.moby.item_reward_trigger.update", "void(u32)", 1, k_S22_kinds, k_S22_names, OPENRAC_SV_VOID, k_Moby_ItemRewardTrigger_Update_links, k_Moby_ItemRewardTrigger_Update_thunks, S22_call},
 };
 
-static const openrac_script_alias k_aliases[288] = {
+static const openrac_script_alias k_aliases[289] = {
     {"Arena_Prize", "rac2.arena.prize"},
     {"ArmorVendor_BuildList", "rac2.armor_vendor.build_list"},
     {"ArmorVendor_Buy", "rac2.armor_vendor.buy"},
@@ -993,6 +993,7 @@ static const openrac_script_alias k_aliases[288] = {
     {"func_L00_00373D40", "rac2.armor_vendor.buy"},
     {"func_L00_00375068", "rac2.armor_vendor.buy"},
     {"func_L00_00376810", "rac2.armor_vendor.buy"},
+    {"func_L00_00376D40", "rac2.vendor.draw_list"},
     {"func_L00_00424F98", "rac2.camera.follow.read_stick"},
     {"func_L00_004264A8", "rac2.camera.follow.read_stick"},
     {"func_L00_0042A488", "rac2.camera.follow.read_stick"},
@@ -1081,7 +1082,7 @@ static const openrac_script_field k_fields[1] = {
 
 static const openrac_script_binding k_binding = {
     "rac2", 3, k_discs, 70, k_points, 0, k_fields, NULL,
-    288, k_aliases,
+    289, k_aliases,
 };
 
 const openrac_script_binding* openrac_game_script_binding(void) {
