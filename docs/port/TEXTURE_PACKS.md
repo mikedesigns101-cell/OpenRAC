@@ -171,7 +171,10 @@ texels a side and 4096 x 4096 in all. BC1-BC7, ASTC and ETC2 files are refused
 because only some GPUs read them.
 
 **SVG.** The game draws it at four times the texture's size (at most 4096 a
-side). Give it the texture's shape (the same `viewBox` ratio). Shapes, fills,
+side). Texels it leaves clear take the colour of the nearest drawn texel, so
+its edges blend without a dark fringe. Like any picture bigger than its
+texture, it gets mip levels, so it stays smooth where the game draws it
+smaller. Give it the texture's shape (the same `viewBox` ratio). Shapes, fills,
 strokes, gradients, blur, masks, text and pictures kept inside the file (PNG
 or JPEG, as Inkscape embeds them) are drawn. Hidden objects are not. Mesh
 gradients are not drawn: turn that
@@ -270,11 +273,15 @@ Old 8-bit names with the source rectangle (`-r<hex>`) are crops. Crops are
 placed back in the interface atlas, so a crop changes only its rectangle.
 OpenRAC loads PNG and DDS replacements (DXT1, DXT3, DXT5, and 32-bit RGB/RGBA).
 A picture the cache lacks is read on another thread, and the original shows until it is
-ready (setting `pcsx2_pack_background`, on by default). The cache gets the device's memory
-less 3 GB on Android (4 GB on desktop), at most half of it and at least 256 MB (512 MB on
-desktop). `pcsx2_pack_precache` fills it at the start, smallest files first. Both switches
-are also in the Developer tab. When the cache is full the log says so once: a DDS (DXT) pack
-takes 4 to 8 times less memory than PNG.
+ready (setting `pcsx2_pack_background`, on by default). The game remembers the pictures that
+showed while playing (HUD, menus, effects) in its cache folder, and reads them ahead at the
+next start, up to 1 GB (512 MB on Android), so they show at once. A frame sends up to 16 MB
+of new pictures to the GPU (4 MB on Android), or one bigger picture alone; the rest follow
+in the next frames. The cache gets the device's memory less 3 GB on Android (4 GB on
+desktop), at most half of it and at least 256 MB (512 MB on desktop). `pcsx2_pack_precache`
+fills it at the start, smallest files first. Both switches are also in the Developer tab.
+When the cache is full the log says so once: a DDS (DXT) pack takes 4 to 8 times less memory
+than PNG.
 Regular OpenRAC texture packs take priority. Mip level files (`-mip1`) are
 not needed: the game makes its own. A region that reaches past the texture's
 edge, depth formats, and movie frames keep the original textures. Some older level exports lost raw palette alpha values above

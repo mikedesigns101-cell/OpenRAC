@@ -118,8 +118,12 @@ class Translate(unittest.TestCase):
                 (tmp / name).write_text(text)
             (tmp / "hostgen.json").write_text(json.dumps(cfg))
             out = tmp / "gen"
-            rc = hostgen.main(["--game", str(tmp / "hostgen.json"), "--source", str(src), "--out", str(out),
-                               "--jobs", "2", "--quiet", *(hostgen_args or [])])
+            # Each fixture represents a fresh hostgen process. An index id used
+            # as a cache key can be reused once the preceding fixture is gone.
+            import asmc
+            with mock.patch.object(asmc.Translator, "_inline_cache", {}):
+                rc = hostgen.main(["--game", str(tmp / "hostgen.json"), "--source", str(src), "--out", str(out),
+                                   "--jobs", "2", "--quiet", *(hostgen_args or [])])
             self.assertEqual(rc, 0)
             report = json.loads((out / "report.json").read_text())
             self.last_report = report
@@ -5256,6 +5260,38 @@ class FromAssembly(unittest.TestCase):
         self.assertEqual(out, ["0.000", "0.000", "0.000", "1.000", "1.000", "2.000", "0.000", "0.000",
                                "4660", "259", "0.000", "0.000", "0.000", "1.000", "1.000", "4660"])
 
+    def test_zero_register_is_64_bits_wide(self):
+        # $zero read by a 64-bit shift: qmtc2 $0 clears all four lanes (its y and w come from
+        # `$zero >> 32`), and dsll32/dsrl32 of $zero give 0. A bare int 0 shifted by 32 is
+        # undefined in C, and clang kept the lanes' old values.
+        out = self.run_asm("""
+            extern float D_00300000[4];
+            extern int D_00300100[2];
+            INCLUDE_ASM("asm", func_00100000);
+            extern void func_00100000(float *v, int *w);
+            int test_main(void) {
+                int i;
+                for (i = 0; i < 4; i++) D_00300000[i] = (float)(i + 5);
+                func_00100000(D_00300000, D_00300100);
+                for (i = 0; i < 4; i++) test_print_float(D_00300000[i]);
+                test_print(D_00300100[0]);
+                test_print(D_00300100[1]);
+                return 0;
+            }
+        """, {"func_00100000": (0x00100000, """
+                lqc2 $vf7, 0($4)       # (5, 6, 7, 8)
+                qmtc2 $0, $vf7
+                sqc2 $vf7, 0($4)
+                addiu $2, $0, -1
+                dsll32 $2, $0, 3
+                sw $2, 0($5)
+                addiu $3, $0, -1
+                dsrl32 $3, $0, 0
+                jr $31
+                sw $3, 4($5)
+            """)}, symbols={})
+        self.assertEqual(out, ["0.000"] * 4 + ["0", "0"])
+
     def test_vu0_flags_and_clipping(self):
         # MAC and STATUS after a macro subtraction, read with CFC2 as the collision code does; the
         # clip flag of two VCLIPw; the invalid flag of 0 / 0 (item 9).
@@ -5291,6 +5327,60 @@ class FromAssembly(unittest.TestCase):
                 sw $7, 12($5)
             """)}, symbols={})
         self.assertEqual([int(x) for x in out], [0x4A, 0xC3, 9 << 6, 0xC3 | 0x10 | 0x400])
+
+    def test_a_callback_named_only_in_a_host_comment_keeps_its_argument_in_the_disc_interface(self):
+        # As for the Veldin HUD, the code address is called through a table.
+        name = "func_00100000"
+        code = assembler.assemble(name, 0x00100000, "jr $31\naddiu $2, $4, 1\n", None, None)
+        with tempfile.TemporaryDirectory() as tmp:
+            interface = Path(tmp) / "interface.json"
+            result = self.run_program({"a.c": """
+                INCLUDE_ASM("asm", func_00100000);
+                int test_main(void) {
+                    int (*f)(int) = (int (*)(int))0x00100000;
+                    test_print(f(41));
+                    return 0;
+                }
+            """}, config={"asm": {**ASM_CONFIG["asm"], "forward_unprototyped": True}},
+                extra_files={"game/asm/func_00100000.s": code, "host/hud.c": "/* drawn by func_00100000 */\n"},
+                hostgen_args=["--asm-interface-out", str(interface)])
+            self.assertEqual(result, ["42"])
+            sig = json.loads(interface.read_text())["functions"][name]["sig"]
+            self.assertTrue(sig["pr"])
+            self.assertEqual(len(sig["ps"]), 1)
+
+    def test_a_wrapped_translation_forwards_its_six_arguments_in_the_disc_interface(self):
+        # RAC3 SendImage is declared without a prototype in the decompilation.
+        # Its wrapper calls __game directly. The disc library still needs a0..t1.
+        import asmext
+        from program import Function
+        name = "func_00100000"
+        code = assembler.assemble(name, 0x00100000, "jr $31\naddu $2, $4, $9\n", None, None)
+        wrapper = """
+            int func_00100000__game(int, int, int, int, int, int);
+            int func_00100000(int a, int b, int c, int d, int e, int f) {
+                return func_00100000__game(a, b, c, d, e, f);
+            }
+        """
+        with tempfile.TemporaryDirectory() as tmp:
+            interface = Path(tmp) / "interface.json"
+            result = self.run_program({"a.c": """
+                INCLUDE_ASM("asm", func_00100000);
+                extern int func_00100000();
+                int test_main(void) {
+                    test_print(func_00100000(23, 0, 0, 0, 0, 19));
+                    return 0;
+                }
+            """}, config={"asm": {**ASM_CONFIG["asm"], "forward_unprototyped": True},
+                          "libraries": "libraries.tsv"}, host_c=wrapper,
+                extra_files={"game/asm/func_00100000.s": code, "host/image.c": wrapper,
+                             "libraries.tsv": "func_00100000\tdraw\tSendImage\twrap\ttest\tint (int, int, int, int, int, int)\n"},
+                hostgen_args=["--asm-interface-out", str(interface)])
+            self.assertEqual(result, ["42"])
+            sig = asmext.sig_of(asmext.read(interface)["functions"][name]["sig"])
+            thunk = asmext.trampoline(Function(name, sig, None, asm=True), wrapped=True)
+            self.assertIn("func_00100000__game(int a0, int a1, int a2, int a3, int a4, int a5)", thunk)
+            self.assertIn(")(a0, a1, a2, a3, a4, a5);", thunk)
 
     def test_declared_nowhere_gets_its_parameters_from_its_registers(self):
         # Called only through its code address; the C calls it as (int, int).
@@ -5930,6 +6020,18 @@ class StaleExports(unittest.TestCase):
 
 class PartSlots(unittest.TestCase):
     """The program fills its slots by name from the part, through one function (asmext.py)."""
+
+    def test_only_c_references_pin_the_assembly_signature(self):
+        import asmc
+        # Veldin's HUD describes this callback in a comment. Its assembly
+        # reads a0, so the installer must not pin it to an empty declaration.
+        host = ('/* HUD\n * from func_L01_004CCE80 */\n'
+                'log("a // string"); func_00100000(p); // func_00100010\n'
+                'log("func_L01_004CCE80");\n')
+        self.assertFalse(asmc.host_names(host, "func_L01_004CCE80"))
+        self.assertFalse(asmc.host_names(host, "func_00100010"))
+        self.assertTrue(asmc.host_names(host, "func_00100000"))
+        self.assertTrue(asmc.host_names(host + "f = &func_L01_004CCE80;", "func_L01_004CCE80"))
 
     def test_the_wide_table_is_read_from_beside_the_configuration(self):
         # hostgen's load_config and asmdev.py, from a checkout or a kit.

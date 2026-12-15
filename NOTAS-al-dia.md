@@ -1,3 +1,15 @@
+# Puesta al día hasta #1309 (15-12)
+
+Merge de `origin/develop` (74ba0b196, #1309) sobre c3322f187. Los miembros de la tabla de mods y
+`sdk/include` no cambian (sigue la 1.144). Conflictos resueltos:
+
+- `frame_pacing.h`: los includes de los dos.
+- `movie.cpp`: el comentario de los dos; `movie_over` espera además los fotogramas en cola
+  (`OPENRAC_MOVIE_AUDIO_MS`), porque el #1298 acaba la película según lo oído.
+- `enemy_copies.c`: nuestra lógica con el nombre nuevo del oficial (`UID_COUNT`).
+- `level_renderer.h`: `XrayDraw` y `SkyShells`.
+- `games/rac3/decomp` pasa a cdabd77b (el oficial lo lleva ahora en git.openrac.dev).
+
 # Port al día con el OpenRAC oficial (13-12)
 
 Rama `commando/al-dia` (sale de `commando/oficial-traer`). Merge (no rebase) de `origin/develop`

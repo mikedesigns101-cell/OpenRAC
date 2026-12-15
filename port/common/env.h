@@ -231,6 +231,7 @@ enum class Var : std::uint16_t {
     ShotFrom,
     ShowMissing,
     SkipScenes,
+    SkySpriteOrderOff,
     SlowFrame,
     SoftwareGl,
     SoftFaults,

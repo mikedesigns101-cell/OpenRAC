@@ -12,6 +12,7 @@
   import Toasts from "$components/Toasts.svelte";
   import UpdateModal from "$components/UpdateModal.svelte";
   import WaveBackdrop from "$components/WaveBackdrop.svelte";
+  import WindowControls from "$components/WindowControls.svelte";
   import { errorText, onAndroid } from "$lib/api";
   import {
     app,
@@ -34,6 +35,7 @@
   import { applyPalette } from "$lib/palettes";
   import { shelfWave } from "$lib/shelfWave.svelte";
   import { applyAccent } from "$lib/themes";
+  import { barContextMenu, barPointerDown } from "$lib/titleBar.svelte";
 
   import Game from "./pages/Game.svelte";
   import Library from "./pages/Library.svelte";
@@ -174,20 +176,18 @@
     // ?page=tasks (and ?version=rac1/pal) open a page directly: handy for screenshots.
     // ?page=develop opens Develop on ?version, or on ?develop=checkout|console.
     const params = new URLSearchParams(location.search);
+    const version = params.get("version");
+    const page = params.get("page") as Page | null;
+
+    // The game and the page now, before start() reads the settings (it keeps a game already
+    // named). Set once the start was over, they undid a disc picked or a page opened meanwhile.
+    if (version) app.version = version;
+    if (page && page !== "develop") app.page = page;
+    else if (version && !page) app.page = "game";
 
     void start()
       .then(() => {
-        const version = params.get("version");
-
-        if (version) {
-          app.version = version;
-          app.page = "game";
-        }
-
-        const page = params.get("page") as Page | null;
-
         if (page === "develop") openDevelop(params.get("develop") ?? version ?? undefined);
-        else if (page) app.page = page;
         // ?update&modal=update: the update window open on the preview's update (mock.ts).
         if (params.get("modal") === "update") app.showUpdateModal = true;
         // The installed mods are looked at once a day, where they came from a link: what is found
@@ -225,6 +225,15 @@
 </script>
 
 {#if !app.config}
+  <!-- Before the header: the launcher's title bar alone, so the window still moves and closes. -->
+  <div
+    class="bare-bar"
+    role="presentation"
+    onpointerdown={barPointerDown}
+    oncontextmenu={barContextMenu}
+  >
+    <WindowControls side="start" /><span class="fill"></span><WindowControls side="end" />
+  </div>
   <div class="loading">
     {#if app.startError}
       <p>The launcher could not start: {app.startError}</p>
@@ -276,6 +285,23 @@
 <DeepLinkInstall />
 
 <style>
+  .bare-bar {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 20;
+    display: flex;
+    align-items: center;
+    height: var(--nav-top);
+    padding: 0 18px;
+  }
+
+  .bare-bar .fill {
+    flex: 1;
+    align-self: stretch;
+  }
+
   .loading {
     height: 100%;
     display: grid;
@@ -313,10 +339,11 @@
     transition: --glow 900ms cubic-bezier(0.22, 1, 0.36, 1);
   }
 
-  /* A desktop's header lies over the window's top (Header.svelte); the page starts below it and
-     scrolls there, so nothing of the page ever passes under the header. */
+  /* A desktop's header lies over the page (Header.svelte): the page starts at the window's top and
+     scrolls under it, its first line kept below it. A tab with a list takes the room back for its
+     two columns (SideFrame.svelte). */
   :global(html:not([data-platform="android"])) main {
-    margin-top: var(--nav-top);
+    padding-top: var(--nav-top);
   }
 
   /* Android: the navigation rail beside the page, or its bar under it on a narrow window

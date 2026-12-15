@@ -10,6 +10,7 @@ use std::time::Duration;
 
 mod android;
 mod mod_tool;
+mod title_bar;
 
 use openrac_launcher_core::actions::{Platform, Scope};
 use openrac_launcher_core::config::{self, Config};
@@ -34,7 +35,7 @@ use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State};
 use tauri_plugin_opener::OpenerExt;
 
-struct AppState {
+pub(crate) struct AppState {
     config: Mutex<Config>,
     config_file: Option<PathBuf>,
     jobs: Jobs,
@@ -56,6 +57,8 @@ struct DiscordState {
 #[serde(rename_all = "camelCase")]
 struct AppInfo {
     version: String,
+    /// A build of a branch: its commit's short hash (LAUNCHER_COMMIT).
+    commit: Option<String>,
     platform: Platform,
     /// Where launcher.json is.
     config_file: Option<PathBuf>,
@@ -83,6 +86,9 @@ struct UpdateChannels {
 
 /// A build of a branch: `dev.<run>`, which its updates are compared with (update::effective_version).
 const LAUNCHER_BUILD: Option<&str> = option_env!("OPENRAC_LAUNCHER_BUILD");
+
+/// A build of a branch: its commit's short hash, shown in place of the build number.
+const LAUNCHER_COMMIT: Option<&str> = option_env!("OPENRAC_LAUNCHER_COMMIT");
 
 /// The version updates are compared with, and the one shown.
 fn launcher_version<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> String {
@@ -130,6 +136,7 @@ fn app_info(app: AppHandle, state: State<'_, AppState>) -> AppInfo {
     let updates = update_source(&app);
     AppInfo {
         version: launcher_version(&app),
+        commit: LAUNCHER_COMMIT.map(str::trim).filter(|c| !c.is_empty()).map(str::to_string),
         platform: Platform::current(),
         config_file: state.config_file.clone(),
         standalone: state
@@ -156,6 +163,15 @@ fn update_check_error(error: tauri_plugin_updater::Error) -> String {
         Error::TargetNotFound(_) | Error::TargetsNotFound(_) => NO_BUILD_FOR_PLATFORM.into(),
         other => other.to_string(),
     }
+}
+
+/// Check the copy the installer replaces, even if the game uses a different folder.
+#[tauri::command]
+async fn launcher_python_busy(state: State<'_, AppState>) -> Result<bool, String> {
+    let Some(root) = state.bundled.clone() else { return Ok(false) };
+    tauri::async_runtime::spawn_blocking(move || openrac_launcher_core::update::bundled_python_busy(&root))
+        .await
+        .map_err(|e| e.to_string())
 }
 
 /// A newer launcher on the player's channel, or None: Tauri's updater asked at that channel's
@@ -228,6 +244,7 @@ static SHORTCUT_PLAYS: AtomicUsize = AtomicUsize::new(0);
 static MOD_UPDATES: Mutex<()> = Mutex::new(());
 /// How long a `--play --update-mods` start waits for the mod list before it plays without updates:
 /// the Play button's wait (`BEFORE_PLAY_MS`, src/lib/modAutoUpdate.svelte.ts).
+#[cfg(desktop)]
 const BEFORE_PLAY: Duration = Duration::from_secs(20);
 
 /// The page saw the player's first click, before it is drawn.
@@ -569,6 +586,21 @@ async fn enhanced_set_enabled(
         .map_err(|e| e.to_string())??;
     launcher_log::line(&format!("{game}/{version}: enhanced graphics {}", if enabled { "on" } else { "off" }));
     enhanced_view(state, game, version).await
+}
+
+/// OpenGL was picked: HDR is turned off in every game, as HDR would start it with Vulkan (core
+/// hdr.rs). Returns the games' settings files it changed, such as `rac1-ntsc`.
+#[tauri::command]
+async fn hdr_off_for_opengl() -> Result<Vec<String>, String> {
+    let home = openrac_launcher_core::saves::data_home();
+    let changed = tauri::async_runtime::spawn_blocking(move || openrac_launcher_core::hdr::turn_off_everywhere(&home))
+        .await
+        .map_err(|e| e.to_string())??;
+    // Said in the log only when a game had HDR on.
+    if !changed.is_empty() {
+        launcher_log::line(&format!("OpenGL picked: HDR off in {}", changed.join(", ")));
+    }
+    Ok(changed)
 }
 
 /// The Mods tab's built-in Keyboard and mouse entry for a version (core keyboard_mouse.rs), or None
@@ -3417,6 +3449,9 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             app_info,
             relaunch_app,
+            title_bar::title_bar_view,
+            title_bar::title_bar_apply,
+            title_bar::window_control,
             webview_clicked,
             webview_drew,
             get_config,
@@ -3484,6 +3519,7 @@ pub fn run() {
             multiplayer_server_test,
             enhanced_view,
             enhanced_set_enabled,
+            hdr_off_for_opengl,
             texture_packs_view,
             interface_runs_view,
             texture_packs_set,
@@ -3572,6 +3608,7 @@ pub fn run() {
             android::background_status,
             android::tools_ready,
             launcher_update_check,
+            launcher_python_busy,
             android::update_check,
             android::update_install,
             android::game_status,
@@ -3657,6 +3694,10 @@ fn with_plugins(builder: tauri::Builder<tauri::Wry>) -> tauri::Builder<tauri::Wr
 /// OpenRAC it carries, the folder and Python it works with, Discord, its log; then the state every
 /// command shares ([`AppState`]).
 fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
+    let config_file = app.path().app_config_dir().ok().map(|dir| dir.join("launcher.json"));
+    let mut config = config_file.as_deref().map(config::load).unwrap_or_default();
+    // The window opens here, not by itself (tauri.conf.json), with the title bar the settings ask for.
+    title_bar::open_main_window(app, config.title_bar)?;
     set_up_desktop(app);
     // A start for one game (`--play`, a shortcut) keeps the window away until it fails to start.
     #[cfg(desktop)]
@@ -3670,8 +3711,6 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
             let _ = window.hide();
         }
     }
-    let config_file = app.path().app_config_dir().ok().map(|dir| dir.join("launcher.json"));
-    let mut config = config_file.as_deref().map(config::load).unwrap_or_default();
     config.progress_cache = progress_cache(config_file.as_deref());
     // Settings, "Save folder": where the save manager reads the cards, as Play gives the game.
     openrac_launcher_core::saves::set_card_root(config.save_dir.clone());

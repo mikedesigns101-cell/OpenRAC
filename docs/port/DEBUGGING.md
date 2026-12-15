@@ -637,6 +637,7 @@ These variables are read by `openrac-<game>` at run time. Unless said otherwise,
 | `OPENRAC_SHADOW_ATLAS_OFF` | any (set; unset for default) | Uses separate shadow targets instead of the indexed-viewport atlas; retains batching across layers. | `port/scene/level_shadows.cpp` |
 | `OPENRAC_OPAQUE_COLOUR_BATCH_OFF` | any (set; unset for default) | Restores opaque colour in per-layer order. The default Vulkan material path groups solid and alpha-capable opaque colour across enabled layers when reusing the world depth prepass. | `port/scene/level_renderer.cpp` |
 | `OPENRAC_OPAQUE_EFFECTS_OFF` | any (set; unset for default) | Draws opaque effects in their original passes. | `port/game/common/frontend/scene_frame.cpp` |
+| `OPENRAC_SKY_SPRITE_ORDER_OFF` | any (set; unset for default) | Draws the sky's sprites (stars) with the world's effects, over every sky shell, as before. By default they go between the shells in the game's order, so the planets drawn after them cover them. | `port/game/common/frontend/world.cpp` |
 | `OPENRAC_OPAQUE_SPECIALISE_OFF` | any (set; unset for default) | Restores the combined opaque and general static translucent shaders. The specialised Vulkan material path separates static solid, static cutout, opaque moby and static translucent programs, retaining layer-uniform skinning and probe controls. | `port/scene/level_renderer.cpp` |
 | `OPENRAC_PROBE_FAST_OFF` | any (set; unset for default) | Enhanced: the blended static passes (glass, water, foliage) read full probe light again. By default they read one probe volume without the depth test of each probe and filter shadows with four taps, which is much cheaper where they cover the screen several times. Same as `OPENRAC_RENDER_OPT_OFF=probe-fast-blended`. | `port/scene/level_renderer.cpp` |
 | `OPENRAC_SHADOW_LAYER_REFERENCE` | any (set; unset for default) | Uses per-layer shadow buckets and separate targets. Detailed sun timing also uses separate targets. | `port/scene/level_shadows.cpp`, `port/scene/shadow_casters.cpp` |
@@ -795,69 +796,21 @@ and resource lifetime, see [GPU rendering](RAC1_GPU_DRIVEN.md).
 
 ## Freecam
 
-Open **Developer > Freecam**, or the **Freecam** section under **Renderer** in F3,
-and select **Enable Freecam**. **Free look** is the default mode: renderer culling,
-PVS, scenery draw distances and sun cascades follow the free camera.
-Outside the baked PVS grid, Free Look uses frustum culling without reusing
-the gameplay camera's last visibility mask.
+The free camera is photo mode's (Game tab, [PHOTO_MODE.md](PHOTO_MODE.md)). For a live view set
+Scene > Time to **Live**. In developer mode, L3+R3 starts it, and the Camera tab has **Culling**.
 
-Use W/S to move along the view direction, A/D to strafe, E up, Q down, and Shift
-for four times the selected speed. Ctrl reduces speed to one-quarter and takes
-precedence over Shift. Hold Alt or right-click to look with the mouse:
-the cursor stays hidden while either is held.
-Alt does not open the menu while freecam is enabled. The game receives
-neutral controller input; F5 pauses gameplay while freecam still moves.
+**Culling** shows what the game's camera (or a shadow cascade) would draw while you fly aside.
+**Main camera** draws its frustum in yellow. Red, green, blue and purple are the shadow maps,
+nearest to farthest, when enhanced shadows are on. Cascade views skip the camera's PVS. Hidden
+edges are faint and do not write depth.
 
-A gamepad flies it too (any connected one, the built-in pad of a handheld
-included): the left stick moves along the view and strafes, the right stick
-looks, R2 rises and L2 sinks (both analog), R1 held is four times faster and L1
-held one-quarter, as Shift and Ctrl. A partly pushed stick flies slower. L3+R3
-pressed together turns freecam off; in developer mode (`OPENRAC_DEVELOPER=1`) it
-also turns it on, so a player's stray press never does. The chord's press is
-held back from the game until both are let go, so it does not open the map
-(R3) and closes the menu if L3 (its default button) opened it. R3 alone still
-reaches the game at once: press L3 first or both together, as an R3 a frame
-ahead opens the map. The gamepad moves the menu's rows instead while the menu or the Android drawer is open, where
-**Developer > Freecam** is offered too.
+While the free camera or its glide back is drawn, culling follows the drawn camera and the
+level's baked visibility (PVS) is skipped. The glide swings round Ratchet and keeps out of the
+level's walls (`collision.glb`). The free camera shows only what the game submitted: it cannot
+revive mobys or effects the game culled.
 
-**Culling inspection** is an alternative mode. Renderer visibility and sun cascades
-follow the live gameplay or cutscene camera while you fly aside to inspect the
-result. Choose **Inspect > Main camera** for the yellow camera frustum, or select
-one of the four shadow cascades. Red, green, blue and purple identify the actual
-shadow maps from nearest to farthest when enhanced shadows are active.
-The preview hides mesh instances outside the selected frustum, including blended
-and chrome passes. Cascade previews skip camera PVS so off-camera casters remain
-inspectable; they show frustum inclusion, not every shadow material or receiver rejection.
-Hidden edges are faint and neither overlay writes scene depth.
-These are shadow-map bounds, not the unbounded sun caster extrusion. Switching
-back to **Free look** makes culling follow the camera again.
-
-**Reset to game camera** reseeds the freecam. **Exit Freecam**
-restores ordinary camera behavior and the fly settings. Poses reset on level travel. These
-settings are not saved.
-
-Going back to the game's camera:
-
-| Row | What it does |
-| --- | --- |
-| **Return** | **Glide** (default) moves the view smoothly into the game's camera. **Jump** switches at once. |
-| **Return time** | Glide length: 0.5 to 5 s, default 3 s. |
-| **Face the hero** | Puts the freecam in front of Ratchet, looking at him. |
-| **Face distance**, **Face height** | Where Face the hero puts it: units in front of him (default 2.5) and above his feet (default 1). |
-
-The glide swings sideways round Ratchet and slows down at the end. It reads
-the level's walls from `collision.glb` and picks a path that does not cross
-them. A freecam left inside a wall still has to pass out through it. While the
-freecam or its glide is drawn, culling follows the drawn camera and the
-level's baked visibility (PVS) is skipped. Level travel, a reset or turning the
-freecam on again ends a glide.
-
-Freecam can show only geometry the game has submitted;
-it cannot revive inactive mobys or effects already culled by the game.
-
-While freecam is active, the F3 **Game** section shows the camera used for the
-rendered picture. **Copy freecam JSON** copies the position and forward vector
-for a review task's `camera` field.
+While it is on, the F3 **Game** section shows the drawn camera. **Copy freecam JSON** copies its
+position and forward vector for a review task's `camera` field.
 
 ## Meat Proxy Review
 

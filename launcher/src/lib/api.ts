@@ -128,6 +128,7 @@ import type { TextureFolder } from "./generated/TextureFolder";
 import type { TexturePackImportMode } from "./generated/TexturePackImportMode";
 import type { TexturePackPreview } from "./generated/TexturePackPreview";
 import type { TexturePackView } from "./generated/TexturePackView";
+import type { TitleBarView } from "./generated/TitleBarView";
 import type { Tool } from "./generated/Tool";
 import type { ToolFile } from "./generated/ToolFile";
 import type { ToolRoot } from "./generated/ToolRoot";
@@ -171,6 +172,8 @@ export type { ToolFile, ToolRoot };
 export type { ActionArea };
 
 export type { ActionKind };
+
+export type { TitleBarView };
 
 export type { ActionState };
 
@@ -316,6 +319,8 @@ export type { Hold, LastUpdate, Orphan, UpdateItem, UpdatePlan, UpdateRun };
 export interface AppInfo {
   capabilities?: Partial<Record<import("./capabilities").Capability, boolean>>;
   version: string;
+  /** A build of a branch: its commit's short hash, shown in place of the build number. */
+  commit: string | null;
   platform: Platform;
   /** Where launcher.json lives. */
   configFile: string | null;
@@ -377,6 +382,10 @@ export interface RunInputs {
  *  or data only (docs/port/MODS.md, section 11). */
 export type ModKind = PluginView["kind"];
 
+/** What the launcher's title bar asks the window to do. */
+export type WindowAction =
+  "minimize" | "maximize" | "close" | "drag" | "doubleClick" | "menu" | "snap";
+
 // ---- calls ------------------------------------------------------------------------
 
 async function call<T>(command: string, args?: Record<string, unknown>): Promise<T> {
@@ -401,6 +410,13 @@ async function callRaw<T>(
 
 export const api = {
   appInfo: () => call<AppInfo>("app_info"),
+  /** The window's title bar: the launcher's or the system's, and its buttons (titleBar.svelte.ts). */
+  titleBarView: () => call<TitleBarView>("title_bar_view"),
+  /** Puts the saved title bar on the window (Windows, Linux); macOS says it needs a restart. */
+  titleBarApply: () => call<TitleBarView>("title_bar_apply"),
+  /** A press on the launcher's title bar (src-tauri/src/title_bar.rs, window_control). */
+  windowControl: (action: WindowAction, at?: { x: number; y: number }) =>
+    call<null>("window_control", { action, x: at?.x, y: at?.y }),
   getConfig: () => call<Config>("get_config"),
   saveConfig: (config: Config) => call<Config>("save_config", { config }),
   detect: () => call<Detected>("detect"),
@@ -815,6 +831,8 @@ export const api = {
     call<{ driver?: GpuDriver }>("gpu_driver_import").then((r) => r.driver ?? null),
   gpuDriverSelect: (id: string | null) => call<null>("gpu_driver_select", { id }),
   gpuDriverRemove: (id: string) => call<null>("gpu_driver_remove", { id }),
+  /** OpenGL was picked: HDR off in every game's settings; the files it changed (rac1-ntsc). */
+  hdrOffForOpenGl: () => call<string[]>("hdr_off_for_opengl"),
   /** Android: what the game draws with from its next start. */
   gpuRendererSelect: (renderer: Renderer) => call<null>("gpu_renderer_select", { renderer }),
   /** Android: what the set-up's notification shows while the launcher is in the background; null:
@@ -831,6 +849,7 @@ export const api = {
   /** A desktop: Tauri's updater asked at the channel's manifest; its update, or null. */
   launcherUpdateCheck: (channel: UpdateChannel, branch: string | null) =>
     call<LauncherUpdate | null>("launcher_update_check", { channel, branch }),
+  launcherPythonBusy: () => call<boolean>("launcher_python_busy"),
   /** Android: downloads the release's APK, checks its signature, opens Android's installer. */
   updateInstall: (url: string, signature: string) =>
     call<null>("update_install", { url, signature }),

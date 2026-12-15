@@ -68,6 +68,7 @@ from program import Function, Program, Signature, call_copy as program_call_copy
 
 ARG_REGS = list(range(4, 12))     # $a0-$a3, $t0-$t3 (the EE's eight integer argument registers)
 FARG_REGS = list(range(12, 20))   # $f12-$f19
+ZERO64 = "((openrac_u64)0)"       # $zero as C reads it: 64 bits wide, as every register is
 STACK_ARGS = 4                    # doublewords at 0($sp) up that a call through an address hands on (indirect)
 INT_TYPES = set(ctype.INT_NAMES) | {"gaddr"}
 WIDE = {"long long", "unsigned long long", "long", "unsigned long", "long long int", "long int",
@@ -451,7 +452,14 @@ class Translator:
             f.sig = self._fitting_declaration(f)
         sig = self._signature(f)
         if host_names(self.host_text, cname(f.symbol)):
-            return  # the port's own C calls it by the signature it has
+            # A wrapper really does call this function, but an old-style
+            # declaration says nothing about the arguments of its __game
+            # body. Keep the registers the translation reads so the disc
+            # trampoline forwards them (RAC3's SendImage and coll_line).
+            if (self.forward_unprototyped and not f.sig.prototyped and sig.params
+                    and f.symbol in self.program.wrap and self._compatible(sig, f.sig)):
+                f.sig = sig
+            return
         if not self.forward_unprototyped and not f.sig.prototyped and self._compatible(sig, f.sig):
             # Declared `int f()`: callers keep calling it so; the definition with its integer
             # parameters is compatible with that declaration.
@@ -1114,11 +1122,14 @@ class Translator:
 
     @staticmethod
     def R(n: int) -> str:
-        return "0" if n == 0 else f"r{n}"
+        """Register n's low 64 bits. $zero is a 64-bit 0 like every other register: a bare 0 is an int, and a shift
+        by 32 or more of it (dsll32, qmtc2's upper lanes) is undefined in C."""
+        return ZERO64 if n == 0 else f"r{n}"
 
     @staticmethod
     def H(n: int) -> str:
-        return "0" if n == 0 else f"h{n}"
+        """Register n's high 64 bits (the upper half of a 128-bit register); $zero's are 0 too."""
+        return ZERO64 if n == 0 else f"h{n}"
 
     def W(self, n: int, value: str) -> list[str]:
         return [] if n == 0 else [f"r{n} = {value};"]
@@ -2785,8 +2796,19 @@ def translate_shadows(stage: Stage, program: Program, a: dict) -> None:
 
 
 @functools.lru_cache(maxsize=8)
+def _host_code(host_text: str) -> str:
+    """Only C references constrain a translated function's signature.
+
+    A name in a comment or string must not prevent inferring the parameters
+    the assembly reads. The installer uses that signature to forward them.
+    """
+    text = re.sub(r"\\\r?\n", "", host_text)
+    return re.sub(r"""//[^\n]*|/\*.*?\*/|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'""", " ", text, flags=re.S)
+
+
+@functools.lru_cache(maxsize=8)
 def _host_words(host_text: str) -> frozenset:
-    return frozenset(re.findall(r"\w+", host_text))
+    return frozenset(re.findall(r"\w+", _host_code(host_text)))
 
 
 def host_names(host_text: str, name: str) -> bool:
@@ -2796,7 +2818,7 @@ def host_names(host_text: str, name: str) -> bool:
         return False
     if re.fullmatch(r"\w+", name):
         return name in _host_words(host_text)
-    return re.search(r"\b" + re.escape(name) + r"\b", host_text) is not None
+    return re.search(r"\b" + re.escape(name) + r"\b", _host_code(host_text)) is not None
 
 
 def apply_signatures(program: Program, a: dict, discovered: bool, host_text: str = "") -> None:

@@ -2661,6 +2661,7 @@ dependencies = [
 name = "openrac-launcher"
 version = "1.2.0"
 dependencies = [
+ "gtk",
  "openrac-launcher-core",
  "serde",
  "serde_json",
@@ -2672,6 +2673,7 @@ dependencies = [
  "tauri-plugin-single-instance",
  "tauri-plugin-updater",
  "windows-registry 0.100.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -5860,8 +5862,3 @@ dependencies = [
  "syn 3.0.6",
  "winnow 1.0.4",
 ]
-
-[[patch.unused]]
-name = "zip"
-version = "4.6.1"
-source = "git+https://github.com/zip-rs/zip2?tag=v4.6.1#56fa5f6e1f3e29d747e5875867e7a647aa612b8c"

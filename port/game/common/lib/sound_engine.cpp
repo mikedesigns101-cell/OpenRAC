@@ -480,7 +480,8 @@ void mix_streams(std::span<float> out) {
         const auto group = static_cast<std::size_t>(s.group);
         const double eased_from = gain_from[group];
         // An empty buffer has no frame to ease over.
-        const double eased_by = frames > 0 ? (gain_to[group] - eased_from) / frames : 0.0;
+        const double eased_by =
+            frames > 0 ? (gain_to[group] - eased_from) / static_cast<double>(frames) : 0.0;
 
         // Held to the game's ticks: as much as its lead allows; once out, until half of it is back.
         std::size_t limit = frames;

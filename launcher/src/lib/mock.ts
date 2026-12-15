@@ -66,10 +66,12 @@ import type { Shared } from "./generated/Shared";
 import type { SharePreview } from "./generated/SharePreview";
 import type { Started } from "./generated/Started";
 import type { TexturePackView } from "./generated/TexturePackView";
+import type { TitleBarView } from "./generated/TitleBarView";
 import type { UpdateChannel } from "./generated/UpdateChannel";
 import type { VersionStatus } from "./generated/VersionStatus";
 import type { VersionView } from "./generated/VersionView";
 import type { WantedMod } from "./generated/WantedMod";
+import type { WindowButton } from "./generated/WindowButton";
 import type { WriteResult } from "./generated/WriteResult";
 import {
   mockControlsCopy,
@@ -290,11 +292,39 @@ const summary = summaryFile as RawSummary;
 
 // ---- made-up state -------------------------------------------------------------------
 
+const previewParams = new URLSearchParams(typeof location === "undefined" ? "" : location.search);
 const platform: Platform = onAndroid
   ? "android"
-  : new URLSearchParams(typeof location === "undefined" ? "" : location.search).has("macos")
+  : previewParams.has("macos")
     ? "macos"
-    : "linux";
+    : previewParams.has("windows")
+      ? "windows"
+      : "linux";
+
+/** The title bar the preview draws (titleBar.svelte.ts): the launcher's, unless ?systembar.
+ *  ?layout= is a GNOME button layout ("appmenu:minimize,maximize,close"); ?win10 is Windows 10. */
+function mockTitleBar(): TitleBarView {
+  const layout = previewParams.get("layout") ?? "appmenu:close";
+  const side = (part: string): WindowButton[] =>
+    part
+      .split(",")
+      .map((b) => b.trim())
+      .filter((b): b is WindowButton => b === "minimize" || b === "maximize" || b === "close");
+  const [start = "", end = ""] = layout.split(":");
+
+  return {
+    custom: platform !== "android" && !previewParams.has("systembar"),
+    platform,
+    layout:
+      platform === "windows"
+        ? { start: [], end: ["minimize", "maximize", "close"] }
+        : platform === "macos"
+          ? { start: ["close", "minimize", "maximize"], end: [] }
+          : { start: side(start), end: side(end) },
+    windows11: !previewParams.has("win10"),
+    restart: false,
+  };
+}
 
 /** ?android: the Android launcher's GPU driver packages. */
 const turnip: GpuDriver = {
@@ -395,6 +425,7 @@ let config: Config = {
     ? "vulkan"
     : "opengl",
   safeRendering: false,
+  titleBar: "auto",
   // ?mods: the Mods switch under Play is on.
   playWithMods: new URLSearchParams(typeof location === "undefined" ? "" : location.search).has(
     "mods",
@@ -3329,9 +3360,15 @@ export async function mockCall(
   args: Record<string, unknown> = {},
 ): Promise<unknown> {
   switch (command) {
+    case "title_bar_view":
+    case "title_bar_apply":
+      return mockTitleBar();
+    case "window_control":
+      return undefined;
     case "app_info":
       return delay<AppInfo>({
         version: `${packageFile.version}-preview`,
+        commit: null,
         platform,
         configFile: "~/.config/dev.openrac.launcher/launcher.json",
         // ?standalone shows an installed launcher's pages: no checkout, nothing to find.
@@ -4572,6 +4609,8 @@ export async function mockCall(
       gpu = { ...gpu, selected: (args.id as string | null) ?? null };
 
       return delay(null);
+    case "hdr_off_for_opengl":
+      return delay([]);
     case "gpu_renderer_select":
       gpu = { ...gpu, renderer: args.renderer as GpuDrivers["renderer"] };
 
@@ -4596,6 +4635,8 @@ export async function mockCall(
     case "update_check":
     case "launcher_update_check":
       return delay(null);
+    case "launcher_python_busy":
+      return delay(false);
     case "update_install":
       return delay(null);
     default:
@@ -4625,6 +4666,7 @@ export function mockUpdate(
 
   return {
     version,
+    commit: "",
     tag: `v${version}`,
     url: "https://github.com/OpenRAC/OpenRAC/releases",
     name: `OpenRAC Launcher v${version}`,

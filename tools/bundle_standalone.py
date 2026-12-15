@@ -21,10 +21,11 @@ OUT (launcher/src-tauri/resources/openrac for an installer) gets:
                              the folder tools/build_port.py built into), with
                              the libraries beside it; on macOS each game is its
                              application bundle, apps/openrac-<id>/<title>.app.
-                             A Linux program goes without its debug info
+                             A Linux or macOS program goes without its debug info
                              (its symbols stay, for a crash report's backtrace):
-                             three quarters of its size, which every installer
-                             would compress and every player download.
+                             three quarters of its size on Linux, a fifth on
+                             macOS, which every installer would compress and
+                             every player download.
                              A Windows program goes with Microsoft's C++
                              runtime beside it, which a new Windows lacks
   python/                   a Python to run the tools (--python: an unpacked
@@ -170,7 +171,7 @@ def with_part(actions: list[dict], key: str, game: str, tag: str, system: str) -
     """ACTIONS of version KEY for a copy that carries GAME built without the disc and the kit that
     builds the rest from the player's disc on SYSTEM: its step that does (port-part, the same for
     every such game), into a folder named by what it is built from (part_tag), since a new launcher
-    carries another game it may not fit; Play waits for it and names it to the game."""
+    carries another game it may not fit. Both Play actions wait for the same part and name it to the game."""
     title = json.loads((ROOT / "port/game" / game / "hostgen.json").read_text(encoding="utf-8"))["title"]
     folder = f"{{data}}/asm-part/{tag}"
     made = f"{folder}/{asm_part.part_name(game, system)}"
@@ -193,12 +194,13 @@ def with_part(actions: list[dict], key: str, game: str, tag: str, system: str) -
     }
     out = []
     for action in actions:
-        if action["id"] == "play" and system in action.get("platforms", []):
+        if action["id"] in ("play", "play-edited") and system in action.get("platforms", []):
+            if action["id"] == "play":
+                out.append(part)
             action = dict(action)
             action["args"] = action["args"] + ["--asm-part", made]
             action["needs"] = action.get("needs", []) + [
                 {"path": made, "from": "the game built from your disc (Build the game from your disc)"}]
-            out.append(part)
         out.append(action)
     return out
 
@@ -299,17 +301,23 @@ def extractor_file(rel: Path) -> bool:
     return not rel.name.startswith("test_") and rel.suffix in (".py", ".tsv")
 
 
+# The first bytes of the programs strip_debug takes: ELF (Linux), 64-bit and universal Mach-O (macOS).
+STRIP_MAGICS = (b"\x7fELF", b"\xcf\xfa\xed\xfe", b"\xca\xfe\xba\xbe")
+
+
 def strip_debug(path: Path) -> bool:
-    """Drops the debug info of an ELF program (Linux), keeping its symbols; whether it did. A
-    program of another system, or no strip tool on the PATH, leaves the file as it is."""
+    """Drops the debug info of a Linux or macOS program, keeping its symbols; whether it did. On
+    macOS that is the debug map (the build's object file names), about a fifth of a game. A
+    Windows program, or no strip tool on the PATH, leaves the file as it is."""
     with path.open("rb") as f:
-        if f.read(4) != b"\x7fELF":
+        if f.read(4) not in STRIP_MAGICS:
             return False
     tool = shutil.which("llvm-strip") or shutil.which("strip")
     if tool is None:
         print(f"no strip tool: {path.name} keeps its debug info", file=sys.stderr)
         return False
-    proc.run([tool, "--strip-debug", path])
+    # -S: the debug info alone, in GNU, LLVM and Apple strip alike.
+    proc.run([tool, "-S", path])
     return True
 
 
@@ -322,6 +330,8 @@ def copy_games(build: Path, dest: Path, extra: tuple[str, ...] = ()) -> list[str
         apps = build / "apps" / game
         if any(apps.glob("*.app")):
             shutil.copytree(apps, dest / "apps" / game, symlinks=True, dirs_exist_ok=True)
+            for program in (dest / "apps" / game).glob("*.app/Contents/MacOS/*"):
+                strip_debug(program)
             carried.append(f"apps/{game}")
             continue
         # The program itself, not another one its name begins (openrac-rac2-ntsc2 for rac2-ntsc).

@@ -25,7 +25,15 @@
     updateChannelOf,
     updateSourceOf,
   } from "$lib/api";
-  import { app, lookForUpdate, saveConfig, type SettingsTab, settingsView } from "$lib/app.svelte";
+  import {
+    app,
+    hdrOffForOpenGl,
+    lookForUpdate,
+    saveConfig,
+    type SettingsTab,
+    settingsView,
+    toast,
+  } from "$lib/app.svelte";
   import { supports } from "$lib/capabilities";
   import { DISCORD_URL, PYTHON_URL, REPO_URL, SITE_URL } from "$lib/links";
   import { SETTINGS_TEXT } from "$lib/modsText";
@@ -34,7 +42,8 @@
   import { applyPalette, PALETTES } from "$lib/palettes";
   import { tablist } from "$lib/tabs";
   import { applyAccent } from "$lib/themes";
-  import { channelName, devBranches } from "$lib/updates";
+  import { applyTitleBar } from "$lib/titleBar.svelte";
+  import { channelName, devBranches, versionLabel } from "$lib/updates";
 
   let { setup = false }: { setup?: boolean } = $props();
 
@@ -85,6 +94,7 @@
     "detailedGameLog",
     "renderer",
     "safeRendering",
+    "titleBar",
     "saveEditorAdvanced",
     "developer",
     "incrementalBuilds",
@@ -286,13 +296,22 @@
   /** The save folder only has to be a place to write; the games make a folder per disc in it. */
   const saveFolder = folderCheck(true, (path) => `Saves are kept in ${path}/<disc serial>`);
 
+  /** OpenGL picked: HDR goes off in the games too, as HDR would start them with Vulkan. */
+  async function pickOpenGl() {
+    draft.renderer = "opengl";
+    const said = await hdrOffForOpenGl();
+
+    if (said) toast(said);
+  }
+
   async function save(finish: boolean) {
     saving = true;
     let customId: string | null = draft.discordClientId?.trim() ?? null;
 
     if (customId === "") customId = null;
     const before = app.info ? updateSourceOf(app.info, app.config).manifest : null;
-    const restart = draft.safeRendering !== saved().safeRendering;
+    const barChanged = draft.titleBar !== saved().titleBar;
+    let restart = draft.safeRendering !== saved().safeRendering;
     const written = await saveConfig({
       ...saved(),
       ...edited(draft),
@@ -319,6 +338,8 @@
     }
 
     saving = false;
+    // Windows and Linux change the title bar at once; macOS sets it up as the window opens.
+    if (barChanged && (await applyTitleBar().catch(() => false))) restart = true;
     // The window's renderer is set before it opens.
     if (restart) await relaunchApp();
     if (finish) app.page = "library";
@@ -522,7 +543,7 @@
                   <small>
                     {draft.renderer === "vulkan"
                       ? `${rendererLabel} is the default. The game falls back to OpenGL if it cannot start.`
-                      : "OpenGL 4.1."}
+                      : "OpenGL 4.1. Picking it turns HDR off in the games: HDR needs Vulkan."}
                     From the game's next start: a running game keeps its renderer.
                   </small>
                 </span>
@@ -535,7 +556,7 @@
                   <button
                     role="radio"
                     aria-checked={draft.renderer === "opengl"}
-                    onclick={() => (draft.renderer = "opengl")}>OpenGL</button
+                    onclick={() => void pickOpenGl()}>OpenGL</button
                   >
                 </div>
               </div>
@@ -594,6 +615,40 @@
               {/each}
             </div>
           </div>
+          <!-- The window's title bar (titleBar.svelte.ts): the launcher's, drawn as the system
+               draws its own, or the system's. -->
+          {#if desktopRenderer}
+            <div class="setting">
+              <span class="text">
+                <strong id="title-bar-label">Title bar</strong>
+                <small
+                  >{draft.titleBar === "system"
+                    ? "The system's own title bar above the launcher."
+                    : draft.titleBar === "custom"
+                      ? "The window buttons sit in the launcher's top bar, as your system draws them."
+                      : "The window buttons sit in the launcher's top bar on Windows, macOS and GNOME. Other Linux desktops keep their own."}
+                  {#if app.info?.platform === "macos"}The launcher restarts.{/if}</small
+                >
+              </span>
+              <div class="segmented" role="radiogroup" aria-labelledby="title-bar-label">
+                <button
+                  role="radio"
+                  aria-checked={draft.titleBar === "auto"}
+                  onclick={() => (draft.titleBar = "auto")}>Auto</button
+                >
+                <button
+                  role="radio"
+                  aria-checked={draft.titleBar === "custom"}
+                  onclick={() => (draft.titleBar = "custom")}>OpenRAC</button
+                >
+                <button
+                  role="radio"
+                  aria-checked={draft.titleBar === "system"}
+                  onclick={() => (draft.titleBar = "system")}>System</button
+                >
+              </div>
+            </div>
+          {/if}
           <label class="setting">
             <span class="text">
               <strong>Game colours</strong>
@@ -777,17 +832,23 @@
               disabled={looked === "looking" || !supports(app.info, "updates")}
               onclick={() => void checkNow()}>Check now</button
             >
-            {#if looked === "looking"}· Looking…{:else if app.update?.missingBuild}· {app.update
-                .name}
+            {#if looked === "looking"}· Looking…{:else if app.update?.missingBuild}· {versionLabel(
+                app.update.version,
+                app.update.commit,
+              )}
               is out, but not yet for this system.
               <button class="link" onclick={() => (app.showUpdateModal = true)}>Details</button
               >{:else if app.update?.switchTo}· {channelName(app.update.switchTo)}
-              {app.update.version} can replace this build.
+              {versionLabel(app.update.version, app.update.commit)} can replace this build.
               <button class="link" onclick={() => (app.showUpdateModal = true)}>Switch</button
-              >{:else if looked === "found" || app.update}· {app.update?.name ?? "A new version"} is out.
+              >{:else if looked === "found" || app.update}· {app.update
+                ? versionLabel(app.update.version, app.update.commit)
+                : "A new version"} is out.
               <button class="link" onclick={() => (app.showUpdateModal = true)}>Update</button
-              >{:else if looked === "none"}· You have the latest ({app.info?.version ??
-                ""}).{:else if looked === "failed"}· Could not check: {lookError}.{/if}
+              >{:else if looked === "none"}· You have the latest ({versionLabel(
+                app.info?.version ?? "",
+                app.info?.commit,
+              )}).{:else if looked === "failed"}· Could not check: {lookError}.{/if}
             {#if source && supports(app.info, "updates")}
               · <button class="link" onclick={() => void api.openUrl(source.page)}>Releases</button>
               {#if draft.developer}
@@ -945,7 +1006,7 @@
     </div>
 
     <p class="dim about">
-      OpenRAC Launcher {app.info?.version ?? ""}
+      OpenRAC Launcher {versionLabel(app.info?.version ?? "", app.info?.commit)}
       <!-- The header's links, which Android's navigation has no room for. -->
       {#if onAndroid}
         · <button class="link" onclick={() => void api.openUrl(SITE_URL)}>openrac.dev</button>

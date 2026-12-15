@@ -1758,8 +1758,9 @@ bool read_window_events() {
     // Options list options_menu gives the game.
     const bool changed = options_menu::update(openrac_game_loaded_overlay());
 
-    // A setting changed in the overlay or on the Video options page is applied now.
-    if (debug_overlay::take_settings_changed() || changed) {
+    // A setting changed in the overlay or on the Video options page is applied now, and so is a
+    // swap that no longer fits: a refresh rate read since may draw one frame a tick (wanted_swap).
+    if (debug_overlay::take_settings_changed() || changed || wanted_swap() != g->swap_asked) {
         apply_settings();
     }
 
@@ -6189,6 +6190,7 @@ void keep_effects(
     k.effect_images = std::move(g->effect_images);
     k.sky_shells = g->sky_shells;
     k.sky_shell_mask = std::exchange(g->sky_shell_mask, 0u);
+    k.sky_shells_under_sprites = std::exchange(g->sky_shells_under_sprites, 0u);
 
     // The list's own tick's quads (above). The game's FadeToBlack (after a story card, between
     // scenes) sends the last display list again for each of its frames, with its black over it,
@@ -6479,6 +6481,7 @@ bool skip_tick(const TickRead& tick, const TickPackets& packets) {
         g->particles.clear();
         g->sky_sprites.clear();
         g->sky_shell_mask = 0;
+        g->sky_shells_under_sprites = 0;
         return true;
     }
 
