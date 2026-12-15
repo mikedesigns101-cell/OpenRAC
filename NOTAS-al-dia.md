@@ -10,6 +10,12 @@ Merge de `origin/develop` (74ba0b196, #1309) sobre c3322f187. Los miembros de la
 - `level_renderer.h`: `XrayDraw` y `SkyShells`.
 - `games/rac3/decomp` pasa a cdabd77b (el oficial lo lleva ahora en git.openrac.dev).
 
+Comprobado (15-12): compila openrac-rac2-ntsc (release); pasan mod_loader, mod_manifest,
+rac2_enemy_copies, rac2_save, rac2_weapon_shots y frontend_pacing; el mod compila con este `sdk/` y
+Oozla llega a jugar sin ventana. Sin probar: plataformas de Barlow (#1297), texturas de efectos y de
+packs (#1300, #1305, #1306), película hasta el final (#1298), fotogramas (#1309), Alt+Tab, launcher.
+Exe: `build/commando-port/al-dia-b7ee79501/`; SDK: `build/sdk-b7ee79501/sdk`.
+
 # Port al día con el OpenRAC oficial (13-12)
 
 Rama `commando/al-dia` (sale de `commando/oficial-traer`). Merge (no rebase) de `origin/develop`
