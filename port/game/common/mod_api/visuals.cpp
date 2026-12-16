@@ -816,6 +816,54 @@ std::filesystem::path model_mesh(const openrac_mod* mod, int handle) {
     return model != nullptr ? model->mesh : std::filesystem::path();
 }
 
+int api_ui_model_set(openrac_mod* mod, int slot, const openrac_ui_model* m) {
+    std::int32_t level = -1;
+
+    // A box belongs to a level (its model does), and to one of the mod's slots.
+    if (mod == nullptr || !in_level(phase_now(&level)) || slot < 0
+        || slot >= OPENRAC_UI_MODELS_MAX) {
+        return OPENRAC_HOOK_UNKNOWN;
+    }
+
+    // No struct, or model -1, takes the box off.
+    if (m == nullptr || (m->size >= offsetof(openrac_ui_model, matrix) && m->model < 0)) {
+        const std::lock_guard<std::mutex> lock(g_props_lock);
+        g_ui_models.erase({mod, slot});
+        return OPENRAC_HOOK_OK;
+    }
+
+    const auto finite = [](const float* f, int n) {
+        return std::all_of(f, f + n, [](float v) { return std::isfinite(v); });
+    };
+
+    // A call the interface does not describe changes nothing: the whole struct, no flags, numbers
+    // everywhere, a box with a size, an eye away from what it looks at, a field of view under 180.
+    if (m->size < sizeof(openrac_ui_model) || m->flags != 0 || !finite(m->matrix, 16)
+        || !finite(m->rect, 4) || !finite(m->eye, 3) || !finite(m->target, 3)
+        || !finite(&m->fov_y, 1) || !finite(m->ambient, 3) || !finite(m->light, 3)
+        || !finite(m->light_rgb, 3) || m->rect[2] <= 0.0f || m->rect[3] <= 0.0f
+        || m->fov_y < 0.0f || m->fov_y >= 180.0f
+        || (m->eye[0] == m->target[0] && m->eye[1] == m->target[1] && m->eye[2] == m->target[2])) {
+        return OPENRAC_HOOK_UNKNOWN;
+    }
+
+    const std::lock_guard<std::mutex> lock(g_props_lock);
+    const Model* model = own_model(mod, m->model);
+
+    // The model named is not one of this mod's of this level load.
+    if (model == nullptr) {
+        return OPENRAC_HOOK_UNKNOWN;
+    }
+
+    UiModel& u = g_ui_models[{mod, slot}];
+
+    u.loads = loads_now();
+    u.mesh = model->mesh;
+    u.shown = *m;
+    u.shown.size = sizeof(openrac_ui_model);
+    return OPENRAC_HOOK_OK;
+}
+
 int api_moby_model_class(
     openrac_mod* mod, int oclass, std::uint32_t scope, const openrac_moby_model* m
 ) {

@@ -260,6 +260,20 @@ struct Kept {
     };
 
     std::vector<TargetMoby> target_mobys;
+    // The mods' models in boxes of the screen (OpenRAC Commando 1.145, mods::ui_models_drawn),
+    // drawn after the 2D (FrameInput::after_hud): the instance in its own space, the camera's view,
+    // its vertical field of view in degrees, the box in the game's 512 x 416 and the light set
+    // (scene's kUiLightSet) it is lit by.
+    struct UiModel {
+        scene::Instance instance;
+        renderer::Mat4 view{};
+        renderer::Vec3 eye{};
+        float fov_y = 40.0f;
+        std::array<float, 4> rect{};
+        std::array<float, 16> light_set{};
+    };
+
+    std::vector<UiModel> ui_models;
     // The variant of the level's swapped texture the game has loaded (GameProfile::texture_variant;
     // -1 keeps the one bound).
     int texture_variant = -1;

@@ -279,3 +279,4 @@
 277	moby_health	2200	int (*)(int, float, float *)
 278	hero_aim_set	2208	int (*)(openrac_mod *, const openrac_hero_aim *)
 279	gui_hud_side	2216	int (*)(openrac_mod *)
+280	ui_model_set	2224	int (*)(openrac_mod *, int, const openrac_ui_model *)

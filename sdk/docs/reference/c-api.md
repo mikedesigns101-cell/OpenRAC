@@ -29,7 +29,7 @@ checks api->api_minor before it uses anything newer than the minor it was built 
 | Name | Value | |
 |---|---|---|
 | `OPENRAC_MOD_API_MAJOR` | `1` | The interface's major version. Changes when anything in the table changes or goes. |
-| `OPENRAC_MOD_API_MINOR` | `144` | The interface's minor version, which this header describes. It grows when something is added to the interface. What each minor added: docs/reference/changelog.md (made from sdk/changes/). OpenRAC Commando's own minors (1.100 on) are listed in sdk/changes/ too: 1.100 the block's first, up to 1.143 a mod's 2D out to the picture's edges with the HUD (gui_hud_side) and every weapon in the hero's hand aimed by hero_aim_set, and 1.144 the table laid out with OpenRAC's 1.41 to 1.43 before the block (OPENRAC_MOD_API_COMMANDO_LAYOUT, openrac_mod_info.shared_last). |
+| `OPENRAC_MOD_API_MINOR` | `145` | The interface's minor version, which this header describes. It grows when something is added to the interface. What each minor added: docs/reference/changelog.md (made from sdk/changes/). OpenRAC Commando's own minors (1.100 on) are listed in sdk/changes/ too: 1.100 the block's first, up to 1.143 a mod's 2D out to the picture's edges with the HUD (gui_hud_side) and every weapon in the hero's hand aimed by hero_aim_set, 1.144 the table laid out with OpenRAC's 1.41 to 1.43 before the block (OPENRAC_MOD_API_COMMANDO_LAYOUT, openrac_mod_info.shared_last), and 1.145 a model of the mod's drawn in a box of the screen with its own camera and light (ui_model_set). |
 | `OPENRAC_MOD_API_SHARED_LAST` | `43` | OpenRAC Commando's block of minors: the last minor it shares with OpenRAC's interface, and its own first. OpenRAC Commando (the fork mikedesigns101-cell/OpenRAC) shares OpenRAC's interface up to 1.43 (its table, in OpenRAC's order) and numbers what it adds from 1.100 on, after OpenRAC's members, so that a minor of OpenRAC's own past 1.43 (another table) is never taken for one of its own: a Commando port refuses a mod built for 1.44 to 1.99, and OpenRAC's port refuses one built for 1.100 or more as a newer minor than its own. Since 1.100 (1.43 shared since OpenRAC's develop of 13-12). |
 | `OPENRAC_MOD_API_COMMANDO_FIRST` | `100` |  |
 | `OPENRAC_MOD_API_COMMANDO_LAYOUT` | `144` | The first OpenRAC Commando minor whose table has OpenRAC's members up to 1.43 before the block (OPENRAC_MOD_API_SHARED_LAST 43): from it on, the block's members sit after play_card and text_table, so a mod built with an SDK before it reads them at other places, and one built with it reads an earlier port's at other places. Both sides check: a mod built with this SDK tells the port its SHARED_LAST (openrac_mod_info.shared_last) and refuses a Commando port below this minor (mod.hpp's load); the port refuses a mod that tells another SHARED_LAST, and gives a mod that tells none (an older SDK's, OpenRAC's own) the table without the block: OpenRAC's members only, api_minor at most SHARED_LAST. Since 1.144. |
@@ -213,6 +213,7 @@ checks api->api_minor before it uses anything newer than the minor it was built 
 | `OPENRAC_COMMANDO_MODELS_MAX` | `256` | OpenRAC Commando's port keeps this many models for the mods together. Since SDK 1.120.1. |
 | `OPENRAC_MODEL_HIDE_NATIVE` | `0x2u` | openrac_api.moby_model_at only: hide this moby instead of drawing its native model. Set model to -1. Clearing the override (model -1 without this flag) gives the moby its native model back. Since 1.33. |
 | `OPENRAC_MODEL_GAME_POSE` | `0x4u` | openrac_moby_model.flags (moby_model_slot, moby_model_class, moby_model_at): the mesh is skinned (a glTF skin whose joints are named joint_NNN, the game's joint numbers, as the port's exports of the mobys name them) and is posed every frame by the moby's own joints, as the game's model of its class is: its animation, its joint modifiers and its pose layers. Where a joint's bind pose in the mesh is not the class model's, that joint is moved by the difference (the class's bind times the inverse of the mesh's), so a mesh rigged on the exported skeleton and then moved in its bind pose still follows it. A mesh without a skin is drawn rigid, as without the flag. Since 1.120. |
+| `OPENRAC_UI_MODELS_MAX` | `4` | openrac_api.ui_model_set: the models each mod may show on the screen at once, numbered 0 to this minus 1. OpenRAC Commando only. Since 1.145. |
 | `OPENRAC_MOBY_LAYERS_MAX` | `8` | openrac_api.moby_layer_at: the layers a moby may wear at once, numbered 0 to this minus 1, and the mobys that may wear any at once in a level. Since 1.126. |
 | `OPENRAC_MOBY_LAYERED_MAX` | `32` |  |
 | `OPENRAC_MOBY_LAYER_JOINT_WORDS` | `8` | The joints openrac_moby_layer.hide_joints names: one bit each, joint j in word j / 32, bit j % 32. |
@@ -1117,6 +1118,34 @@ OPENRAC_MODEL_HIDE_NATIVE. Since 1.33.
 | `uint32_t flags` |  |
 | `int32_t model` |  |
 | `float matrix[16]` |  |
+
+## `openrac_ui_model`
+
+A model of the mod's shown in a box of the screen, over the game's 2D, with a camera and a light
+of its own (openrac_api.ui_model_set): a weapon turning in a menu's page, the game paused or not.
+Its space is its own, in the game's axes (Z up) and units: nothing of the level is drawn in it,
+and the level's camera does not move it. `model` is a handle from model_create, or -1 to take it
+off. `matrix` (column-major) takes the mesh into that space, drawn rigid. `rect` is the box: x, y
+of its top left corner and its width and height, in the game's 512 x 416 as gui_draw's (the 4:3
+column of a wider picture); the model is cut at its sides, and the depth inside it starts empty.
+The camera sits at `eye` and looks at `target`, Z up, with a vertical field of view of `fov_y`
+degrees (0: 40) and the box's own shape. The light: `ambient` everywhere (1 is the game's full,
+0x80; all 0: 0.5), and one directional light of colour `light_rgb` travelling along `light` (all
+0: none), as the game lights its mobys. `flags` is 0. Since 1.145.
+
+| Member | |
+|---|---|
+| `uint32_t size` | sizeof(openrac_ui_model), set by the mod. |
+| `uint32_t flags` |  |
+| `int32_t model` |  |
+| `float matrix[16]` |  |
+| `float rect[4]` |  |
+| `float eye[3]` |  |
+| `float target[3]` |  |
+| `float fov_y` |  |
+| `float ambient[3]` |  |
+| `float light[3]` |  |
+| `float light_rgb[3]` |  |
 
 ## `openrac_moby_layer`
 
@@ -2179,3 +2208,4 @@ goes out in 4 and the frame shrinks 8. Since 1.129.
 | `int (*moby_health)(int slot, float set, float* out)` | The health of the live enemy in `slot` into out[0] and the health it started with into out[1] (both after the challenge mode's multiplier); `set` above 0 sets both first (0 leaves them). Returns OPENRAC_HOOK_OK, or OPENRAC_HOOK_UNKNOWN (no enemy there, no health block in its own pvars, a game without it). Since 1.138. |
 | `int (*hero_aim_set)(openrac_mod* mod, const openrac_hero_aim* aim)` | Aims the hero's weapons for the mod (openrac_hero_aim), from his next shot on, until the mod calls this with null, unloads or the level goes; one mod at a time. Going Commando: the target the weapons that lock on their own pick from the hero (moby_get_or_find_target: the Lancers, a drone's first choice) is `aim->target` (none for -1, or a moby dead or gone), and a Lancer's or Heavy Lancer's bullet made on any other target (none, or the gun's lock from before) flies at `aim->point` at its own speed, homing on `aim->target` or on nothing; the markers the gun in his hand puts on its lock and on itself (the Lancer's green ring) are not drawn, the mod drawing its own (since 1.141); since 1.143 every weapon in his hand aims there too: its aim (his basis and heading, the target his shot goes for) points from the gun at `aim->point` while the gun's update runs (the Blitz Gun's pellets, the Pulse Rifle, the Seeker Gun, the Minirocket Tube, the Lava Gun, the Plasma Coil), and a throw (the Gravity Bomb, the Bouncer, the Miniturret Glove) goes to `aim->target`, else lands on `aim->point` or as near as it reaches; the Chopper's blades keep following the camera (the mod's camera, if it turns it), and a gadget in his hand keeps the game's aim; before 1.143 the other weapons kept the game's aim (the hero's facing). The game's own lock-on time, range and marker stay. Returns OPENRAC_HOOK_OK, OPENRAC_HOOK_TAKEN while another mod holds the aim, or OPENRAC_HOOK_UNKNOWN (outside a level, a point that is not a number, a game without it). Since 1.140. |
 | `int (*gui_hud_side)(openrac_mod* mod)` | How far, in the game's 2D pixels (512 across the 4:3 column), the HUD goes out past the column on each side: the player's HUD setting on Edges in a picture wider than 4:3, else 0 (gui_draw's OPENRAC_GUI_HUD_LEFT and OPENRAC_GUI_HUD_RIGHT move an element out by this much). OPENRAC_HOOK_UNKNOWN outside a level. Since 1.143. |
+| `int (*ui_model_set)(openrac_mod* mod, int slot, const openrac_ui_model* m)` | Shows the mod's model `m->model` in box `slot` (0 to OPENRAC_UI_MODELS_MAX - 1) of the mod's screen as `m` says (openrac_ui_model), from the next captured frame and every frame after, until the mod calls again with `m->model` -1 (or a null `m`), the model's level goes or the mod unloads. Calling again each tick with another matrix turns it. Drawn after the game's 2D and the mods' gui_draw, each mod's boxes in the order of their slot; the game's update is not touched (a paused game stays paused). Returns OPENRAC_HOOK_OK, or OPENRAC_HOOK_UNKNOWN outside a level, for a slot out of range, a short `size`, unknown `flags`, a value that is not a number, a box with no width or height, a camera with `eye` at `target`, or a model that is not the mod's of this level load (nothing changes). OpenRAC Commando only. Since 1.145. |

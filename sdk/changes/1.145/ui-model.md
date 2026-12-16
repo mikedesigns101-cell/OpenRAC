@@ -1,0 +1,1 @@
+A model of the mod's drawn in a box of the screen over the game's 2D, with a camera and a light of its own, every frame, the game paused or not (openrac_api.ui_model_set, openrac_ui_model, OPENRAC_UI_MODELS_MAX): a weapon turning in a menu's page. OpenRAC Commando only.

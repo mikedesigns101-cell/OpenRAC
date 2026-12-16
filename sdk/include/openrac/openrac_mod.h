@@ -45,9 +45,10 @@ extern "C" {
  * docs/reference/changelog.md (made from sdk/changes/). OpenRAC Commando's own minors (1.100 on)
  * are listed in sdk/changes/ too: 1.100 the block's first, up to 1.143 a mod's 2D out to the
  * picture's edges with the HUD (gui_hud_side) and every weapon in the hero's hand aimed by
- * hero_aim_set, and 1.144 the table laid out with OpenRAC's 1.41 to 1.43 before the block
- * (OPENRAC_MOD_API_COMMANDO_LAYOUT, openrac_mod_info.shared_last). */
-#define OPENRAC_MOD_API_MINOR 144
+ * hero_aim_set, 1.144 the table laid out with OpenRAC's 1.41 to 1.43 before the block
+ * (OPENRAC_MOD_API_COMMANDO_LAYOUT, openrac_mod_info.shared_last), and 1.145 a model of the mod's
+ * drawn in a box of the screen with its own camera and light (ui_model_set). */
+#define OPENRAC_MOD_API_MINOR 145
 
 /* OpenRAC Commando's block of minors: the last minor it shares with OpenRAC's interface, and its
  * own first. OpenRAC Commando (the fork mikedesigns101-cell/OpenRAC) shares OpenRAC's interface up
@@ -1230,6 +1231,36 @@ typedef struct openrac_moby_model {
  * the mesh's), so a mesh rigged on the exported skeleton and then moved in its bind pose still follows
  * it. A mesh without a skin is drawn rigid, as without the flag. Since 1.120. */
 #define OPENRAC_MODEL_GAME_POSE 0x4u
+
+/* openrac_api.ui_model_set: the models each mod may show on the screen at once, numbered 0 to this
+ * minus 1. OpenRAC Commando only. Since 1.145. */
+#define OPENRAC_UI_MODELS_MAX 4
+
+/* A model of the mod's shown in a box of the screen, over the game's 2D, with a camera and a light
+ * of its own (openrac_api.ui_model_set): a weapon turning in a menu's page, the game paused or not.
+ * Its space is its own, in the game's axes (Z up) and units: nothing of the level is drawn in it,
+ * and the level's camera does not move it. `model` is a handle from model_create, or -1 to take it
+ * off. `matrix` (column-major) takes the mesh into that space, drawn rigid. `rect` is the box: x, y
+ * of its top left corner and its width and height, in the game's 512 x 416 as gui_draw's (the 4:3
+ * column of a wider picture); the model is cut at its sides, and the depth inside it starts empty.
+ * The camera sits at `eye` and looks at `target`, Z up, with a vertical field of view of `fov_y`
+ * degrees (0: 40) and the box's own shape. The light: `ambient` everywhere (1 is the game's full,
+ * 0x80; all 0: 0.5), and one directional light of colour `light_rgb` travelling along `light` (all
+ * 0: none), as the game lights its mobys. `flags` is 0. Since 1.145. */
+typedef struct openrac_ui_model {
+    /* sizeof(openrac_ui_model), set by the mod. */
+    uint32_t size;
+    uint32_t flags;
+    int32_t model;
+    float matrix[16];
+    float rect[4];
+    float eye[3];
+    float target[3];
+    float fov_y;
+    float ambient[3];
+    float light[3];
+    float light_rgb[3];
+} openrac_ui_model;
 
 /* openrac_api.moby_layer_at: the layers a moby may wear at once, numbered 0 to this minus 1, and the
  * mobys that may wear any at once in a level. Since 1.126. */
@@ -4605,6 +4636,18 @@ typedef struct openrac_api {
      * (gui_draw's OPENRAC_GUI_HUD_LEFT and OPENRAC_GUI_HUD_RIGHT move an element out by this much).
      * OPENRAC_HOOK_UNKNOWN outside a level. Since 1.143. */
     int (*gui_hud_side)(openrac_mod* mod);
+
+    /* Shows the mod's model `m->model` in box `slot` (0 to OPENRAC_UI_MODELS_MAX - 1) of the mod's
+     * screen as `m` says (openrac_ui_model), from the next captured frame and every frame after,
+     * until the mod calls again with `m->model` -1 (or a null `m`), the model's level goes or the mod
+     * unloads. Calling again each tick with another matrix turns it. Drawn after the game's 2D and
+     * the mods' gui_draw, each mod's boxes in the order of their slot; the game's
+     * update is not touched (a paused game stays paused). Returns OPENRAC_HOOK_OK, or
+     * OPENRAC_HOOK_UNKNOWN outside a level, for a slot out of range, a short `size`, unknown
+     * `flags`, a value that is not a number, a box with no width or height, a camera with `eye` at
+     * `target`, or a model that is not the mod's of this level load (nothing changes). OpenRAC
+     * Commando only. Since 1.145. */
+    int (*ui_model_set)(openrac_mod* mod, int slot, const openrac_ui_model* m);
 } openrac_api;
 
 /* ------------------------------------------------------------------------------------------ *

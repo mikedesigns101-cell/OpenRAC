@@ -372,6 +372,9 @@ struct FrameInput {
     // Called with the target as drawn before the HUD's renderer (the world, without the 2D over
     // it): what a copy of the frame the game reads back should hold.
     std::function<void(const RenderTarget&)> before_hud;
+    // Called with the frame's target bound after the HUD's 2D and every pass (the mods' models in
+    // boxes of the screen, OpenRAC Commando 1.145); empty: nothing.
+    std::function<void(const RenderTarget&)> after_hud;
     // Captures opaque world colour before particles change it, for temporal reactive masks.
     std::function<void(const RenderTarget&)> on_before_particles;
     // Optional matching RGBA8 texture fully written by the hook for the first particle bucket.

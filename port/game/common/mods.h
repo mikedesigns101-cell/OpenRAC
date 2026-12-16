@@ -496,6 +496,29 @@ std::vector<MobySkinDraw> moby_skins_drawn();
 // thread.
 std::vector<MobyModelDraw> moby_models_drawn();
 
+// ---- Models on the screen (OpenRAC Commando 1.145, openrac_api.ui_model_set) ----
+
+// A mod's model drawn in a box of the screen over the 2D, with its own camera and light: the mesh (a
+// model of the level's scene by its path, as a prop's is), the matrix that places it in its own
+// space (game axes, column-major), the box in the game's 512 x 416 (x, y, width, height), the
+// camera (eye, the point it looks at, the vertical field of view in degrees) and the light (ambient
+// RGB, the directional light's direction of travel, unit or zero, and its RGB).
+struct UiModelDraw {
+    std::filesystem::path mesh;
+    std::array<float, 16> matrix{};
+    std::array<float, 4> rect{};
+    std::array<float, 3> eye{};
+    std::array<float, 3> target{};
+    float fov_y = 40.0f;
+    std::array<float, 3> ambient{0.5f, 0.5f, 0.5f};
+    std::array<float, 3> light{};
+    std::array<float, 3> light_rgb{};
+};
+
+// The models the mods show on the screen now (this level load's), by mod and then by slot.
+// From any thread.
+std::vector<UiModelDraw> ui_models_drawn();
+
 // A layer a mod put on a moby (openrac_api.moby_layer_at, interface 1.126): the moby by its address
 // and the class it had, the layer's number, its mesh (one of the level's prop meshes, by path), its
 // matrix, whether the moby's joints pose it, and the joints of the moby's own model it covers.

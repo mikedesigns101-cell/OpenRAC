@@ -5273,6 +5273,52 @@ void keep_mod_haze(Kept& k) {
     }
 }
 
+// Keeps in `k` the mods' models in boxes of the screen this tick (OpenRAC Commando 1.145): each
+// whose mesh the scene holds, with its camera's view and its own light set.
+void keep_mod_ui_models(Kept& k) {
+    k.ui_models.clear();
+
+    // Each box a mod shows now.
+    for (const mods::UiModelDraw& d : mods::ui_models_drawn()) {
+        const auto model =
+            std::find_if(g->prop_models.begin(), g->prop_models.end(), [&](const auto& m) {
+                return m.first == d.mesh;
+            });
+
+        // A mesh the scene does not hold yet is drawn from the tick it does.
+        if (model == g->prop_models.end()) {
+            continue;
+        }
+
+        Kept::UiModel u;
+
+        u.instance = scene::Instance{model->second, d.matrix};
+        // Lit as a moby of the 2D layer by the scene's UI set alone (both sets, no fade), with the
+        // box's ambient colour.
+        const auto set = static_cast<float>(scene::LevelScene::kUiLightSet);
+        u.instance.moby_light = {set, set, 0.0f, 2.0f};
+        u.instance.moby_ambient = {d.ambient[0], d.ambient[1], d.ambient[2], 0.0f};
+        u.instance.occlusion = scene::Pvs::kAlways;
+        const renderer::Vec3 forward{
+            d.target[0] - d.eye[0], d.target[1] - d.eye[1], d.target[2] - d.eye[2]
+        };
+        const float along_z = std::abs(renderer::dot(renderer::normalize(forward), {0, 0, 1}));
+        // Z is up, unless the camera looks straight along it: then Y is.
+        const renderer::Vec3 up = along_z > 0.999f ? renderer::Vec3{0, 1, 0} : renderer::Vec3{0, 0, 1};
+
+        u.view = renderer::look_along(d.eye, forward, up);
+        u.eye = d.eye;
+        u.fov_y = d.fov_y;
+        u.rect = d.rect;
+        // The game's set: colour (w the back light's leak, none), direction, a second light off.
+        u.light_set = {d.light_rgb[0], d.light_rgb[1], d.light_rgb[2], 0.0f,
+                       d.light[0],     d.light[1],     d.light[2],     0.0f,
+                       0.0f,           0.0f,           0.0f,           0.0f,
+                       0.0f,           0.0f,           1.0f,           0.0f};
+        k.ui_models.push_back(u);
+    }
+}
+
 // Keeps this tick's scene for the frames drawn until the next one (Kept), the last tick's as
 // where they move from, and counts the tick.
 void keep_tick(
@@ -5324,6 +5370,7 @@ void keep_tick(
     keep_pickup_background(k, draws);
 
     keep_mod_haze(k);
+    keep_mod_ui_models(k);
 
     k.has_camera = state.forward[0] != 0.0f || state.forward[1] != 0.0f || state.forward[2] != 0.0f;
     // A 2D path of 0x40000 bytes or more holds a page menu's read-back picture

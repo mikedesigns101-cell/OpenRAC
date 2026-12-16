@@ -645,6 +645,16 @@ void Renderer::draw_renderer(FrameWalk& walk, std::size_t i) {
 void Renderer::finish_frame(FrameWalk& walk) {
     const FramePlan& plan = walk.plan;
 
+    // What the frame draws over its 2D, into the target the HUD drew into.
+    if (walk.input.after_hud) {
+        glBindFramebuffer(GL_FRAMEBUFFER, walk.state.target.framebuffer);
+        glViewport(0, 0, walk.state.target.width, walk.state.target.height);
+        walk.input.after_hud(walk.state.target);
+        glBindFramebuffer(GL_FRAMEBUFFER, walk.state.target.framebuffer);
+        glViewport(0, 0, walk.state.target.width, walk.state.target.height);
+        glDisable(GL_SCISSOR_TEST);
+    }
+
     // Depth clamp is turned off here when no HUD pass did it.
     if (plan.depth_clamp) {
         glDisable(GL_DEPTH_CLAMP);

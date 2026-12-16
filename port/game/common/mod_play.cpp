@@ -348,6 +348,7 @@ std::map<std::pair<int, std::uint32_t>, ClassModel> g_class_models;
 // class.
 std::map<gaddr, SlotModel> g_address_models;
 std::map<std::pair<gaddr, int>, LayerModel> g_layer_models;
+std::map<std::pair<const openrac_mod*, int>, UiModel> g_ui_models;
 
 std::vector<VisualSet> g_visuals;
 std::vector<int> g_visual_classes;
@@ -959,6 +960,49 @@ std::vector<MobyModelDraw> moby_models_drawn() {
     return out;
 }
 
+std::vector<UiModelDraw> ui_models_drawn() {
+    std::vector<UiModelDraw> out;
+    const std::lock_guard<std::mutex> lock(g_props_lock);
+    const std::uint32_t loads = loads_now();
+
+    // Each box a mod set in this level load; one of an earlier load went with its level.
+    for (const auto& [key, u] : g_ui_models) {
+        if (u.loads != loads) {
+            continue;
+        }
+
+        const openrac_ui_model& m = u.shown;
+        UiModelDraw d;
+
+        d.mesh = u.mesh;
+        std::copy(m.matrix, m.matrix + 16, d.matrix.begin());
+        std::copy(m.rect, m.rect + 4, d.rect.begin());
+        std::copy(m.eye, m.eye + 3, d.eye.begin());
+        std::copy(m.target, m.target + 3, d.target.begin());
+        d.fov_y = m.fov_y > 0.0f ? m.fov_y : 40.0f;
+
+        // No ambient given: the game's half.
+        if (m.ambient[0] != 0.0f || m.ambient[1] != 0.0f || m.ambient[2] != 0.0f) {
+            std::copy(m.ambient, m.ambient + 3, d.ambient.begin());
+        }
+
+        const float length =
+            std::sqrt(m.light[0] * m.light[0] + m.light[1] * m.light[1] + m.light[2] * m.light[2]);
+
+        // A light with a direction travels along it, made unit; none is no light.
+        if (length > 0.0f) {
+            for (int a = 0; a < 3; ++a) {
+                d.light[a] = m.light[a] / length;
+                d.light_rgb[a] = m.light_rgb[a];
+            }
+        }
+
+        out.push_back(d);
+    }
+
+    return out;
+}
+
 void prop_placed(int id, const std::array<float, 16>& matrix) {
     const std::lock_guard<std::mutex> lock(g_props_lock);
 
@@ -1523,6 +1567,7 @@ void reset_drawn() {
         g_slot_models.clear();
         g_class_models.clear();
         g_layer_models.clear();
+        g_ui_models.clear();
 
         // No prop is left to need its mesh; the scene lets it go with its level.
         if (!g_prop_meshes.empty()) {
@@ -1716,6 +1761,7 @@ void drop_mod_figures(const openrac_mod* mod) {
 
         std::erase_if(g_slot_models, [&](const auto& s) { return s.second.mod == mod; });
         std::erase_if(g_class_models, [&](const auto& c) { return c.second.mod == mod; });
+        std::erase_if(g_ui_models, [&](const auto& u) { return u.first.first == mod; });
     }
 }
 

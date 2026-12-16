@@ -2646,6 +2646,22 @@ public:
       return m_api->gui_hud_side(m_handle);
     }
 
+    // Since 1.145: whether the port draws a model of the mod's in a box of the screen with its own
+    // camera and light (ui_model_set).
+    bool has_ui_model() const {
+      return m_api->api_minor >= 145 &&
+             m_api->size >= offsetof(openrac_api, ui_model_set) + sizeof(void *);
+    }
+
+    // Since 1.145: shows model `m.model` in box `slot` (openrac_ui_model; model -1 takes it off), or
+    // OPENRAC_HOOK_UNKNOWN.
+    int ui_model_set(int slot, const openrac_ui_model &m) const {
+      if (!has_ui_model()) {
+        return OPENRAC_HOOK_UNKNOWN;
+      }
+      return m_api->ui_model_set(m_handle, slot, &m);
+    }
+
     // Since 1.135: whether the port hides a weapon's own shot flash for a mod (weapon_flash_hide).
     bool has_weapon_flash_hide() const {
       return m_api->api_minor >= 135 &&

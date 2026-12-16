@@ -522,6 +522,14 @@ extern std::map<std::pair<int, std::uint32_t>, ClassModel> g_class_models;
 extern std::map<gaddr, SlotModel> g_address_models;
 extern std::map<std::pair<gaddr, int>, LayerModel> g_layer_models;  // by address and layer (1.126)
 extern std::map<std::pair<int, std::uint32_t>, ClassMaterial> g_class_materials;
+// The models the mods show in boxes of the screen (OpenRAC Commando 1.145, ui_model_set), by mod and
+// slot. Behind g_props_lock.
+struct UiModel {
+    std::uint32_t loads = 0;         // The level load it was set in.
+    std::filesystem::path mesh;      // The model's mesh file.
+    openrac_ui_model shown{};        // As the mod gave it.
+};
+extern std::map<std::pair<const openrac_mod*, int>, UiModel> g_ui_models;
 // The mods that hold the camera's visibility bypass (camera_visibility_bypass), each with its level
 // load; behind g_camera_visibility_lock.
 extern std::mutex g_camera_visibility_lock;
@@ -1029,6 +1037,7 @@ int api_on_moby_born(openrac_mod* mod, openrac_moby_born_fn fn, void* user);
 int api_moby_health(int slot, float set, float* out);
 
 int api_gui_hud_side(openrac_mod* mod);
+int api_ui_model_set(openrac_mod* mod, int slot, const openrac_ui_model* m);
 int api_on_mods_loaded(openrac_mod* mod, openrac_frame_fn fn, void* user);
 
 // What mods offer each other (interface 1.42, core.cpp): forgets the services `mod` offered and its

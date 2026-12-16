@@ -1607,6 +1607,7 @@ void fill_api(const Host& host) {
     g_api.hero_aim_set = api_hero_aim_set;
     g_api.moby_skin_at = api_moby_skin_at;
     g_api.gui_hud_side = api_gui_hud_side;
+    g_api.ui_model_set = api_ui_model_set;
     g_api_without_native_vulkan = g_api;
     g_api_without_native_vulkan.graphics = api_graphics_without_native_vulkan;
 

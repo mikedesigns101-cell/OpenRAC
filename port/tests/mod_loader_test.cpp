@@ -2972,6 +2972,22 @@ void check_the_moby_models() {
     g_address_class = 511;
 }
 
+// Checks the model the mod shows in a box of the screen (OpenRAC Commando 1.145): box 1 alone (the
+// refused calls changed nothing; box 2 was taken off), with its mesh, matrix, box, camera, the
+// ambient left to the port's and the light made unit; the mesh list did not grow.
+void check_the_ui_models() {
+    const std::vector<mods::UiModelDraw> ui = mods::ui_models_drawn();
+
+    CHECK(ui.size() == 1);
+    CHECK(
+        ui.size() == 1 && ui[0].mesh.filename() == "board.glb" && ui[0].matrix[1] == 1.0f
+        && ui[0].matrix[4] == -1.0f && ui[0].rect[0] == 300.0f && ui[0].rect[3] == 120.0f
+        && ui[0].eye[1] == -3.0f && ui[0].fov_y == 40.0f && ui[0].ambient[0] == 0.5f
+        && ui[0].light[2] == -1.0f && ui[0].light_rgb[1] == 0.8f
+    );
+    CHECK(mods::prop_meshes().size() == 1);
+}
+
 // Checks the heat haze and the HUD's line, each shown while its level is.
 void check_the_haze_and_hud() {
     // The heat haze, drawn while its level is.
@@ -3007,6 +3023,7 @@ void check_the_next_load(openrac_game_play& play, unsigned generation) {
     g_loads = 2;
     CHECK(mods::props_drawn().empty());
     CHECK(mods::moby_models_drawn().empty());
+    CHECK(mods::ui_models_drawn().empty());
     CHECK(mods::haze_drawn().empty());
     CHECK(mods::hud_texts().empty());
     // The looping hero sound went with its level: nothing left to stop.
@@ -3049,10 +3066,12 @@ void motion_reaches_the_game(const fs::path& plugins, const fs::path& dir) {
                                          9731, 9734, 9730, 9730, 9730, 9740, 9741, 9741, 9741, 9741,
                                          9741, 9741, 9744, 9740, 9740, 9744, 9760, 9761, 9761, 9761,
                                          9761, 9770, 9771, 9771, 9771, 9771, 9771, 9771, 9770, 9790,
-                                         9790, 9791, 9801, 9801}));
+                                         9790, 9791, 9801, 9801, 9880, 9881, 9881, 9881, 9881, 9881,
+                                         9881, 9881, 9880, 9880, 9880, 9880}));
     check_the_first_motion_frame();
     check_the_props(generation);
     check_the_moby_models();
+    check_the_ui_models();
     check_the_haze_and_hud();
     check_the_next_load(play, generation);
 }

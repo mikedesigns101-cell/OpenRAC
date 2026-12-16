@@ -4,6 +4,12 @@
 
 Newest first. A mod built for a minor loads on every port with that minor or a newer one.
 
+## 1.145
+
+A model of the mod's drawn in a box of the screen over the game's 2D, with a camera and a light of its own, every frame, the game paused or not (openrac_api.ui_model_set, openrac_ui_model, OPENRAC_UI_MODELS_MAX): a weapon turning in a menu's page. OpenRAC Commando only.
+
+Members: `ui_model_set`.
+
 ## 1.144
 
 OpenRAC Commando's table laid out with OpenRAC's members up to 1.43 before its own block (OPENRAC_MOD_API_COMMANDO_LAYOUT): a mod tells the SHARED_LAST it was built with (openrac_mod_info.shared_last), the port refuses another one and gives a mod that tells none the table without the block, and mod.hpp refuses a Commando port before 1.144.

@@ -21,6 +21,7 @@
 #include <chrono>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -501,6 +502,12 @@ public:
 
     // The game's occlusion mask this tick (std::nullopt when the game has none).
     void set_game_pvs(const std::optional<Pvs::Mask>& mask) { m_pvs.game = mask; }
+
+    // The light set (16 floats, as the game holds one: colour, direction, colour, direction) that
+    // stands for the bank's last set (kUiLightSet) in the draws until it is reset (none): a mod's
+    // model on the screen lit by its own light (OpenRAC Commando 1.145). Render path only.
+    static constexpr int kUiLightSet = 15;
+    void set_ui_light_set(const std::optional<std::array<float, 16>>& set) { m_ui_light_set = set; }
 
     // The light bank the mobys are lit from this frame (16 sets of 16 floats, as the game holds
     // it); until set, the level's exported sets.
@@ -1303,6 +1310,7 @@ private:
     unsigned m_palette = 0;           // RGBA32F texture, four texels per matrix
     unsigned m_lights = 0;            // RGBA8 texture, the ties' lit colours
     std::vector<float> m_light_sets;  // the level's 16 directional light sets (LevelData)
+    std::optional<std::array<float, 16>> m_ui_light_set;  // set_ui_light_set
     std::array<float, 16>
         m_level_directional_lights{};  // Level defaults for Enhanced direct light.
     // The user's directional light controls (set_directional_light_controls).

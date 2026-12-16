@@ -219,6 +219,64 @@ void draw_screen_mobys(
     owner.scene.draw_mobys(instances, menu, state);
 }
 
+// Draws the mods' models in boxes of the screen (OpenRAC Commando 1.145) over the frame in `target`
+// (bound): each in its box of the game's 512 x 416 (the 4:3 column of a wider target), the depth
+// inside it cleared, with its own camera and its own light set.
+void draw_ui_models(SceneRenderState& owner, const Kept& scene, const renderer::RenderTarget& target) {
+    // Nothing to draw, or no renderer to draw with.
+    if (scene.ui_models.empty() || !owner.renderer || target.width <= 0 || target.height <= 0) {
+        return;
+    }
+
+    const float picture = target.picture_scale_x > 0.0f ? target.picture_scale_x : 1.0f;
+    const auto width = static_cast<float>(target.width);
+    const auto height = static_cast<float>(target.height);
+
+    // Each box, in the order the mods gave them.
+    for (const Kept::UiModel& u : scene.ui_models) {
+        const float left = width * (1.0f - picture) * 0.5f + u.rect[0] / 512.0f * picture * width;
+        const float top = u.rect[1] / 416.0f * height;
+        const float w = u.rect[2] / 512.0f * picture * width;
+        const float h = u.rect[3] / 416.0f * height;
+        // GL counts rows from the bottom.
+        const int x0 = static_cast<int>(std::lround(left));
+        const int y0 = static_cast<int>(std::lround(height - top - h));
+        const int wi = static_cast<int>(std::lround(w));
+        const int hi = static_cast<int>(std::lround(h));
+
+        // A box of no pixel draws nothing.
+        if (wi <= 0 || hi <= 0) {
+            continue;
+        }
+
+        gl::glViewport(x0, y0, wi, hi);
+        gl::glEnable(gl::GL_SCISSOR_TEST);
+        gl::glScissor(x0, y0, wi, hi);
+        gl::glDepthMask(gl::GL_TRUE);
+        gl::glClearDepth(0.0);
+        gl::glClear(gl::GL_DEPTH_BUFFER_BIT);
+
+        renderer::FrameInput input;
+
+        input.camera.view = u.view;
+        input.camera.projection = renderer::perspective_reversed(
+            u.fov_y * 3.14159265f / 180.0f, w / h, 0.05f, 2000.0f
+        );
+        input.camera.position = u.eye;
+        // The box is its own picture: no cut at the 4:3 column's sides.
+        renderer::RenderTarget box = target;
+        box.picture_scale_x = 1.0f;
+        renderer::RenderState state{owner.renderer->textures(), box, {}};
+
+        owner.scene.set_ui_light_set(u.light_set);
+        owner.scene.draw_mobys({u.instance}, input, state);
+        owner.scene.set_ui_light_set(std::nullopt);
+    }
+
+    gl::glDisable(gl::GL_SCISSOR_TEST);
+    gl::glViewport(0, 0, target.width, target.height);
+}
+
 // Sets `input`'s water interactor to the first hero shadow anchor of `scene`, when its place is
 // finite; leaves it as it is otherwise.
 void set_water_interactor(renderer::FrameInput& input, const Kept& scene) {
@@ -412,6 +470,13 @@ void set_target_mobys(SceneFrame& frame) {
             owner, scene, {marker, framebuffer, size, centre_x, centre_y, clear_depth}
         );
     };
+
+    // The mods' models in boxes of the screen go over everything (OpenRAC Commando 1.145).
+    if (!scene.ui_models.empty()) {
+        frame.input.after_hud = [&owner, &scene](const renderer::RenderTarget& target) {
+            draw_ui_models(owner, scene, target);
+        };
+    }
 
     // Over a world drawn under a menu, the menu's mobys go on the screen at their markers.
     if (scene.world_under_menu) {

@@ -139,8 +139,15 @@ std::optional<renderer::Vec3> LevelScene::authored_light_direction(bool fill) co
 void LevelScene::bind_light_sets(const renderer::Shader& shader) const {
     const auto classic = shader.uniform("light_sets");
 
-    // The classic light sets go up only to shaders that read them, and only when all 16 are set.
-    if (classic >= 0 && m_light_sets.size() == std::size_t{16} * 16) {
+    // A mod's model on the screen (set_ui_light_set) is lit by its own set, in the last slot.
+    if (classic >= 0 && m_ui_light_set) {
+        std::vector<float> sets = m_light_sets;
+
+        sets.resize(std::size_t{16} * 16, 0.0f);
+        std::copy(m_ui_light_set->begin(), m_ui_light_set->end(), sets.begin() + kUiLightSet * 16);
+        glUniform4fv(classic, 64, sets.data());
+    } else if (classic >= 0 && m_light_sets.size() == std::size_t{16} * 16) {
+        // The classic light sets go up only to shaders that read them, and only when all 16 are set.
         glUniform4fv(classic, 64, m_light_sets.data());
     }
 

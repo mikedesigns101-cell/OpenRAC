@@ -715,6 +715,57 @@ static void motion_frame(void) {
             pt.size = sizeof pt;
             s_record(9800 + -s_api->particle_texture_register(s_mod, NULL));
         }
+
+        /* OpenRAC Commando 1.145: the model shown in box 1 of the screen, turned a quarter and
+         * looked at from 3 along -y; the refusals (a slot out of range, a model that is not the
+         * mod's, unknown flags, a short size, a value that is not a number, a box with no width,
+         * the eye at the target); box 2 set and taken off again, with -1 and with no struct.
+         * Recorded as 9880 + -answer. */
+        if (s_api->api_minor >= 145
+            && s_api->size >= offsetof(openrac_api, ui_model_set) + sizeof(void*)) {
+            openrac_ui_model ui;
+
+            memset(&ui, 0, sizeof ui);
+            ui.size = sizeof ui;
+            ui.model = s_model;
+            ui.matrix[1] = 1.0f;
+            ui.matrix[4] = -1.0f;
+            ui.matrix[10] = ui.matrix[15] = 1.0f;
+            ui.rect[0] = 300.0f;
+            ui.rect[1] = 100.0f;
+            ui.rect[2] = 160.0f;
+            ui.rect[3] = 120.0f;
+            ui.eye[1] = -3.0f;
+            ui.light[0] = 0.0f;
+            ui.light[2] = -2.0f;
+            ui.light_rgb[0] = ui.light_rgb[1] = ui.light_rgb[2] = 0.8f;
+            s_record(9880 + -s_api->ui_model_set(s_mod, 1, &ui));
+            s_record(9880 + -s_api->ui_model_set(s_mod, OPENRAC_UI_MODELS_MAX, &ui));
+            ui.model = s_model + 5;
+            s_record(9880 + -s_api->ui_model_set(s_mod, 0, &ui));
+            ui.model = s_model;
+            ui.flags = 1;
+            s_record(9880 + -s_api->ui_model_set(s_mod, 0, &ui));
+            ui.flags = 0;
+            ui.size = 8;
+            s_record(9880 + -s_api->ui_model_set(s_mod, 0, &ui));
+            ui.size = sizeof ui;
+            ui.fov_y = 0.0f / zero;
+            s_record(9880 + -s_api->ui_model_set(s_mod, 0, &ui));
+            ui.fov_y = 0.0f;
+            ui.rect[2] = 0.0f;
+            s_record(9880 + -s_api->ui_model_set(s_mod, 0, &ui));
+            ui.rect[2] = 160.0f;
+            ui.eye[1] = 0.0f;
+            s_record(9880 + -s_api->ui_model_set(s_mod, 0, &ui));
+            ui.eye[1] = -3.0f;
+            s_record(9880 + -s_api->ui_model_set(s_mod, 2, &ui));
+            ui.model = -1;
+            s_record(9880 + -s_api->ui_model_set(s_mod, 2, &ui));
+            ui.model = s_model;
+            s_record(9880 + -s_api->ui_model_set(s_mod, 2, &ui));
+            s_record(9880 + -s_api->ui_model_set(s_mod, 2, NULL));
+        }
     } else if (s_frames == 2) {
         openrac_joint_offset joints[2];
 

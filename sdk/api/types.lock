@@ -594,6 +594,18 @@ openrac_ui_item	label	8	const char *
 openrac_ui_item	choices	16	const char *const *
 openrac_ui_item	choice_count	24	uint32_t
 openrac_ui_item	choice	28	uint32_t
+openrac_ui_model	(size)	156	-
+openrac_ui_model	size	0	uint32_t
+openrac_ui_model	flags	4	uint32_t
+openrac_ui_model	model	8	int32_t
+openrac_ui_model	matrix	12	float[16]
+openrac_ui_model	rect	76	float[4]
+openrac_ui_model	eye	92	float[3]
+openrac_ui_model	target	104	float[3]
+openrac_ui_model	fov_y	116	float
+openrac_ui_model	ambient	120	float[3]
+openrac_ui_model	light	132	float[3]
+openrac_ui_model	light_rgb	144	float[3]
 openrac_view	(size)	96	-
 openrac_view	kind	0	uint32_t
 openrac_view	width	4	int32_t
