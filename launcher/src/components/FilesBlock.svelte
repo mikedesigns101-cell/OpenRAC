@@ -6,9 +6,11 @@
   import { api, errorText, type FilePlace, onAndroid } from "$lib/api";
   import { app, guardShown } from "$lib/app.svelte";
   import { supports } from "$lib/capabilities";
+  import { COMMANDO } from "$lib/commando";
 
   import Icon from "./Icon.svelte";
 
+  const name = COMMANDO.on ? COMMANDO.name : "OpenRAC";
   const versions = $derived(app.library?.games.flatMap((g) => g.versions) ?? []);
   let picked = $state<string | null>(app.version);
   const version = $derived(
@@ -57,8 +59,8 @@
 <section class="panel files" id="files">
   <h2>Files</h2>
   <p class="dim lead">
-    Every folder OpenRAC keeps your files in.{onAndroid
-      ? " They open in the Files app, under OpenRAC. Uninstalling asks whether to keep the app's data: keep it, and all of it is back when you install OpenRAC again."
+    Every folder {name} keeps your files in.{onAndroid
+      ? ` They open in the Files app, under ${name}. Uninstalling asks whether to keep the app's data: keep it, and all of it is back when you install ${name} again.`
       : ""}
   </p>
 

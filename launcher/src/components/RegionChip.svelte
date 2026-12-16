@@ -5,6 +5,7 @@
   import Menu, { type MenuItem } from "$components/Menu.svelte";
   import type { GameView, VersionView } from "$lib/api";
   import { app, chooseDisc } from "$lib/app.svelte";
+  import { COMMANDO } from "$lib/commando";
   import { choiceFor } from "$lib/discChoice";
   import { regionLabel } from "$lib/labels";
 
@@ -20,8 +21,9 @@
   );
   let switching = $state(false);
 
+  // OpenRAC: Commando plays one disc: nothing to switch.
   const items = $derived<MenuItem[]>(
-    choice
+    choice && !(COMMANDO.on && game.id === COMMANDO.game)
       ? game.versions
           .filter((v) => choice.versions.includes(v.key))
           .map((v) => ({

@@ -65,8 +65,13 @@ pub struct Config {
     /// The picked game's own bar, gold and coal (palettes.json game_colors) instead of the
     /// launcher's, in the launcher and the game's menu. On by default; off, every game wears the gold.
     pub game_colors: bool,
-    /// The Christmas theme: gentle snow falling behind the launcher's pages. On by default.
+    /// The Christmas theme: gentle snow falling behind the launcher's pages. Off by default in
+    /// OpenRAC: Commando.
     pub christmas_theme: bool,
+    /// Christmas mode was put off once ([`load`]): OpenRAC: Commando up to 0.2.16 saved it on by
+    /// default, so a settings file without this has it turned off; the player's choice is kept after.
+    #[serde(default)]
+    pub christmas_default_off: bool,
     /// The game writes a detailed log (OPENRAC_LOG=verbose): level loads, controller changes,
     /// what the port is missing. Off by default, so a log stays small.
     pub detailed_game_log: bool,
@@ -166,7 +171,8 @@ impl Default for Config {
             discord_client_id: None,
             theme: "openrac".into(),
             game_colors: true,
-            christmas_theme: true,
+            christmas_theme: false,
+            christmas_default_off: true,
             detailed_game_log: false,
             renderer: "vulkan".into(),
             safe_rendering: false,
@@ -205,6 +211,10 @@ impl Config {
 pub fn load(path: &Path) -> Config {
     let mut config: Config =
         std::fs::read_to_string(path).ok().and_then(|text| serde_json::from_str(&text).ok()).unwrap_or_default();
+    if !config.christmas_default_off {
+        config.christmas_theme = false;
+        config.christmas_default_off = true;
+    }
     if config.multiplayer_server_host.trim().eq_ignore_ascii_case(crate::multiplayer::FORMER_OFFICIAL_HOST)
         && config.multiplayer_server_port == crate::multiplayer::FORMER_OFFICIAL_PORT
     {
@@ -323,6 +333,21 @@ mod tests {
             assert!(read.setup_complete, "{bad}");
             assert_eq!(read.multiplayer_server_port, 7177, "{bad}");
         }
+    }
+
+    /// Christmas mode: off at first, off once for a file that saved the old default, then the
+    /// player's.
+    #[test]
+    fn christmas_mode_is_off_until_the_player_turns_it_on() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("launcher.json");
+        assert!(!load(&path).christmas_theme);
+        std::fs::write(&path, r#"{"setupComplete": true, "christmasTheme": true}"#).unwrap();
+        let mut config = load(&path);
+        assert!(!config.christmas_theme);
+        config.christmas_theme = true;
+        save(&path, &config).unwrap();
+        assert!(load(&path).christmas_theme);
     }
 
     /// A settings file from before the option looks for updates, and turning it off is kept.

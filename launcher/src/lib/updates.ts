@@ -329,7 +329,7 @@ export async function checkForUpdate(
       tag: `v${release.version}`,
       url:
         older && !source.channel ? `${source.page}/tag/launcher-v${release.version}` : source.page,
-      name: `OpenRAC Launcher v${release.version}`,
+      name: `${COMMANDO.on ? COMMANDO.name : "OpenRAC Launcher"} v${release.version}`,
       body: release.notes,
       publishedAt: release.date,
       canInstallDirectly: !older,
@@ -379,7 +379,7 @@ export async function checkForUpdate(
 async function checkBundledPython() {
   if (await api.launcherPythonBusy()) {
     throw new Error(
-      "OpenRAC's Python is still in use. Finish or close mod tools such as Import Looks before updating",
+      `${COMMANDO.on ? COMMANDO.name : "OpenRAC"}'s Python is still in use. Finish or close mod tools such as Import Looks before updating`,
     );
   }
 }

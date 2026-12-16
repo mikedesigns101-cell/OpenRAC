@@ -417,6 +417,7 @@ let config: Config = {
   christmasTheme: !new URLSearchParams(typeof location === "undefined" ? "" : location.search).has(
     "nosnow",
   ),
+  christmasDefaultOff: true,
   detailedGameLog: false,
   // ?vulkan: the desktop's Vulkan renderer is chosen (Settings, Advanced).
   renderer: new URLSearchParams(typeof location === "undefined" ? "" : location.search).has(

@@ -82,16 +82,22 @@ export function isPlaying(v: VersionView): boolean {
 const action = (v: VersionView, id: string): ActionView | null =>
   v.actions.find((a) => a.id === id && a.thisPlatform) ?? null;
 
+/** The one version of GAME this launcher plays, when it plays only one (OpenRAC: Commando: the
+ *  mod installs on that disc alone). */
+const onlyDisc = (game: string): string | null =>
+  COMMANDO.on && game === COMMANDO.game ? COMMANDO.versionKey : null;
+
 /** The image of GAME to set it up from: the one in the player's games folder, if it holds one;
  *  the chosen disc when the launcher knows more than one, from the games folder or the
  *  image it was set up from before. */
 export function foundDisc(game: string): { path: string; inFolder: boolean } | null {
   const choice = choiceFor(app.discChoices, game);
-  const chosen = choice?.chosen;
+  // OpenRAC: Commando sets up its own disc alone, whatever was chosen before.
+  const chosen = onlyDisc(game) ?? choice?.chosen;
   const found = app.discs.find((d) => d.game === game && (!chosen || d.version === chosen));
 
   if (found) return { path: found.path, inFolder: true };
-  const picked = choice ? choice.images[choice.chosen] : undefined;
+  const picked = choice && chosen ? choice.images[chosen] : undefined;
 
   return picked ? { path: picked, inFolder: false } : null;
 }
@@ -145,7 +151,14 @@ export async function chooseGamesFolder(): Promise<number | null> {
     return 0;
   }
 
+  if (COMMANDO.on && !found.some((d) => d.version === COMMANDO.versionKey)) {
+    toast(`${COMMANDO.name} needs the NTSC-U v1.01 disc: no image of it was found.`, "error");
+  }
+
   for (const disc of found) {
+    const only = onlyDisc(disc.game);
+
+    if (only && disc.version !== only) continue;
     const game = app.library?.games.find((g) => g.id === disc.game);
     const version = game?.versions.find((x) => x.key === disc.version);
     const play = version ? action(version, "play") : null;
@@ -163,6 +176,10 @@ export async function chooseGamesFolder(): Promise<number | null> {
  *  whose disc image was found, else the first one that can be played. With two of its
  *  discs known, the one chosen on the game's page (discChoice.ts). */
 export function playerVersion(game: GameView): VersionView | null {
+  const only = game.versions.find((v) => v.key === onlyDisc(game.id));
+
+  if (only) return only;
+
   return pickVersion(game.versions, {
     chosen: choiceFor(app.discChoices, game.id)?.chosen,
     own: game.install?.extracted?.version,
@@ -333,6 +350,20 @@ export function playerState(game: GameView, v: VersionView): PlayerState {
       disabled: true,
       status: "Not playable here yet",
       tone: "info",
+    };
+  }
+
+  // OpenRAC: Commando: another disc set up is said, and Setup from the right one is offered.
+  if (other && onlyDisc(v.game)) {
+    return {
+      ...base,
+      kind: "set-up",
+      label: "Setup from your NTSC-U disc",
+      icon: "disc",
+      hint: `${COMMANDO.name} needs the NTSC-U v1.01 disc. The setup here is from another one.`,
+      primary: true,
+      status: "Wrong disc",
+      tone: "warn",
     };
   }
 

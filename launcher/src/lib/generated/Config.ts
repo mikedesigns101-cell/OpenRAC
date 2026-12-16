@@ -96,9 +96,15 @@ theme: string,
  */
 gameColors: boolean, 
 /**
- * The Christmas theme: gentle snow falling behind the launcher's pages. On by default.
+ * The Christmas theme: gentle snow falling behind the launcher's pages. Off by default in
+ * OpenRAC: Commando.
  */
 christmasTheme: boolean, 
+/**
+ * Christmas mode was put off once ([`load`]): OpenRAC: Commando up to 0.2.16 saved it on by
+ * default, so a settings file without this has it turned off; the player's choice is kept after.
+ */
+christmasDefaultOff: boolean, 
 /**
  * The game writes a detailed log (OPENRAC_LOG=verbose): level loads, controller changes,
  * what the port is missing. Off by default, so a log stays small.
