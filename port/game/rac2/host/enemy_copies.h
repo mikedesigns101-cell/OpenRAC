@@ -42,6 +42,7 @@ typedef struct rac2_copy_class {
     const char* what;
 } rac2_copy_class;
 
+/* The classes the port never copies, and how many there are. */
 extern const rac2_copy_class rac2_copy_never[];
 extern const unsigned rac2_copy_never_count;
 
@@ -94,6 +95,40 @@ int rac2_copy_detail(const rac2_moby_table* table, gaddr moby);
  * room in the pool, a spawned moby it names that others share). */
 gaddr rac2_copy_make(const rac2_moby_table* table, gaddr moby, int index);
 
+/* Whether the placed moby at `moby` may be copied as rac2_copy_check says, but of any kind
+ * (OpenRAC Commando's moby_create, 1.131: crates, platforms): RAC2_COPY_NOT_ENEMY never. */
+int rac2_copy_check_any(const rac2_moby_table* table, gaddr moby);
+
+/* A copy of the placed moby at `moby` (rac2_copy_check_any's OK) at its own place, for the caller to
+ * move (rac2_moby_relocate): its address, or 0 (no room in the pool or the copies' room). */
+gaddr rac2_copy_make_at(const rac2_moby_table* table, gaddr moby);
+
+/* What rac2_copy_make_forced may take as a template (OpenRAC Commando's 1.137, moby_create's
+ * OPENRAC_CREATE_SCRIPTED, _LISTED and _LIVE): a scripted placed moby, one of a listed class, or a
+ * live spawned one. Such a copy is detached: on no group's list (+0x21 none), so no squad, wave or
+ * door counts it. */
+#define RAC2_COPY_ALLOW_SCRIPTED 0x1u
+#define RAC2_COPY_ALLOW_LISTED 0x2u
+#define RAC2_COPY_ALLOW_LIVE 0x4u
+
+/* rac2_copy_make_at with `allow`: its address, or 0. */
+gaddr rac2_copy_make_forced(const rac2_moby_table* table, gaddr moby, uint32_t allow);
+
+/* The arena (rac2_copy_arenas' row + 1, 0 none) whose reserve the live moby at `moby` is in, a
+ * placed member or a copy of one, its reserve's state in *dormant, its pod's in *held and the arena's controller's and
+ * pods' classes in keys[0..1]. */
+int rac2_copy_arena_of(gaddr moby, uint8_t* dormant, uint8_t* held, int16_t keys[2]);
+
+/* moby_born.c (1.136): up while the port makes a moby through CreateMoby (copies, solids, a mod's
+ * mobys), which is then not told as born; and the moments it watches. */
+extern int rac2_port_creating;
+/* CreateMoby for the port itself (not told as born). */
+gaddr rac2_port_create(int oclass);
+void rac2_born_created(gaddr moby, gaddr creator);
+void rac2_born_copy_made(gaddr moby);
+void rac2_born_loop_start(void);
+void rac2_born_after_update(gaddr object);
+
 /* The `i`-th copy of this load (0 past the last), alive or not, and its original in *orig. */
 gaddr rac2_copy_at(int i, gaddr* orig);
 
@@ -106,7 +141,7 @@ int rac2_copy_is(gaddr moby);
 /* CreateMoby gave out the slot `moby`: a dead copy's index is taken off the groups' lists. */
 void rac2_copy_slot_taken(gaddr moby);
 
-/* The moby at `moby` has just left the live states (+0x20 at 0x80 or over: its own death, or a
+/* The moby at `moby` has left the live states (+0x20 at 0x80 or over: its own death, or a
  * mod's kill): a copy's index is taken off its group's list at once, so no squad counts or writes
  * to it. */
 void rac2_copy_gone(gaddr moby);
@@ -124,6 +159,13 @@ void rac2_copy_groups_tidy(void);
  * whose pvars word no longer names them. For the port's own checks (weapon_culling.c): a copy's
  * pvars in the port's memory are its own, not a stray word. */
 gaddr rac2_copy_pvars(gaddr moby, uint32_t* bytes);
+
+/* The bytes of pvars the level's file gives the placed moby at `moby` (as the copies' scan read
+ * them), 0 when not known. */
+uint32_t rac2_placed_pvars_bytes(gaddr moby);
+
+/* The live moby in `slot` moved to `position` (moby_relocate.c; openrac_game_play.moby_relocate). */
+int rac2_moby_relocate(int32_t slot, float position[3], uint32_t flags);
 
 /* The copies made since the level's last load. */
 int rac2_copy_count(void);

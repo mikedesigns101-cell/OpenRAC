@@ -147,7 +147,7 @@
 #define COLLECTED_CHECKPOINT OPENRAC_DATA(RAC2_ADDR(0x002119B0u))
 #define COLLECTED_FIRST 0x464u
 #define MAP_INDEX RAC2_g_playerProgress
-#define UID_MAX 2048 /* the nibble table's ids: 1024 bytes of two */
+#define UID_COUNT 2048 /* the nibble table's ids: 1024 bytes of two */
 
 /* ---- What a copy may be ---- */
 
@@ -155,9 +155,11 @@
  * bytes each, and a later challenge mode's Swarm three copies of each: 192 KB ran out there), the
  * pool's slots kept free, the copies of one load at most. */
 #define PVARS_MAX 0x800u
-#define ROOM_BYTES 0x80000u
+/* The largest pvars a detached copy (1.137) takes: Smolg's 2345 and 3019 have more than PVARS_MAX. */
+#define PVARS_DETACHED_MAX 0x2000u
+#define ROOM_BYTES 0x180000u
 #define RESERVE 128
-#define COPIES_MAX 1024
+#define COPIES_MAX 4096
 /* The records and blocks a file is believed to have at most, the entries of a list. */
 #define RECORDS_MAX 4096
 #define BLOBS_MAX 8192
@@ -283,12 +285,21 @@ static struct {
     gaddr dynamic;
     gaddr file;
     int8_t verdict[PLACED_MAX];
+    /* The verdict of any kind (moby_create, OpenRAC Commando's 1.131: a crate or a platform copied
+     * as an enemy is); the same as `verdict` for the creatures. */
+    int8_t any[PLACED_MAX];
     uint8_t detail[PLACED_MAX];
     /* An arena's member: its row of rac2_copy_arenas + 1 (0 none) and the reserve's group. */
     uint8_t arena[PLACED_MAX];
     uint8_t arena_group[PLACED_MAX];
     int16_t blob[PLACED_MAX];
     uint16_t size[PLACED_MAX];
+    /* Its pvars' size whatever the verdict (0 past PVARS_MAX): a detached copy's (1.137). */
+    uint16_t full_size[PLACED_MAX];
+    /* `blob` and `size` of any kind (`any`): kept apart, so the copies of enemies read the other
+     * mobys' pvars as before. */
+    int16_t any_blob[PLACED_MAX];
+    uint16_t any_size[PLACED_MAX];
     int inner_count;
     int16_t inner_blob[INNER_MAX];
     uint16_t inner_offset[INNER_MAX];
@@ -313,14 +324,14 @@ static struct {
 } made;
 
 /* The marks of the file's records, by save id and by record. */
-static int16_t record_of_uid[UID_MAX];
-static gaddr record_at[UID_MAX];
+static int16_t record_of_uid[UID_COUNT];
+static gaddr record_at[UID_COUNT];
 static int16_t uid_of_record[RECORDS_MAX];
-static uint8_t uid_marks[UID_MAX];
+static uint8_t uid_marks[UID_COUNT];
 static uint8_t names_moby[BLOBS_MAX / 8];
 static uint8_t named[PLACED_MAX / 8];
-static uint8_t uid_arena[UID_MAX];
-static uint8_t uid_arena_group[UID_MAX];
+static uint8_t uid_arena[UID_COUNT];
+static uint8_t uid_arena_group[UID_COUNT];
 #define MARK_SCRIPT RAC2_COPY_WHY_SCRIPT
 #define MARK_GROUP RAC2_COPY_WHY_GROUP
 /* A member of an arena's reserve (rac2_copy_arenas): not a reason to refuse. */
@@ -377,8 +388,8 @@ static int read_records(gaddr file, int32_t* count) {
             return 0;
         }
         const int32_t uid = GREF(int32_t, p + RECORD_UID);
-        uid_of_record[i] = uid >= 0 && uid < UID_MAX ? (int16_t)uid : -1;
-        if (uid >= 0 && uid < UID_MAX) {
+        uid_of_record[i] = uid >= 0 && uid < UID_COUNT ? (int16_t)uid : -1;
+        if (uid >= 0 && uid < UID_COUNT) {
             record_of_uid[uid] = (int16_t)i;
             record_at[uid] = p;
             if (GREF(int32_t, p + RECORD_SCRIPT_SLOT) != -1) {
@@ -541,7 +552,8 @@ static int8_t judge(
     int16_t* blob,
     uint16_t* size_out,
     uint8_t* detail,
-    int* stale
+    int* stale,
+    int any_kind
 ) {
     *blob = -1;
     *size_out = 0;
@@ -550,12 +562,22 @@ static int8_t judge(
         return RAC2_COPY_NOT_PLACED;
     }
     const gaddr cls = GREF(gaddr, m + MOBY_CLASS);
-    if (cls == 0 || !in_ram(cls, CLASS_KIND + 2) || GREF(int16_t, cls + CLASS_KIND) != KIND_ENEMY) {
+    if (cls == 0 || !in_ram(cls, CLASS_KIND + 2)
+        || (!any_kind && GREF(int16_t, cls + CLASS_KIND) != KIND_ENEMY)) {
         return RAC2_COPY_NOT_ENEMY;
     }
     const int16_t uid = GREF(int16_t, m + MOBY_UID);
-    if (uid < 0 || uid >= UID_MAX || (GREF(uint8_t, m + MOBY_REWARD) & 0x80u) != 0
-        || record_of_uid[uid] < 0) {
+    if (uid < 0 || uid >= UID_COUNT || record_of_uid[uid] < 0) {
+        return RAC2_COPY_NOT_PLACED;
+    }
+    if ((GREF(uint8_t, m + MOBY_REWARD) & 0x80u) != 0) {
+        /* Placed with no reward: its block still noted (never a stale file), for a detached copy
+         * (1.137, OPENRAC_CREATE_SCRIPTED), which drops nothing either. */
+        const int32_t kb = GREF(int32_t, record_at[uid] + RECORD_PVARS);
+        if (kb >= 0 && kb < BLOBS_MAX
+            && GREF(gaddr, blobs + BLOB_BYTES * (uint32_t)kb) == GREF(gaddr, m + MOBY_PVARS)) {
+            *blob = (int16_t)kb;
+        }
         return RAC2_COPY_NOT_PLACED;
     }
     /* The record's block is the moby's pvars while the file is the one loaded. */
@@ -625,9 +647,30 @@ static int scanned(const rac2_moby_table* t) {
     int stale = 0;
     for (uint32_t s = 0; s < placed && !stale; ++s) {
         const gaddr m = t->base + s * MOBY_SIZE;
-        scan.verdict[s] = judge(m, s, blobs, &scan.blob[s], &scan.size[s], &scan.detail[s], &stale);
+        scan.verdict[s] =
+            judge(m, s, blobs, &scan.blob[s], &scan.size[s], &scan.detail[s], &stale, 0);
+        scan.any[s] = scan.verdict[s];
+        if (scan.verdict[s] == RAC2_COPY_NOT_ENEMY) {
+            /* Judged again of any kind; a stale record of another kind marks that one alone. */
+            int stale_any = 0;
+            uint8_t detail_any = 0;
+            scan.any[s] = judge(
+                m, s, blobs, &scan.any_blob[s], &scan.any_size[s], &detail_any, &stale_any, 1
+            );
+            if (stale_any) {
+                scan.any[s] = RAC2_COPY_UNKNOWN;
+            }
+        } else {
+            scan.any_blob[s] = scan.blob[s];
+            scan.any_size[s] = scan.size[s];
+        }
+        const int16_t full_blob = scan.any_blob[s] >= 0 ? scan.any_blob[s] : scan.blob[s];
+        if (full_blob >= 0) {
+            const uint32_t z = GREF(uint32_t, blobs + BLOB_BYTES * (uint32_t)full_blob + 4u);
+            scan.full_size[s] = (uint16_t)(z <= PVARS_DETACHED_MAX ? z : 0);
+        }
         const int16_t uid = GREF(int16_t, m + MOBY_UID);
-        if (scan.verdict[s] == RAC2_COPY_OK && uid >= 0 && uid < UID_MAX
+        if (scan.verdict[s] == RAC2_COPY_OK && uid >= 0 && uid < UID_COUNT
             && (uid_marks[uid] & MARK_ARENA) != 0) {
             scan.arena[s] = uid_arena[uid];
             scan.arena_group[s] = uid_arena_group[uid];
@@ -638,7 +681,7 @@ static int scanned(const rac2_moby_table* t) {
                           && q < inner + 8u * LIST_MAX && scan.inner_count < INNER_MAX;
          q += 8) {
         const int32_t k = GREF(int32_t, q), off = GREF(int32_t, q + 4);
-        if (k < BLOBS_MAX && off >= 0 && off < (int32_t)PVARS_MAX) {
+        if (k < BLOBS_MAX && off >= 0 && off < (int32_t)PVARS_DETACHED_MAX) {
             scan.inner_blob[scan.inner_count] = (int16_t)k;
             scan.inner_offset[scan.inner_count] = (uint16_t)off;
             ++scan.inner_count;
@@ -659,6 +702,19 @@ int rac2_copy_check(const rac2_moby_table* t, gaddr moby) {
         return RAC2_COPY_UNKNOWN;
     }
     return scan.verdict[(moby - t->base) / MOBY_SIZE];
+}
+
+int rac2_copy_check_any(const rac2_moby_table* t, gaddr moby) {
+    if (t == NULL || moby < t->base || moby >= t->end || (moby - t->base) % MOBY_SIZE != 0) {
+        return RAC2_COPY_UNKNOWN;
+    }
+    if (moby >= t->dynamic) {
+        return RAC2_COPY_NOT_PLACED;
+    }
+    if (!scanned(t)) {
+        return RAC2_COPY_UNKNOWN;
+    }
+    return scan.any[(moby - t->base) / MOBY_SIZE];
 }
 
 int rac2_copy_detail(const rac2_moby_table* t, gaddr moby) {
@@ -1339,6 +1395,15 @@ static uint32_t pvars_size(const rac2_moby_table* t, gaddr m) {
     return i < PLACED_MAX ? scan.size[i] : 0;
 }
 
+uint32_t rac2_placed_pvars_bytes(gaddr moby) {
+    const gaddr base = GREF(gaddr, OPENRAC_DATA(RAC2_g_mobyTableBase));
+    if (scan.valid != 1 || base == 0 || moby < base || (moby - base) % MOBY_SIZE != 0) {
+        return 0;
+    }
+    const uint32_t i = (moby - base) / MOBY_SIZE;
+    return i < PLACED_MAX ? scan.size[i] : 0;
+}
+
 /* Whether the pvars of the moby at `m` name `who`. */
 static int names(const rac2_moby_table* t, gaddr m, gaddr who) {
     const gaddr pvars = GREF(gaddr, m + MOBY_PVARS);
@@ -1456,15 +1521,18 @@ static void take_record(gaddr m, gaddr orig, const float delta[3]) {
     }
     for (unsigned c = 0; c < 3; ++c) {
         GREF(float, m + MOBY_POS + 4u * c) += delta[c];
+        /* The sphere is kept in 1/1024 units (func_002A4E68; profile.cpp's moby_sphere). */
         if (GREF(float, m + MOBY_SPHERE + 12u) > 0.0f) {
-            GREF(float, m + MOBY_SPHERE + 4u * c) += delta[c];
+            GREF(float, m + MOBY_SPHERE + 4u * c) += delta[c] * 1024.0f;
         }
     }
 }
 
 /* A new slot of the class of the moby at `like`: 0 for none, or one left with no class. */
 static gaddr new_slot(gaddr like) {
+    ++rac2_port_creating;
     const gaddr m = func_0029EFD0(GREF(int16_t, like + MOBY_OCLASS));
+    --rac2_port_creating;
     if (m == 0) {
         return 0;
     }
@@ -1476,15 +1544,34 @@ static gaddr new_slot(gaddr like) {
     return m;
 }
 
-gaddr rac2_copy_make(const rac2_moby_table* t, gaddr orig, int index) {
-    if (index < 0 || rac2_copy_check(t, orig) != RAC2_COPY_OK) {
+/* rac2_copy_make, or with `at_orig` (moby_create, 1.131) at the original's own place (the caller
+ * moves it) and of any kind with `any_kind`; `allow` (RAC2_COPY_ALLOW_*, 1.137) lets a scripted or
+ * listed placed moby, or a live spawned one, be the template of a detached copy. */
+static gaddr copy_make(
+    const rac2_moby_table* t, gaddr orig, int index, int at_orig, int any_kind, uint32_t allow
+) {
+    if (index < 0) {
+        return 0;
+    }
+    const int verdict = any_kind ? rac2_copy_check_any(t, orig) : rac2_copy_check(t, orig);
+    /* A spawned template (OpenRAC Commando's 1.137): a live moby past the placed ones, its slot's
+     * 0x80 bytes of pvars, no record of the level's. */
+    const int live = verdict == RAC2_COPY_NOT_PLACED && (allow & RAC2_COPY_ALLOW_LIVE) != 0
+                     && orig >= t->dynamic && live_moby(t, orig) && scanned(t);
+    /* A placed one with no reward (the level's file names no drop for it): detached too. */
+    const int unrewarded = verdict == RAC2_COPY_NOT_PLACED && (allow & RAC2_COPY_ALLOW_SCRIPTED) != 0
+                           && orig >= t->base && orig < t->dynamic && live_moby(t, orig) && scanned(t);
+    const int detached = live || unrewarded
+                         || (verdict == RAC2_COPY_SCRIPTED && (allow & RAC2_COPY_ALLOW_SCRIPTED))
+                         || (verdict == RAC2_COPY_LISTED && (allow & RAC2_COPY_ALLOW_LISTED));
+    if (verdict != RAC2_COPY_OK && !detached) {
         return 0;
     }
     forget_old();
     /* An arena's member is copied while it waits in the reserve (or before its first update, as
      * the level loads): a copy of one in a pod or in the fight would hold no place in either. */
-    const uint32_t placed_slot = (orig - t->base) / MOBY_SIZE;
-    const int arena = scan.arena[placed_slot];
+    const uint32_t placed_slot = live ? 0u : (orig - t->base) / MOBY_SIZE;
+    const int arena = live || detached ? 0 : scan.arena[placed_slot];
     const uint8_t orig_state = GREF(uint8_t, orig + MOBY_STATE);
     if (arena > 0 && orig_state != 0 && orig_state != rac2_copy_arenas[arena - 1].dormant) {
         return 0;
@@ -1494,8 +1581,14 @@ gaddr rac2_copy_make(const rac2_moby_table* t, gaddr orig, int index) {
     if (nparts < 0 || made.count >= COPIES_MAX || free_slots(t) <= RESERVE + nparts) {
         return 0;
     }
-    const int16_t k = scan.blob[(orig - t->base) / MOBY_SIZE];
-    const uint32_t size = scan.size[(orig - t->base) / MOBY_SIZE];
+    const int16_t k =
+        live ? (int16_t)-1 : (any_kind ? scan.any_blob : scan.blob)[(orig - t->base) / MOBY_SIZE];
+    const uint32_t size = live       ? SLOT_PVARS
+                          : detached ? scan.full_size[placed_slot]
+                                     : (any_kind ? scan.any_size : scan.size)[placed_slot];
+    if (detached && size == 0 && GREF(gaddr, orig + MOBY_PVARS) != 0) {
+        return 0;
+    }
     /* A rider that has found its platform: a copy would take its place on it. */
     if (rides(t, GREF(gaddr, orig + MOBY_PVARS), size)) {
         return 0;
@@ -1515,7 +1608,9 @@ gaddr rac2_copy_make(const rac2_moby_table* t, gaddr orig, int index) {
         }
     }
     float spot[3];
-    if (!find_spot(t, orig, index, spot)) {
+    if (at_orig) {
+        memcpy(spot, G(orig + MOBY_POS), sizeof spot);
+    } else if (!find_spot(t, orig, index, spot)) {
         /* A member of an arena's reserve waits out of sight; the pod that carries it in sets its
          * place as it lets it go. */
         if (arena == 0) {
@@ -1612,6 +1707,9 @@ gaddr rac2_copy_make(const rac2_moby_table* t, gaddr orig, int index) {
         if (GREF(uint8_t, m + MOBY_GROUP) != group) {
             (void)join_group(t, m);
         }
+    } else if (detached) {
+        /* Off every group: a set piece's (a wave, a door's count) never counts it. */
+        GREF(uint8_t, m + MOBY_GROUP) = GROUP_NONE;
     } else {
         (void)join_group(t, m);
     }
@@ -1624,7 +1722,50 @@ gaddr rac2_copy_make(const rac2_moby_table* t, gaddr orig, int index) {
     made.pvars[made.count] = to;
     made.bytes[made.count] = room_need > 0 ? room_need : SLOT_PVARS;
     ++made.count;
+    if (arena > 0) {
+        rac2_born_copy_made(m);
+    }
     return m;
+}
+
+gaddr rac2_copy_make(const rac2_moby_table* t, gaddr orig, int index) {
+    return copy_make(t, orig, index, 0, 0, 0);
+}
+
+gaddr rac2_copy_make_at(const rac2_moby_table* t, gaddr orig) {
+    return copy_make(t, orig, 0, 1, 1, 0);
+}
+
+gaddr rac2_copy_make_forced(const rac2_moby_table* t, gaddr orig, uint32_t allow) {
+    return copy_make(t, orig, 0, 1, 1, allow);
+}
+
+int rac2_copy_arena_of(gaddr m, uint8_t* dormant, uint8_t* held, int16_t keys[2]) {
+    const gaddr base = GREF(gaddr, TABLE_BASE);
+    if (base == 0 || m < base || (m - base) % MOBY_SIZE != 0 || scan.valid != 1
+        || scan.loads != this_load()) {
+        return 0;
+    }
+    int row = 0;
+    const uint32_t s = (m - base) / MOBY_SIZE;
+    if (m < scan.dynamic && s < PLACED_MAX) {
+        row = scan.arena[s];
+    } else if (made.loads == this_load()) {
+        for (int i = 0; i < made.count && row == 0; ++i) {
+            if (made.moby[i] == m && copy_alive(i)) {
+                row = made.arena[i];
+            }
+        }
+    }
+    if (row <= 0 || (unsigned)row > rac2_copy_arenas_count) {
+        return 0;
+    }
+    const rac2_copy_arena* a = &rac2_copy_arenas[row - 1];
+    *dormant = a->dormant;
+    *held = a->held;
+    keys[0] = a->controller;
+    keys[1] = a->pod;
+    return row;
 }
 
 /* ---- A copy's death ---- */
@@ -1659,7 +1800,7 @@ void func_002A6C58(gaddr moby, int flags, int arg) {
     made.died[index] = 1;
     const int16_t uid = GREF(int16_t, moby + MOBY_UID);
     const int32_t map = GREF(int32_t, MAP_INDEX);
-    const int known = uid >= 0 && uid < UID_MAX && map >= 0 && map < 32;
+    const int known = uid >= 0 && uid < UID_COUNT && map >= 0 && map < 32;
     const gaddr nibble =
         known ? NIBBLES + (uint32_t)(uid >> 1) + NIBBLE_MAP_BYTES * (uint32_t)map : 0;
     const gaddr collected = known ? COLLECTED + COLLECTED_FIRST + (uint32_t)uid : 0;

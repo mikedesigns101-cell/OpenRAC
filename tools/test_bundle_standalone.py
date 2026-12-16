@@ -11,7 +11,9 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+import asm_part
 import bundle_standalone as bundle
+from openrac_common import games
 
 
 def game_format(game: str) -> str:
@@ -155,10 +157,10 @@ class PlayerActions(unittest.TestCase):
         self.assertNotIn("python", play.get("requires", []))
 
     def test_ci_smoke_checks_use_only_packaged_native_bake_entry_points(self):
-        workflow = (bundle.ROOT/'.github/workflows/launcher.yml').read_text()
-        self.assertNotIn('$COPY/port/enhanced/tools/baker/',workflow)
-        self.assertIn('"$baker" --print-water-profile',workflow)
-        self.assertIn('"$baker" --print-interior-profile',workflow)
+        script = (bundle.ROOT/'.crow/scripts/dev-build.sh').read_text()
+        self.assertNotIn('$copy/port/enhanced/tools/baker/',script)
+        self.assertIn('"$baker" --print-water-profile',script)
+        self.assertIn('"$baker" --print-interior-profile',script)
 
     def test_the_probe_bake_reads_and_writes_the_data_folder(self):
         for version, actions in (("pal", self.pal), ("ntsc", self.ntsc)):
@@ -213,6 +215,64 @@ class PlayerActions(unittest.TestCase):
         self.assertEqual(play["artifact"], "port/build/release/openrac-rac2-ntsc.exe")
         for game in ("openrac-rac2-ntsc", "openrac-rac2-pal", "openrac-rac2-ntsc2"):
             self.assertIn(game, bundle.GAMES)
+
+    def test_the_games_carried_are_the_manifests_shipped_ones(self):
+        # game.json "ship", one list for CI's builds, the APK's and this copy.
+        self.assertEqual(bundle.GAMES, tuple(f"openrac-{g}" for g in games.shipped()))
+        self.assertEqual(bundle.GAMES[0], "openrac-rac1-pal")
+        self.assertIn("openrac-rac3-pal", bundle.GAMES)
+        self.assertNotIn("rac3-pal", games.shipped("android"))
+
+    def test_up_your_arsenal_builds_its_part_from_the_disc_before_play(self):
+        system = asm_part.host_system()
+        actions = bundle.player_actions(parts={"rac3-pal": "0123456789abcdef"})["versions"]["rac3/pal"]
+        ids = [a["id"] for a in actions]
+        self.assertLess(ids.index("port-part"), ids.index("play"))
+        part = actions[ids.index("port-part")]
+        play = actions[ids.index("play")]
+        made = f"{{data}}/asm-part/0123456789abcdef/{asm_part.part_name('rac3-pal', system)}"
+        self.assertEqual(part["args"], ["tools/asm_part.py", "build", "rac3-pal", "--disc", "{disc}",
+                                        "--out", "{data}/asm-part/0123456789abcdef"])
+        self.assertEqual(part["makes"], made)
+        self.assertEqual(part["platforms"], [system])
+        self.assertEqual(part["requires"], ["disc", "python"])
+        self.assertEqual(play["args"][-2:], ["--asm-part", made])
+        self.assertIn(made, [n["path"] for n in play["needs"]])
+        # Nothing is built from the source on the player's computer, as for the other games.
+        self.assertNotIn("port-build", ids)
+        self.assertNotIn("port-rebuild", ids)
+        # A game with no kit in the copy has no such step.
+        self.assertNotIn("port-part", [a["id"] for a in bundle.player_actions()["versions"]["rac3/pal"]])
+
+    def test_up_your_arsenal_uses_the_same_disc_part_with_mods_on_or_off(self):
+        for system in ("windows", "linux", "macos"):
+            with self.subTest(system=system), mock.patch.object(asm_part, "host_system", return_value=system):
+                actions = bundle.player_actions(parts={"rac3-pal": "0123456789abcdef"})["versions"]["rac3/pal"]
+                self.assertEqual([a["id"] for a in actions].count("port-part"), 1)
+                by_id = {a["id"]: a for a in actions}
+                made = by_id["port-part"]["makes"]
+                for name in ("play", "play-edited"):
+                    launch = by_id[name]
+                    self.assertEqual(launch["args"][-2:], ["--asm-part", made])
+                    self.assertEqual([n["path"] for n in launch["needs"]].count(made), 1)
+                self.assertIn("--mods", by_id["play-edited"]["args"])
+                self.assertNotIn("--mods", by_id["play"]["args"])
+
+    def test_the_copy_carries_zig_and_on_macos_what_its_linker_reads(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            zig, out = Path(tmp) / "zig", Path(tmp) / "out"
+            for rel in ("zig", "LICENSE", "lib/libcxx/LICENSE.TXT", "lib/std/std.zig", "lib/libc/darwin/libSystem.tbd",
+                        "lib/libc/glibc/LICENSES"):
+                (zig / rel).parent.mkdir(parents=True, exist_ok=True)
+                (zig / rel).write_text(rel)
+            self.assertEqual(bundle.copy_part_zig(zig, out, "macos"), ["Zig"])
+            self.assertTrue((out / "tools/part-zig/zig").is_file())
+            self.assertTrue((out / "tools/part-zig/lib/libc/darwin/libSystem.tbd").is_file())
+            self.assertTrue((out / "port/build/release/licenses/zig/LLVM-LICENSE.TXT").is_file())
+            linux = Path(tmp) / "linux"
+            bundle.copy_part_zig(zig, linux, "linux")
+            self.assertFalse((linux / "tools/part-zig/lib").exists())
+            self.assertTrue((linux / "port/build/release/licenses/zig/GLIBC-LICENSES").is_file())
 
     def test_android_plays_going_commando_with_no_part(self):
         actions = {a["id"]: a for a in bundle.player_actions(android=True)["versions"]["rac2/ntsc"]}
@@ -440,6 +500,20 @@ class Bundle(unittest.TestCase):
             exe.write_bytes(b"MZ")
             self.assertFalse(bundle.strip_debug(exe))
             self.assertEqual(exe.read_bytes(), b"MZ")
+
+    @unittest.skipUnless(sys.platform == "darwin" and shutil.which("cc")
+                         and (shutil.which("llvm-strip") or shutil.which("strip")), "needs a macOS compiler and strip")
+    def test_macos_programs_go_without_their_debug_map(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            source, program = Path(tmp) / "main.c", Path(tmp) / "openrac-rac1-pal-states"
+            source.write_text("int main(void) { return 0; }\n")
+            subprocess.run(["cc", "-g", "-c", "-o", f"{tmp}/main.o", str(source)], check=True)
+            subprocess.run(["cc", "-o", str(program), f"{tmp}/main.o"], check=True)
+            self.assertIn(b"main.o", program.read_bytes())  # the debug map names the object file
+            self.assertTrue(bundle.strip_debug(program))
+            self.assertNotIn(b"main.o", program.read_bytes())
+            self.assertIn(b"_main", program.read_bytes())  # the symbols stay
+            subprocess.run([str(program)], check=True)  # its signature still holds on Apple silicon
 
     def test_the_python_copy_keeps_what_the_tools_use(self):
         with tempfile.TemporaryDirectory() as tmp:

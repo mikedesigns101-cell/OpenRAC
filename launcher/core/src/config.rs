@@ -19,10 +19,6 @@ pub struct Config {
     /// Show what contributors use: builds, checks, toolchains, progress.
     /// Off, the launcher shows a player's three steps: set up from your disc, play, edit levels.
     pub developer: bool,
-    /// Up Your Arsenal (rac3) is still in development: its build, set-up and Play stay blocked
-    /// until a developer turns this on, after the launcher's three confirmations (Settings,
-    /// Developer). Default off.
-    pub rac3_dev: bool,
     /// The save editor shows every field of a save, raw bytes included (for debugging). Off, the
     /// player's safe set only.
     pub save_editor_advanced: bool,
@@ -69,6 +65,8 @@ pub struct Config {
     /// The picked game's own bar, gold and coal (palettes.json game_colors) instead of the
     /// launcher's, in the launcher and the game's menu. On by default; off, every game wears the gold.
     pub game_colors: bool,
+    /// The Christmas theme: gentle snow falling behind the launcher's pages. On by default.
+    pub christmas_theme: bool,
     /// The game writes a detailed log (OPENRAC_LOG=verbose): level loads, controller changes,
     /// what the port is missing. Off by default, so a log stays small.
     pub detailed_game_log: bool,
@@ -83,6 +81,9 @@ pub struct Config {
     /// (webkit.rs), for a graphics driver that crashes it. Turned on by the launcher itself after
     /// a start whose window crashed before it drew a click; the player may turn it off again.
     pub safe_rendering: bool,
+    /// The window's title bar on a desktop (title_bar.rs): the launcher's, drawn as the system
+    /// draws its own, or the system's. Auto: the launcher's on macOS, Windows and GNOME.
+    pub title_bar: crate::title_bar::TitleBar,
     /// The Mods switch under Play on the game's page: the game loads the mods the Mods tab switched on (the
     /// gameplay mods, the packs and the packed levels). Off by default: Play starts the game with no
     /// mods at all (`--no-mods`, docs/port/MODS.md). It took the place of Settings' Purist mode.
@@ -90,11 +91,11 @@ pub struct Config {
     /// For each game, the time (seconds since 1970) of the newest crash report the player has
     /// dismissed: crashes up to then are seen, and no notice, button or mark is shown for them.
     pub crashes_seen: BTreeMap<String, u64>,
-    /// For developers whose launcher knows more than one disc of a game: the version each
-    /// game's page plays (`rac1` -> `rac1/ntsc`). Used only with developer tools on
-    /// (disc_choice.rs); without one, the disc set up, as for a player.
+    /// When the launcher knows more than one disc of a game: the version each game's page plays
+    /// (`rac1` -> `rac1/ntsc`), picked with the region chip (disc_choice.rs); without one, the
+    /// disc set up.
     pub disc_choice: BTreeMap<String, String>,
-    /// For developers: the image each version was last set up from (`rac1/ntsc` -> the .iso), so
+    /// The image each version was last set up from (`rac1/ntsc` -> the .iso), so
     /// the disc switch offers that version without a games folder (disc_choice.rs). An image
     /// moved, deleted or now another disc is not offered.
     pub disc_images: BTreeMap<String, PathBuf>,
@@ -134,6 +135,13 @@ pub struct Config {
     /// Removing a mod removes the dependencies the launcher installed for it that nothing else
     /// needs (default true); the player's own are asked about.
     pub cleanup_unused_deps: bool,
+    /// Authors of Not checked mods the player said they trust (lower-case GitHub logins): asked
+    /// once per author when such a mod runs code (index.rs `IndexMod::trust_key`).
+    pub trusted_authors: Vec<String>,
+    /// The Mods tab's "Before you install mods" window was read.
+    pub mods_intro_seen: bool,
+    /// Show only mods OpenRAC checked (OpenRAC, Verified, Trusted author).
+    pub checked_only: bool,
 }
 
 impl Default for Config {
@@ -146,7 +154,6 @@ impl Default for Config {
             discs_dir: None,
             save_dir: None,
             developer: false,
-            rac3_dev: false,
             save_editor_advanced: false,
             incremental_builds: false,
             setup_complete: false,
@@ -159,9 +166,11 @@ impl Default for Config {
             discord_client_id: None,
             theme: "openrac".into(),
             game_colors: true,
+            christmas_theme: true,
             detailed_game_log: false,
             renderer: "vulkan".into(),
             safe_rendering: false,
+            title_bar: crate::title_bar::TitleBar::Auto,
             play_with_mods: false,
             crashes_seen: BTreeMap::new(),
             disc_choice: BTreeMap::new(),
@@ -176,6 +185,9 @@ impl Default for Config {
             pending_deep_link: None,
             auto_update_mods: true,
             cleanup_unused_deps: true,
+            trusted_authors: Vec::new(),
+            mods_intro_seen: false,
+            checked_only: false,
         }
     }
 }

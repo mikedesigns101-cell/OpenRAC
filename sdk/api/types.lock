@@ -17,6 +17,26 @@ openrac_camera	eye	4	float[3]
 openrac_camera	forward	16	float[3]
 openrac_camera	left	28	float[3]
 openrac_camera	up	40	float[3]
+openrac_camera_lens	(size)	200	-
+openrac_camera_lens	size	0	uint32_t
+openrac_camera_lens	eye	4	float[3]
+openrac_camera_lens	forward	16	float[3]
+openrac_camera_lens	left	28	float[3]
+openrac_camera_lens	up	40	float[3]
+openrac_camera_lens	tan_half_fov_x	52	float
+openrac_camera_lens	tan_half_fov_y	56	float
+openrac_camera_lens	view	60	float[16]
+openrac_camera_lens	projection	124	float[16]
+openrac_camera_lens	width	188	int32_t
+openrac_camera_lens	height	192	int32_t
+openrac_camera_lens	picture_scale	196	float
+openrac_card	(size)	40	-
+openrac_card	size	0	uint32_t
+openrac_card	title	8	const char *
+openrac_card	text	16	const char *
+openrac_card	icon	24	uint32_t
+openrac_card	seconds	28	float
+openrac_card	progress	32	float
 openrac_collision_triangle	(size)	56	-
 openrac_collision_triangle	corners	0	float[3][3]
 openrac_collision_triangle	normal	36	float[3]
@@ -42,6 +62,48 @@ openrac_effect_tint	rgb	16	float[3]
 openrac_effect_tint	saturation	28	float
 openrac_effect_tint	texture	32	int32_t[2]
 openrac_effect_tint	width	40	float
+openrac_gadget	(size)	120	-
+openrac_gadget	size	0	uint32_t
+openrac_gadget	key	8	const char *
+openrac_gadget	name	16	const char *
+openrac_gadget	description	24	const char *
+openrac_gadget	host_item	32	int32_t
+openrac_gadget	icon	36	int32_t
+openrac_gadget	mesh	40	const char *
+openrac_gadget	mesh_matrix	48	float[16]
+openrac_gadget	flags	112	uint32_t
+openrac_gadget_event	(size)	36	-
+openrac_gadget_event	size	0	uint32_t
+openrac_gadget_event	gadget	4	int32_t
+openrac_gadget_event	kind	8	int32_t
+openrac_gadget_event	position	12	float[3]
+openrac_gadget_event	direction	24	float[3]
+openrac_gadget_info	(size)	312	-
+openrac_gadget_info	size	0	uint32_t
+openrac_gadget_info	gadget	4	int32_t
+openrac_gadget_info	item	8	int32_t
+openrac_gadget_info	flags	12	uint32_t
+openrac_gadget_info	mod	16	char[64]
+openrac_gadget_info	key	80	char[32]
+openrac_gadget_info	name	112	char[96]
+openrac_gadget_info	description	208	char[96]
+openrac_gadget_info	icon	304	int32_t
+openrac_gadget_info	host_item	308	int32_t
+openrac_glider_event	(size)	24	-
+openrac_glider_event	size	0	uint32_t
+openrac_glider_event	kind	4	int32_t
+openrac_glider_event	pad	8	int32_t
+openrac_glider_event	position	12	float[3]
+openrac_glider_pad	(size)	52	-
+openrac_glider_pad	size	0	uint32_t
+openrac_glider_pad	flags	4	uint32_t
+openrac_glider_pad	level	8	int32_t
+openrac_glider_pad	position	12	float[3]
+openrac_glider_pad	yaw	24	float
+openrac_glider_pad	landing	28	float[3]
+openrac_glider_pad	landing_radius	40	float
+openrac_glider_pad	landing_height	44	float
+openrac_glider_pad	item	48	int32_t
 openrac_graphics	(size)	64	-
 openrac_graphics	size	0	uint32_t
 openrac_graphics	backend	4	uint32_t
@@ -53,6 +115,22 @@ openrac_graphics	vk_queue	40	void *
 openrac_graphics	vk_queue_family	48	uint32_t
 openrac_graphics	vk_queue_index	52	uint32_t
 openrac_graphics	vk_get_instance_proc_addr	56	void *
+openrac_gui_element	(size)	312	-
+openrac_gui_element	size	0	uint32_t
+openrac_gui_element	kind	4	uint32_t
+openrac_gui_element	flags	8	uint32_t
+openrac_gui_element	layer	12	int32_t
+openrac_gui_element	x	16	float
+openrac_gui_element	y	20	float
+openrac_gui_element	w	24	float
+openrac_gui_element	h	28	float
+openrac_gui_element	scale_x	32	float
+openrac_gui_element	scale_y	36	float
+openrac_gui_element	frame	40	float
+openrac_gui_element	rgba	44	uint8_t[4]
+openrac_gui_element	rgba2	48	uint8_t[4]
+openrac_gui_element	id	52	int32_t
+openrac_gui_element	text	56	char[256]
 openrac_haze	(size)	20	-
 openrac_haze	position	0	float[3]
 openrac_haze	radius	12	float
@@ -75,6 +153,23 @@ openrac_held_piece	frame	52	uint32_t
 openrac_held_piece	next_frame	56	uint32_t
 openrac_held_piece	anim_time	60	float
 openrac_held_piece	anim_speed	64	float
+openrac_help_box	(size)	272	-
+openrac_help_box	size	0	uint32_t
+openrac_help_box	flags	4	uint32_t
+openrac_help_box	y	8	int32_t
+openrac_help_box	ticks	12	int32_t
+openrac_help_box	text	16	char[256]
+openrac_hero_aim	(size)	24	-
+openrac_hero_aim	size	0	uint32_t
+openrac_hero_aim	flags	4	uint32_t
+openrac_hero_aim	point	8	float[3]
+openrac_hero_aim	target	20	int32_t
+openrac_hero_anim_request	(size)	20	-
+openrac_hero_anim_request	size	0	uint32_t
+openrac_hero_anim_request	seq	4	int32_t
+openrac_hero_anim_request	frame	8	int32_t
+openrac_hero_anim_request	item	12	int32_t
+openrac_hero_anim_request	state	16	int32_t
 openrac_hit	(size)	44	-
 openrac_hit	size	0	uint32_t
 openrac_hit	victim	4	int32_t
@@ -112,6 +207,14 @@ openrac_joint_offset	(size)	32	-
 openrac_joint_offset	joint	0	uint32_t
 openrac_joint_offset	rotation	4	float[4]
 openrac_joint_offset	translation	20	float[3]
+openrac_level_edit	(size)	44	-
+openrac_level_edit	size	0	uint32_t
+openrac_level_edit	level	4	int32_t
+openrac_level_edit	index	8	int32_t
+openrac_level_edit	flags	12	uint32_t
+openrac_level_edit	position	16	float[3]
+openrac_level_edit	rotation	28	float[3]
+openrac_level_edit	scale	40	float
 openrac_line_hit	(size)	40	-
 openrac_line_hit	size	0	uint32_t
 openrac_line_hit	hit	4	int32_t
@@ -155,6 +258,29 @@ openrac_moby2	frame	60	uint32_t
 openrac_moby2	next_frame	64	uint32_t
 openrac_moby2	anim_time	68	float
 openrac_moby2	anim_speed	72	float
+openrac_moby_anim	(size)	28	-
+openrac_moby_anim	size	0	uint32_t
+openrac_moby_anim	seqs	4	int32_t
+openrac_moby_anim	frames	8	int32_t
+openrac_moby_anim	playable	12	int32_t
+openrac_moby_anim	seq	16	int32_t
+openrac_moby_anim	frame	20	int32_t
+openrac_moby_anim	speed	24	float
+openrac_moby_born	(size)	24	-
+openrac_moby_born	size	0	uint32_t
+openrac_moby_born	slot	4	int32_t
+openrac_moby_born	oclass	8	int32_t
+openrac_moby_born	reason	12	int32_t
+openrac_moby_born	creator	16	int32_t
+openrac_moby_born	times	20	int32_t
+openrac_moby_create	(size)	44	-
+openrac_moby_create	size	0	uint32_t
+openrac_moby_create	oclass	4	int32_t
+openrac_moby_create	flags	8	uint32_t
+openrac_moby_create	like	12	int32_t
+openrac_moby_create	position	16	float[3]
+openrac_moby_create	rotation	28	float[3]
+openrac_moby_create	scale	40	float
 openrac_moby_deletion	(size)	24	-
 openrac_moby_deletion	size	0	uint32_t
 openrac_moby_deletion	by	4	int32_t
@@ -162,6 +288,12 @@ openrac_moby_deletion	by_class	8	int32_t
 openrac_moby_deletion	by_mod	12	int32_t
 openrac_moby_deletion	oclass	16	int32_t
 openrac_moby_deletion	loads	20	uint32_t
+openrac_moby_layer	(size)	108	-
+openrac_moby_layer	size	0	uint32_t
+openrac_moby_layer	flags	4	uint32_t
+openrac_moby_layer	model	8	int32_t
+openrac_moby_layer	matrix	12	float[16]
+openrac_moby_layer	hide_joints	76	uint32_t[8]
 openrac_moby_model	(size)	76	-
 openrac_moby_model	size	0	uint32_t
 openrac_moby_model	flags	4	uint32_t
@@ -188,6 +320,12 @@ openrac_moby_run	draw_dist	52	int32_t
 openrac_moby_run	drawn	56	int32_t
 openrac_moby_run	ran	60	int32_t
 openrac_moby_run	distance	64	float
+openrac_moby_skin	(size)	144	-
+openrac_moby_skin	size	0	uint32_t
+openrac_moby_skin	model	4	int32_t
+openrac_moby_skin	scale	8	float
+openrac_moby_skin	count	12	uint32_t
+openrac_moby_skin	animations	16	int16_t[64]
 openrac_moby_texture	(size)	24	-
 openrac_moby_texture	index	0	int32_t
 openrac_moby_texture	name	8	const char *
@@ -200,6 +338,12 @@ openrac_moby_visual	(size)	12	-
 openrac_moby_visual	moby	0	openrac_gaddr
 openrac_moby_visual	oclass	4	int32_t
 openrac_moby_visual	height	8	float
+openrac_moby_xray	(size)	32	-
+openrac_moby_xray	size	0	uint32_t
+openrac_moby_xray	flags	4	uint32_t
+openrac_moby_xray	rgba	8	float[4]
+openrac_moby_xray	ticks	24	int32_t
+openrac_moby_xray	max_distance	28	float
 openrac_mod_entry	(size)	40	-
 openrac_mod_entry	size	0	uint32_t
 openrac_mod_entry	id	8	const char *
@@ -207,12 +351,13 @@ openrac_mod_entry	name	16	const char *
 openrac_mod_entry	version	24	const char *
 openrac_mod_entry	party	32	int32_t
 openrac_mod_entry	settings	36	int32_t
-openrac_mod_info	(size)	32	-
+openrac_mod_info	(size)	40	-
 openrac_mod_info	size	0	uint32_t
 openrac_mod_info	api_major	4	uint32_t
 openrac_mod_info	api_minor	8	uint32_t
 openrac_mod_info	id	16	const char *
 openrac_mod_info	version	24	const char *
+openrac_mod_info	shared_last	32	uint32_t
 openrac_mod_setting	(size)	48	-
 openrac_mod_setting	size	0	uint32_t
 openrac_mod_setting	key	8	const char *
@@ -341,6 +486,22 @@ openrac_save_info	level	4	int32_t
 openrac_save_info	bolts	8	int32_t
 openrac_save_info	gold_bolts	12	int32_t
 openrac_save_info	seconds	16	int32_t
+openrac_screen_point	(size)	32	-
+openrac_screen_point	size	0	uint32_t
+openrac_screen_point	x	4	float
+openrac_screen_point	y	8	float
+openrac_screen_point	px	12	float
+openrac_screen_point	py	16	float
+openrac_screen_point	width	20	int32_t
+openrac_screen_point	height	24	int32_t
+openrac_screen_point	in_front	28	int32_t
+openrac_service	(size)	32	-
+openrac_service	size	0	uint32_t
+openrac_service	version	4	uint32_t
+openrac_service	table_size	8	uint32_t
+openrac_service	reserved	12	uint32_t
+openrac_service	table	16	const void *
+openrac_service	provider	24	const char *
 openrac_sharp_cell	(size)	40	-
 openrac_sharp_cell	size	0	uint32_t
 openrac_sharp_cell	x	4	int32_t
@@ -383,6 +544,16 @@ openrac_shot_end	serial	24	uint32_t
 openrac_shot_end	flags	28	uint32_t
 openrac_shot_end	reason	32	int32_t
 openrac_shot_end	position	36	float[3]
+openrac_solid	(size)	64	-
+openrac_solid	size	0	uint32_t
+openrac_solid	flags	4	uint32_t
+openrac_solid	box_min	8	float[3]
+openrac_solid	box_max	20	float[3]
+openrac_solid	vertices	32	const float *
+openrac_solid	vertex_count	40	int32_t
+openrac_solid	triangles	48	const uint16_t *
+openrac_solid	triangle_count	56	int32_t
+openrac_solid	surface	60	int32_t
 openrac_spawn_live	(size)	48	-
 openrac_spawn_live	size	0	uint32_t
 openrac_spawn_live	oclass	4	int32_t
@@ -398,6 +569,10 @@ openrac_stand_in	yaw	12	float
 openrac_stand_in	state	16	int32_t
 openrac_stand_in	health	20	int32_t
 openrac_stand_in	flags	24	uint32_t
+openrac_text	(size)	16	-
+openrac_text	kind	0	uint32_t
+openrac_text	key	4	uint32_t
+openrac_text	text	8	const char *
 openrac_ui_content	(size)	48	-
 openrac_ui_content	size	0	uint32_t
 openrac_ui_content	title	8	const char *
@@ -419,6 +594,18 @@ openrac_ui_item	label	8	const char *
 openrac_ui_item	choices	16	const char *const *
 openrac_ui_item	choice_count	24	uint32_t
 openrac_ui_item	choice	28	uint32_t
+openrac_ui_model	(size)	156	-
+openrac_ui_model	size	0	uint32_t
+openrac_ui_model	flags	4	uint32_t
+openrac_ui_model	model	8	int32_t
+openrac_ui_model	matrix	12	float[16]
+openrac_ui_model	rect	76	float[4]
+openrac_ui_model	eye	92	float[3]
+openrac_ui_model	target	104	float[3]
+openrac_ui_model	fov_y	116	float
+openrac_ui_model	ambient	120	float[3]
+openrac_ui_model	light	132	float[3]
+openrac_ui_model	light_rgb	144	float[3]
 openrac_view	(size)	96	-
 openrac_view	kind	0	uint32_t
 openrac_view	width	4	int32_t
@@ -462,9 +649,13 @@ openrac_weapon_shot	speed	56	float
 openrac_camera_script_fn	(typedef)	-	void (*)(void *, int, int)
 openrac_frame_fn	(typedef)	-	void (*)(void *)
 openrac_gaddr	(typedef)	-	uint32_t
+openrac_gadget_fn	(typedef)	-	void (*)(void *, const openrac_gadget_event *)
+openrac_glider_fn	(typedef)	-	void (*)(void *, const openrac_glider_event *)
+openrac_hero_anim_fn	(typedef)	-	int (*)(void *, const openrac_hero_anim_request *)
 openrac_hit_fn	(typedef)	-	int (*)(void *, const openrac_hit *)
 openrac_menu_fn	(typedef)	-	int (*)(void *, const openrac_menu_frame *)
 openrac_metal_detect_fn	(typedef)	-	int (*)(void *, int, int)
+openrac_moby_born_fn	(typedef)	-	void (*)(void *, const openrac_moby_born *)
 openrac_moby_update_fn	(typedef)	-	int (*)(void *, int, int)
 openrac_mod	(typedef)	-	struct openrac_mod
 openrac_mod_load_fn	(typedef)	-	int (*)(const openrac_api *, openrac_mod *)
@@ -557,6 +748,7 @@ openrac_rac2_ArmorVendor_Buy	(typedef)	-	void (*)(uint32_t, uint32_t)
 openrac_rac2_Bolt_Collect	(typedef)	-	void (*)(uint32_t)
 openrac_rac2_Bolt_SpawnPickup	(typedef)	-	uint32_t (*)(uint32_t, uint32_t, uint32_t, uint32_t, int32_t, int32_t)
 openrac_rac2_Bolt_SpawnPickups	(typedef)	-	void (*)(uint32_t, int32_t, int32_t, int32_t, int32_t, int32_t, float)
+openrac_rac2_FollowCamera_ReadStick	(typedef)	-	void (*)(uint32_t, uint32_t, uint32_t)
 openrac_rac2_Gui_DrawElement	(typedef)	-	void (*)(uint32_t)
 openrac_rac2_Gui_DrawIcon	(typedef)	-	void (*)(uint32_t)
 openrac_rac2_Hero_ApproachSpeed	(typedef)	-	void (*)(float, float)
@@ -579,11 +771,13 @@ openrac_rac2_Item_Upgrade	(typedef)	-	int32_t (*)(int32_t)
 openrac_rac2_Item_VersionColor	(typedef)	-	uint32_t (*)(int32_t)
 openrac_rac2_Level_Load	(typedef)	-	int32_t (*)(int32_t, int32_t)
 openrac_rac2_Menu_Extras	(typedef)	-	int32_t (*)(void)
+openrac_rac2_Moby_BoldanClock_Update	(typedef)	-	void (*)(uint32_t)
 openrac_rac2_Moby_BoldanCutscene_Update	(typedef)	-	void (*)(uint32_t)
 openrac_rac2_Moby_CountKill	(typedef)	-	void (*)(uint32_t, int32_t)
 openrac_rac2_Moby_EndakoRescue_Update	(typedef)	-	void (*)(uint32_t)
 openrac_rac2_Moby_GetHitMessage	(typedef)	-	uint32_t (*)(uint32_t, uint32_t, int32_t)
 openrac_rac2_Moby_HypnomaticPart_Update	(typedef)	-	void (*)(uint32_t)
+openrac_rac2_Moby_ItemRewardTrigger_Update	(typedef)	-	void (*)(uint32_t)
 openrac_rac2_Moby_NanotechBall_Update	(typedef)	-	void (*)(uint32_t)
 openrac_rac2_Moby_PostHit	(typedef)	-	void (*)(uint32_t, uint32_t)
 openrac_rac2_Moby_PrisonController_Update	(typedef)	-	void (*)(uint32_t)

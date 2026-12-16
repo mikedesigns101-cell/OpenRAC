@@ -16,6 +16,7 @@
 #include <cstdio>
 #include <cstring>
 #include <map>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -1147,7 +1148,8 @@ void fill_31_overlays(openrac_api& api) {
         if (button != OPENRAC_PAD_SQUARE || out == nullptr || size < 2) {
             return OPENRAC_HOOK_UNKNOWN;
         }
-        std::strcpy(out, "F");
+        out[0] = 'F';
+        out[1] = '\0';
         return OPENRAC_BUTTONS_KEYS;
     };
 }
@@ -1210,7 +1212,7 @@ int fake_menu_option_set(openrac_mod*, const char* option, int state) {
                : OPENRAC_HOOK_UNKNOWN;
 }
 
-// What the fake host's 1.103 picture calls were asked: "create <w>x<h> <flags>", "destroy <id>"; it
+// What the fake host's 1.41 picture calls were asked: "create <w>x<h> <flags>", "destroy <id>"; it
 // refuses a side of 0 and any id but 7.
 std::string g_picture;
 
@@ -1227,7 +1229,7 @@ int fake_overlay_image_destroy(openrac_mod*, int image) {
     return image == 7 ? OPENRAC_HOOK_OK : OPENRAC_HOOK_UNKNOWN;
 }
 
-// What the fake overlay's 1.103 image and image_quad drew: "image <id> <x> <w> <angle> <rgba>",
+// What the fake overlay's 1.41 image and image_quad drew: "image <id> <x> <w> <angle> <rgba>",
 // "quad <id> <x3> <v3>".
 std::string g_drawn;
 
@@ -1244,6 +1246,61 @@ void fake_overlay_image_quad(
 ) {
     g_drawn = "quad " + std::to_string(image) + " " + std::to_string(static_cast<int>(xy[6])) + " "
               + std::to_string(static_cast<int>(uv[7]));
+}
+
+// The fake host's 1.42 services: one table offered, found by name and version (its provider
+// "rumble"), and the callback it was given for once the mods have loaded.
+struct FakeService {
+    std::string name;
+    std::uint32_t version = 0;
+    const void* table = nullptr;
+    std::uint32_t size = 0;
+};
+
+FakeService g_service;
+openrac_frame_fn g_mods_loaded_fn = nullptr;
+void* g_mods_loaded_user = nullptr;
+
+int fake_on_mods_loaded(openrac_mod*, openrac_frame_fn fn, void* user) {
+    if (fn == nullptr) {
+        return OPENRAC_E_TOO_LATE;
+    }
+
+    g_mods_loaded_fn = fn;
+    g_mods_loaded_user = user;
+    return OPENRAC_OK;
+}
+
+int fake_service_provide(
+    openrac_mod*, const char* name, std::uint32_t version, const void* table, std::uint32_t size
+) {
+    if (version == 0 || table == nullptr) {
+        return OPENRAC_E_UNKNOWN;
+    }
+
+    if (!g_service.name.empty()) {
+        return OPENRAC_E_TAKEN;
+    }
+
+    g_service = {name, version, table, size};
+    return OPENRAC_OK;
+}
+
+int fake_service_find(openrac_mod*, const char* name, std::uint32_t min_version, openrac_service* out) {
+    if (out == nullptr || out->size < sizeof *out || g_service.name != name) {
+        return OPENRAC_E_UNKNOWN;
+    }
+
+    out->version = g_service.version;
+    out->provider = "rumble";
+
+    if (g_service.version < min_version) {
+        return OPENRAC_E_SIGNATURE;
+    }
+
+    out->table = g_service.table;
+    out->table_size = g_service.size;
+    return OPENRAC_OK;
 }
 
 // What the fake host's 1.33 call was asked for. It knows one installed game's folder, refuses one the
@@ -2148,6 +2205,29 @@ void check_reload(const openrac_api& api, openrac_mod* handle) {
     CHECK(twice(1) == 102);
 }
 
+// Checks the loads of mods built into the same program: a built-in mod's second load takes its
+// hook again, and another built-in mod's load keeps it (they share the library's statics).
+void check_built_ins(const openrac_api& api, openrac_mod* handle) {
+    g_slots["Test_Twice"] = reinterpret_cast<void*>(&game_twice);
+    g_failed.clear();
+
+    // A library's load lets go of everything first.
+    CHECK(openrac::detail::load(&api, handle, [](openrac::Mod&) {}) == 0);
+
+    const auto first = [](openrac::Mod& m) {
+        m.hook<Test_Twice>([](auto original, int32_t x) { return original(x) + 100; });
+    };
+    CHECK(openrac::detail::load_built_in(&api, handle, "first", first) == 0);
+    g_slots["Test_Twice"] = reinterpret_cast<void*>(&game_twice);  // the port starts afresh too
+    CHECK(openrac::detail::load_built_in(&api, handle, "first", first) == 0);
+    CHECK(openrac::detail::load_built_in(&api, handle, "other", [](openrac::Mod&) {}) == 0);
+    CHECK(g_failed.empty());
+
+    auto twice = reinterpret_cast<int32_t (*)(int32_t)>(g_slots["Test_Twice"]);
+
+    CHECK(twice(1) == 102);
+}
+
 }  // namespace
 
 // Runs every check against the fake host. Returns 0 when all passed, 1 otherwise.
@@ -2197,6 +2277,10 @@ int main() {
         CHECK(mod.has_party_rules());
         const std::vector<openrac::ModEntry> mods = mod.mods();
         CHECK(mods.size() == 1 && mods[0].id == "difficulty" && mods[0].version == "1.2.3");
+        // A mod looked for by its id (the layer's find and loaded).
+        const std::optional<openrac::ModEntry> difficulty = mod.find("difficulty");
+        CHECK(difficulty && difficulty->version == "1.2.3" && difficulty->index == 0);
+        CHECK(mod.loaded("difficulty") && !mod.loaded("rumble") && !mod.find("difficult"));
         const std::vector<openrac::ModSetting> settings = mod.mod_settings(0);
         CHECK(settings.size() == 1 && settings[0].key == "seed" && settings[0].is_default);
         CHECK(settings[0].party == OPENRAC_PARTY_SETTING_HOST);
@@ -2214,6 +2298,7 @@ int main() {
         mod.party_replay(false);
         api.api_minor = 11;
         CHECK(!mod.has_party_rules() && mod.mods().empty() && !mod.party_rules_publish({1}, ""));
+        CHECK(!mod.loaded("difficulty") && !mod.find("difficulty"));
         api.api_minor = OPENRAC_MOD_API_MINOR;
     }
     {
@@ -2762,7 +2847,7 @@ int main() {
         CHECK(mod.has_sharp_cells());
     }
 
-    // Interface 1.103: pictures of the mod's for its overlay, handed to the port with the struct's
+    // Interface 1.41: pictures of the mod's for its overlay, handed to the port with the struct's
     // size, and refused where the port lacks the calls (an older minor, or a table before them).
     {
         api.overlay_image_create = fake_overlay_image_create;
@@ -2837,6 +2922,89 @@ int main() {
         api.size = static_cast<std::uint32_t>(offsetof(openrac_api, menu_option_set));
         CHECK(!mod.menu_option_set("vsync", OPENRAC_MENU_OPTION_ON) && g_menu_option.empty());
         api.size = sizeof api;
+    }
+
+    // Interface 1.42: a service offered and found through the layer (a table as a rumble mod might
+    // offer: a hold per caller), the call once the mods have loaded, and a port without them.
+    {
+        struct Effects {
+            std::uint32_t size;
+            int (*hold)(openrac_mod* caller, int port, int small_motor, int large_motor);
+        };
+
+        static const Effects effects = {
+            sizeof(Effects), +[](openrac_mod*, int port, int, int large_motor) {
+                return port + large_motor;
+            }
+        };
+        api.on_mods_loaded = fake_on_mods_loaded;
+        api.service_provide = fake_service_provide;
+        api.service_find = fake_service_find;
+        CHECK(mod.has_services());
+        CHECK(mod.provide("rumble/effects", 1, effects));
+        CHECK(g_service.size == sizeof(Effects));
+        // The port's refusal (offered already, version 0) is the wrapper's false.
+        CHECK(!mod.provide("rumble/effects", 2, effects) && !mod.provide("rumble/other", 0, effects));
+        int called = 0;
+        mod.on_mods_loaded([&called] { ++called; });
+        CHECK(g_mods_loaded_fn != nullptr);
+        g_mods_loaded_fn(g_mods_loaded_user);
+        CHECK(called == 1);
+        std::uint32_t version = 0;
+        const Effects* found = mod.service<Effects>("rumble/effects", 1, &version);
+        CHECK(found == &effects && version == 1 && found->hold(nullptr, 1, 0, 200) == 201);
+        CHECK(mod.service<Effects>("rumble/effects", 2, &version) == nullptr && version == 1);
+        CHECK(mod.service<Effects>("rumble/other", 1, &version) == nullptr && version == 0);
+        CHECK(mod.service<Effects>("rumble/effects") == &effects);
+        // A port of 1.41, or a table that stops before the calls: nothing offered or found, and
+        // on_mods_loaded throws.
+        for (int older = 0; older < 2; ++older) {
+            if (older == 0) {
+                api.api_minor = 41;
+            } else {
+                api.size = static_cast<std::uint32_t>(offsetof(openrac_api, service_find));
+            }
+            CHECK(!mod.has_services() && !mod.provide("rumble/more", 1, effects));
+            CHECK(mod.service<Effects>("rumble/effects") == nullptr);
+            bool threw = false;
+            try {
+                mod.on_mods_loaded([] {});
+            } catch (const openrac::Error&) {
+                threw = true;
+            }
+            CHECK(threw);
+            api.api_minor = OPENRAC_MOD_API_MINOR;
+            api.size = sizeof api;
+        }
+        CHECK(g_service.name == "rumble/effects");
+    }
+
+    // Interface 1.43: the mod's table of texts, handed to the port as it is and refused where the
+    // port lacks it (an older minor, or a table that stops before it); the line key's FNV-1a.
+    {
+        static int texts_count = -1;
+        api.text_table = [](openrac_mod*, const openrac_text* texts, int count) {
+            texts_count = count;
+            return texts != nullptr && texts[0].kind == OPENRAC_TEXT_ID ? OPENRAC_OK
+                                                                        : OPENRAC_E_UNKNOWN;
+        };
+        const openrac_text texts[] = {{OPENRAC_TEXT_ID, 0x523Eu, "Ahoj"}};
+        const openrac_text line[] = {{OPENRAC_TEXT_LINE, 1u, "Ahoj"}};
+        CHECK(mod.has_text_table() && mod.text_table(texts, 1) && texts_count == 1);
+        CHECK(!mod.text_table(line, 1));
+        for (int older = 0; older < 2; ++older) {
+            if (older == 0) {
+                api.api_minor = 42;
+            } else {
+                api.size = static_cast<std::uint32_t>(offsetof(openrac_api, text_table));
+            }
+            texts_count = -1;
+            CHECK(!mod.has_text_table() && !mod.text_table(texts, 1) && texts_count == -1);
+            api.api_minor = OPENRAC_MOD_API_MINOR;
+            api.size = sizeof api;
+        }
+        static_assert(openrac::Mod::text_line_key("") == 2166136261u);
+        static_assert(openrac::Mod::text_line_key("Hello") == 0xF55C314Bu);
     }
 
     // Interface 1.33: the game's camera shake, handed to the port as it is and refused where the
@@ -3077,6 +3245,7 @@ int main() {
     }
     check_refused_loads(api, handle);
     check_reload(api, handle);
+    check_built_ins(api, handle);
 
     // The count of failed checks is the whole verdict.
     if (g_failures == 0) {

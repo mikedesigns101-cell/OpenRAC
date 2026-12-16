@@ -32,6 +32,9 @@ The members of `openrac_api` ([c-api.md](c-api.md)) grouped by what they do. The
 | `game_data_dir` | 1.33 | experimental | yes | yes | yes |
 | `pack_folder` | 1.35 | experimental | yes | yes | yes |
 | `game_language` | 1.35 | experimental | yes | yes | yes |
+| `on_mods_loaded` | 1.42 | experimental | yes | yes | yes |
+| `service_provide` | 1.42 | experimental | yes | yes | yes |
+| `service_find` | 1.42 | experimental | yes | yes | yes |
 
 ## settings
 
@@ -80,8 +83,8 @@ The members of `openrac_api` ([c-api.md](c-api.md)) grouped by what they do. The
 | `on_overlay` | 1.14 | stable | yes | yes | yes |
 | `play_live_picture` | 1.14 | stable | yes | no | no |
 | `on_overlay_phases` | 1.31 | stable | yes | yes | yes |
-| `overlay_image_create` | 1.103 | experimental | yes | yes | yes |
-| `overlay_image_destroy` | 1.103 | experimental | yes | yes | yes |
+| `overlay_image_create` | 1.41 | experimental | yes | yes | yes |
+| `overlay_image_destroy` | 1.41 | experimental | yes | yes | yes |
 
 ## menus
 
@@ -178,6 +181,17 @@ The members of `openrac_api` ([c-api.md](c-api.md)) grouped by what they do. The
 | `rac1_ammo_panel_offset` | 1.33 | experimental | yes | yes | yes |
 | `rac1_weapon_register` | 1.33 | experimental | yes | yes | yes |
 | `rac1_weapon_grant` | 1.33 | experimental | yes | yes | yes |
+| `gadget_register` | 1.124 | experimental | no | yes | no |
+| `gadget_give` | 1.124 | experimental | no | yes | no |
+| `gadget_equip` | 1.124 | experimental | part | yes | part |
+| `gadget_count` | 1.124 | experimental | yes | yes | yes |
+| `gadget_info` | 1.124 | experimental | no | yes | no |
+| `gadget_held` | 1.124 | experimental | no | yes | no |
+| `on_gadget` | 1.124 | experimental | yes | yes | yes |
+| `hero_anim_frames` | 1.125 | experimental | no | yes | no |
+| `hero_play_anim` | 1.125 | experimental | part | yes | part |
+| `hero_anim_filter` | 1.125 | experimental | no | yes | no |
+| `hero_seq_import` | 1.127 | experimental | part | yes | part |
 
 ## figures
 
@@ -213,7 +227,7 @@ The members of `openrac_api` ([c-api.md](c-api.md)) grouped by what they do. The
 | `moby_list2` | 1.14 | stable | yes | part | part |
 | `on_metal_detect` | 1.14 | stable | yes | yes | yes |
 | `level_line` | 1.14 | stable | yes | no | no |
-| `collision_line` | 1.17 | stable | yes | part | part |
+| `collision_line` | 1.17 | stable | yes | yes | part |
 | `moby_copy_check` | 1.25 | stable | part | yes | part |
 | `moby_copy` | 1.25 | stable | part | yes | part |
 | `moby_pool_raise` | 1.27 | stable | no | yes | no |
@@ -224,7 +238,18 @@ The members of `openrac_api` ([c-api.md](c-api.md)) grouped by what they do. The
 | `moby_joint_position` | 1.35 | experimental | yes | yes | yes |
 | `moby_joint_frame` | 1.35 | experimental | yes | yes | yes |
 | `moby_set_joint_poses` | 1.35 | experimental | yes | yes | yes |
-| `moby_uid` | 1.35 | experimental | yes | no | no |
+| `moby_uid` | 1.35 | experimental | yes | yes | no |
+| `moby_relocate` | 1.121 | experimental | part | yes | part |
+| `glider_pad_add` | 1.127 | experimental | no | yes | no |
+| `glider_pad_remove` | 1.127 | experimental | no | yes | no |
+| `on_glider` | 1.127 | experimental | no | yes | no |
+| `prop_solid` | 1.130 | experimental | part | yes | part |
+| `moby_create` | 1.131 | experimental | part | yes | part |
+| `moby_edit` | 1.132 | experimental | part | yes | part |
+| `moby_anim_info` | 1.134 | experimental | no | yes | no |
+| `moby_play_anim` | 1.134 | experimental | no | yes | no |
+| `on_moby_born` | 1.136 | experimental | yes | yes | yes |
+| `moby_health` | 1.138 | experimental | no | yes | no |
 
 ## visuals
 
@@ -257,9 +282,24 @@ The members of `openrac_api` ([c-api.md](c-api.md)) grouped by what they do. The
 | `tie_hide` | 1.35 | experimental | yes | yes | yes |
 | `prop_animate` | 1.35 | experimental | yes | yes | yes |
 | `sharp_cells` | 1.36 | experimental | yes | yes | yes |
+| `play_card` | 1.43 | experimental | yes | yes | yes |
+| `text_table` | 1.43 | experimental | yes | no | no |
 | `effect_tint` | 1.106 | experimental | no | yes | no |
 | `moby_textures_at` | 1.120 | experimental | yes | yes | part |
 | `moby_textures_class` | 1.120 | experimental | yes | yes | yes |
+| `moby_skin_at` | 1.122 | experimental | yes | yes | part |
+| `moby_layer_at` | 1.126 | experimental | yes | yes | part |
+| `moby_xray` | 1.128 | experimental | yes | yes | part |
+| `gui_draw` | 1.129 | experimental | part | yes | part |
+| `gui_text_width` | 1.129 | experimental | part | yes | part |
+| `help_box_show` | 1.129 | experimental | part | yes | part |
+| `help_box_close` | 1.129 | experimental | no | yes | no |
+| `help_box_state` | 1.129 | experimental | no | yes | no |
+| `tie_edit` | 1.133 | experimental | part | yes | part |
+| `gui_screen` | 1.135 | experimental | no | yes | no |
+| `weapon_flash_hide` | 1.135 | experimental | no | yes | no |
+| `gui_hud_side` | 1.143 | experimental | part | part | part |
+| `ui_model_set` | 1.145 | experimental | yes | yes | yes |
 
 ## camera
 
@@ -275,6 +315,9 @@ The members of `openrac_api` ([c-api.md](c-api.md)) grouped by what they do. The
 | `camera_shake` | 1.33 | experimental | yes | yes | no |
 | `camera_visibility_bypass` | 1.33 | experimental | yes | yes | yes |
 | `camera_fov` | 1.35 | experimental | yes | yes | yes |
+| `world_to_screen` | 1.128 | experimental | yes | yes | yes |
+| `camera_lens` | 1.128 | experimental | yes | yes | yes |
+| `hero_aim_set` | 1.140 | experimental | part | yes | part |
 
 ## sound
 
@@ -284,11 +327,12 @@ The members of `openrac_api` ([c-api.md](c-api.md)) grouped by what they do. The
 | `sound_play` | 1.12 | stable | yes | yes | yes |
 | `sound_set` | 1.12 | stable | yes | yes | yes |
 | `sound_stop` | 1.12 | stable | yes | yes | yes |
-| `hero_sound_play` | 1.12 | stable | yes | part | part |
-| `hero_sound_stop` | 1.12 | stable | yes | no | no |
+| `hero_sound_play` | 1.12 | stable | yes | yes | part |
+| `hero_sound_stop` | 1.12 | stable | yes | yes | no |
 | `music_volume` | 1.35 | experimental | yes | part | part |
-| `moby_sound_play` | 1.35 | experimental | yes | part | part |
-| `moby_sound_stop` | 1.35 | experimental | yes | no | no |
+| `moby_sound_play` | 1.35 | experimental | yes | yes | part |
+| `moby_sound_stop` | 1.35 | experimental | yes | yes | no |
+| `game_sound_play` | 1.129 | experimental | part | yes | part |
 
 ## touch
 

@@ -12,7 +12,6 @@
 #include "renderer/vulkan/pipelines/shader_compiler_internal.h"
 #include "renderer/vulkan/pipelines/spirv_precision.h"
 
-#include <SPIRV/GlslangToSpv.h>
 #include <glslang/Include/Types.h>
 #include <glslang/Public/ResourceLimits.h>
 #include <glslang/Public/ShaderLang.h>
@@ -51,7 +50,9 @@ public:
         auto result =
             std::make_unique<IncludeResult>(resolved, source.data(), source.size(), nullptr);
         auto* pointer = result.get();
+
         m_results.emplace(pointer, std::move(result));
+
         return pointer;
     }
 
@@ -77,6 +78,7 @@ void reflect_native_compute(glslang::TProgram& program, NativeComputeShader& out
     // Named blocks are constant-buffer descriptors, not loose GL uniforms.
     for (int i = 0; i < program.getNumUniformBlocks(); ++i) {
         const auto& block = program.getUniformBlock(i);
+
         out.bindings.push_back(
             {block.name, NativeBindingKind::Constants, static_cast<unsigned>(block.getBinding()), 1}
         );
@@ -103,6 +105,7 @@ void reflect_native_compute(glslang::TProgram& program, NativeComputeShader& out
         }
 
         std::string name = uniform.name;
+
         name.resize(name.find('[') == std::string::npos ? name.size() : name.find('['));
         out.bindings.push_back(
             {std::move(name),
@@ -126,6 +129,7 @@ bool compiler_detail::compile_native_fresh(
     const char* text = source.data();
     const int length = static_cast<int>(source.size());
     const std::string preamble(definitions);
+
     shader.setStringsWithLengths(&text, &length, 1);
     shader.setPreamble(preamble.c_str());
     shader.setEnvInput(glslang::EShSourceGlsl, EShLangCompute, glslang::EShClientVulkan, 450);
@@ -159,12 +163,8 @@ bool compiler_detail::compile_native_fresh(
 
     out = {};
     reflect_native_compute(program, out);
-    glslang::SpvOptions options;
-    options.generateDebugInfo = false;
-    options.disableOptimizer = true;
-    spv::SpvBuildLogger logger;
-    glslang::GlslangToSpv(*program.getIntermediate(EShLangCompute), out.code, &logger, &options);
-    return !out.code.empty();
+
+    return compile_spirv(*program.getIntermediate(EShLangCompute), out.code, error);
 }
 
 }  // namespace openrac::vkgl

@@ -97,13 +97,22 @@ project, https://github.com/Horizon-Private-Server/horizon-server and its UYA pl
 reference only; no code was taken). OpenRAC's descriptions carry them as data, never as code.
 
 Actions are a closed set: `back`, `open:<screen>`, `game:<name>` (the binding's own: `join`,
-`ready`, `start`, `leave`, `team`, `create`), `server:<key>` (sends `UI ACTION key value` to the
+`select`, `ready`, `team`, `skin`, `start`, `leave`, `create`), `server:<key>` (sends `UI ACTION key value` to the
 server). Screens with an id the binding knows (`game_list`, `staging`, `scoreboard`) sit on the
 game's screen; others are extra native screens opened by `open:` or shown on a hook (`on`).
 
 **Vanilla fallback**: the client carries a built-in description equal to UYA's own layout (its
 columns, eight rows a page as the game shows, no extras). With no server description it is used,
 so a player sees the original screens.
+
+**A server's description goes over the vanilla one** (`openrac_mp_ui_describe_over`): the screens
+it names are the server's, and every screen it leaves out stays the vanilla's. The OpenRAC server's
+built-in `ui/rac3.json` names only `game_list`; when a server's description replaced the whole, the
+staging room went back to the game's own eight rows under the port's room, without the READY status
+line, the player's dialog or the room's scoreboard. A server that wants one of the binding's screens
+gone describes it its own way. A second server's description replaces the first's whole (the
+vanilla one comes back under it). The staging screen opens only in a port's room (its rows are the
+room's); a scoreboard the server describes itself opens room or not.
 
 **Wire** (Server, `:common` enums): packet `UI` (id 10), feature bit 32. Opcodes: `GET` (client:
 family) -> `DESCRIPTION` (server: revision int, JSON bytes), `ACTION` (client: key string, value
@@ -116,6 +125,25 @@ its built-in vanilla description.
 A screen opened by an `open:` action, or a server's `NOTICE`, is drawn modally over whatever is up,
 on a panel of its own (a field and a one-pixel edge in the game's colours). It takes every event; Back closes it, and the game's screen under it never sees the press.
 A notice is its text, wrapped, over an OK button.
+
+## Online edge cases (rac3, `host/mp_net.c`)
+
+The OpenRAC server answers some of the game's requests differently from Sony's, or not at all;
+each case ends in an answer the game already handles, never a wait without end:
+
+| Case | What the player sees |
+|---|---|
+| A party request over the server's rate (5, then 1 a second, `LIST`, `ADVERT`, `CREATE`, `JOIN` alike) is dropped without an answer | the game list is asked for at most every 2 s (answered from the last list between); a list unanswered after 4 s is the last one known; a join or create unanswered after 8 s is refused (game not found, cannot create), and a party that answers after that is left at once |
+| The hub lists no game server | an empty city list after 2 s, and a notice saying no server is online (once, until one is listed) |
+| The hub or a server never answers a login | the game's login failure after 15 s |
+| The game server's link closes, resets, stops reading (half the send queue waiting) or sends nothing for 20 s while the game keeps reading it (the clock is asked every 2 s) | the party ends as on the server's `END` (the game sees its players leave), every waiting request is answered, the games listed are forgotten, and a notice says the connection was lost; the next request connects again after 10 s (a server named directly too) |
+| A server address that never answers a connect | at most 3 s an address, then the game's own failure |
+| Server notices and lobby texts in UTF-8 | Latin-1 letters print as their plain letters, other characters as `?` (the game's font has no glyph for them) |
+| The game asks for its announcements (`LOBBY_NEWS_REQUEST`) | the description's `text.motd`, then each of `text.announcements`, as the game's own announcement records (waiting up to 2 s for the game server's description); none without them. A text starting with `{RATCHET3_LOBBY_SETTINGS}` is the game's lobby settings, read and not shown |
+
+The room's clock (DME's time, the server's clock) moves by a twentieth of each `TIME` answer's
+difference after the first, and never steps back by less than a second, as the rac1/rac2
+multiplayer mod's clock does; the host's own clock under it is a steady one.
 
 ## Trying descriptions and long lists
 
@@ -134,12 +162,21 @@ score lists, to try their paging past eight rows before the game's tables hold m
 | 0x005D69C0 GUI element render | place the native cursor's bar (the game's own element) before it, print the native text after it |
 
 Bound screens: staging (0x21: the player rows, widgets 0xF+n..0x57+n, become a `PlayerList` of up
-to 24, from tNW_GameSettings for slots 0-7 and the port's room for the rest), the two game lists
-(0x0F, 0x19: widget 8 becomes a `Table` of the lobby's records), later the end-of-match
-scoreboard. Actions reuse the game's own controls: JOIN on native row k sets the game list's
-cursor (widget vtable +0x88) and focus (screen+0x290 = 8), then injects Cross, so the game's own
-join path runs; ready, team and start do the same on the staging widgets. Nothing calls the lobby's
-internals directly.
+to 24 from the port's room, `host/mp_room.c`), the two game lists (0x0F, 0x19: widget 8 becomes a
+`Table` of the lobby's records) and the end-of-match scoreboard. JOIN on native row k sets the game
+list's cursor (widget vtable +0x88) and focus (screen+0x290 = 8), then injects Cross, so the game's
+own join path runs.
+
+The staging room and the scoreboard are the room's, in every room on the PAL disc: its players
+(their names, clans, teams, skins and READY), READY on Circle, START (the Start button, or Cross on
+the game's START widget, which the room grants when every joiner is ready and then hands to the
+game's own START), the countdown and the results. The room's design is in
+[rac3-mp-wide-rooms.md](../handoff/notes/rac3-mp-wide-rooms.md) section 9. The binding's game
+actions for it: `game:select` on a staging row (the player's own row opens the description's
+`player` screen modally), `game:team` and `game:skin` (choices, their value the room's) and
+`game:ready`. A text item with a `key` is one the binding writes: the staging screen's `status`
+(`READY n/m`, `STARTING IN n`). For these the contract has `openrac_mp_ui_open_modal`,
+`openrac_mp_ui_set_value` (what a choice shows) and `openrac_mp_ui_set_text`.
 
 The end-of-match scoreboard is level 39's results screen (0x12), which the map hands its results in
 a core block (0x001FD7E8): with a description's `scoreboard` screen its rows become a `scores`

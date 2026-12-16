@@ -147,7 +147,7 @@ struct Item_VersionColor {
     using fn = uint32_t (*)(int32_t);
 };
 
-// The game's text of an id: the address of its string in game memory, which every label, name and description the game prints asks (the vendor's list its upgrade entries' label, 0x325F, "Mega"; its dialog the item's name). Under the port's own texts (host/options.c). For a text of its own a replacement writes into one of the port's eight slots, 96 bytes each with the ending 0, which this lookup gives for ids 0x7F10 to 0x7F17 (call the game function by name, not the original), and returns that address. A replacement that calls the original gets the game's.
+// The game's text of an id: the address of its string in game memory, which every label, name and description the game prints asks (the vendor's list its upgrade entries' label, 0x325F, "Mega"; its dialog the item's name). Under the port's own texts (host/options.c). For a text of its own a replacement writes into one of the port's 32 slots (eight before 1.124), 96 bytes each with the ending 0, which this lookup gives for ids 0x7F10 to 0x7F2F (call the game function by name, not the original), and returns that address. A replacement that calls the original gets the game's.
 struct Text_ById {
     static constexpr const char* id = "rac2.text.by_id";
     static constexpr const char* name = "Text_ById";
@@ -547,6 +547,30 @@ struct Menu_Extras {
     using fn = int32_t (*)();
 };
 
+// The follow camera's read of the right stick, each tick: camera (its data at +0x70), and the guest addresses of the floats it then turns and tilts by. By then the tick's goals are set: the eye's distance and height goals (data +0x1A0 and +0x1AC), which the camera eases its distance and height (+0x18C, +0x190) towards, and the eye it wants from Ratchet (+0x160); after it the camera turns, eases and builds its view, so a mod that calls the original and then changes those moves the camera this very tick. Rac1's FollowCamera_ReadStickInput.
+struct FollowCamera_ReadStick {
+    static constexpr const char* id = "rac2.camera.follow.read_stick";
+    static constexpr const char* name = "FollowCamera_ReadStick";
+    static constexpr const char* signature = "void(u32,u32,u32)";
+    using fn = void (*)(uint32_t, uint32_t, uint32_t);
+};
+
+// Updates Boldan's clock tower: sets its hands from the console's clock and, once a second of its time, shows the Nanotech Upgrade (the moby at its pvars +0x28, class 0x11C4) on an even hour of the twelve-hour dial and hides it on an odd one.
+struct Moby_BoldanClock_Update {
+    static constexpr const char* id = "rac2.moby.boldan_clock.update";
+    static constexpr const char* name = "Moby_BoldanClock_Update";
+    static constexpr const char* signature = "void(u32)";
+    using fn = void (*)(uint32_t);
+};
+
+// Updates a reward trigger (item_reward_trigger_update): the scene of a story or reward spot on any level. It waits for the hero in its region, plays its scenes, then puts its planet on the ship's map (Planet_Unlock) and marks its moby group done. At its first update it deletes itself, unplayed, when its planet is on the map already (the byte at 0x1A7BC8 + planet, NTSC-U v1.01) or its group is done, so a replacement can show it another state of the map around the original.
+struct Moby_ItemRewardTrigger_Update {
+    static constexpr const char* id = "rac2.moby.item_reward_trigger.update";
+    static constexpr const char* name = "Moby_ItemRewardTrigger_Update";
+    static constexpr const char* signature = "void(u32)";
+    using fn = void (*)(uint32_t);
+};
+
 namespace hooks {
     namespace arena {
         using prize = rac2::Arena_Prize;
@@ -560,6 +584,11 @@ namespace hooks {
         using spawn_pickup = rac2::Bolt_SpawnPickup;
         using spawn_pickups = rac2::Bolt_SpawnPickups;
     }  // namespace bolt
+    namespace camera {
+        namespace follow {
+            using read_stick = rac2::FollowCamera_ReadStick;
+        }  // namespace follow
+    }  // namespace camera
     namespace collectibles {
         using platinum_count = rac2::PlatinumBolts_CountTotal;
     }  // namespace collectibles
@@ -599,6 +628,9 @@ namespace hooks {
         using extras = rac2::Menu_Extras;
     }  // namespace menu
     namespace moby {
+        namespace boldan_clock {
+            using update = rac2::Moby_BoldanClock_Update;
+        }  // namespace boldan_clock
         namespace boldan_cutscene {
             using update = rac2::Moby_BoldanCutscene_Update;
         }  // namespace boldan_cutscene
@@ -623,6 +655,9 @@ namespace hooks {
         namespace hypnomatic_part {
             using update = rac2::Moby_HypnomaticPart_Update;
         }  // namespace hypnomatic_part
+        namespace item_reward_trigger {
+            using update = rac2::Moby_ItemRewardTrigger_Update;
+        }  // namespace item_reward_trigger
         namespace levitator_seller {
             using update = rac2::Moby_LevitatorSeller_Update;
         }  // namespace levitator_seller

@@ -52,6 +52,10 @@ int openrac_game_loaded_overlay(void);
  * with "overlay_hook" provides it beside openrac_game_loaded_overlay; otherwise it is generated as
  * doing nothing. */
 void openrac_game_restore_overlay(int overlay);
+/* The library state a save-state keeps beside game memory (lib/kernel.c): the handlers, the IOP's
+ * memory, the RPC clients and the sound. Returns its size in bytes; saves it into `out`, which must
+ * hold exactly that many (0, or -1 when it does not or no copy could be made); loads it from `in`
+ * (0, or -1 when it is not one). Clears the level programs a cold save-state loads again. */
 size_t openrac_game_snapshot_extra_size(void);
 int openrac_game_snapshot_extra_save(void* out, size_t capacity);
 int openrac_game_snapshot_extra_load(const void* in, size_t size);
@@ -80,6 +84,26 @@ uint64_t openrac_disc_read_some(uint64_t offset, void* dst, uint64_t size);
  * `size` bytes of it into `dst` (1, or 0 when it is shorter or cannot be read). */
 uint64_t openrac_disc_file_size(const char* path);
 int openrac_disc_read_file(const char* path, void* dst, uint64_t size);
+/* Going Commando: moby class `oclass` of level `level` as that level's core holds it on the
+ * player's disc image, before the game relocates it (program/levels.cpp): its bytes (valid until
+ * the next call), their size and its 16-byte texture map. 0, or -1 (no image, no such class). */
+int openrac_game_level_class(int level, int oclass, const uint8_t** bytes, uint32_t* size,
+                             uint8_t map[16]);
+/* Going Commando: the first moby of class `oclass` that level `level`'s gameplay file places, from
+ * the disc image: its 0x88-byte record, its pvars block as the file has it (valid until the next
+ * call) and the offsets in that block of the words the load makes addresses (the block's address
+ * added). 0, or -1. */
+int openrac_game_level_record(int level, int oclass, uint8_t record[0x88], const uint8_t** pvars,
+                              uint32_t* pvars_size, const uint32_t** inner, uint32_t* inner_count);
+/* Going Commando: seq `seq` of the hero's class as level `level`'s core holds it on the player's
+ * disc image, before the game relocates it (its pointers offsets from its start): its bytes (valid
+ * until the next call) and their size. 0, or -1 (no image, the level has no such seq). */
+int openrac_game_level_hero_seq(int level, int seq, const uint8_t** bytes, uint32_t* size);
+/* Set by a game's runtime (Going Commando: rac2/host/foreign_class.c), read by the scene as it loads
+ * a level (scene/level.cpp): the moby classes of other levels it registers for itself in level
+ * `level`, as (from level, class) pairs, at most `max`; their count. The scene draws each with its
+ * own level's model. Null: none. */
+extern int (*openrac_game_level_imports)(int level, int32_t* pairs, int max);
 /* Portable presentation's own mechanical/chirp cues, mixed with game audio. */
 void openrac_game_infobot_sound(int opening);
 void openrac_game_special_sound(int item);
@@ -110,8 +134,13 @@ extern const struct openrac_map_config* openrac_game_destinations;
 extern unsigned openrac_game_destination_count;
 extern int
     openrac_game_active_destination; /* -1: the campaign; otherwise an index in that registry */
+/* Counts the times the destination changed, so a reader can tell its mods folder may have. */
 extern unsigned openrac_game_mods_generation;
+/* Makes destination `index` the active one (-1: the campaign), with its map and mods folder. An
+ * index outside the registry ends the program through openrac_game_crash. */
 void openrac_game_select_destination(int index);
+/* The folder destination `index`'s files are read from, or NULL for none. */
+const char* openrac_game_destination_dir(int index);
 
 /* The first memory card's folder (the second is beside it, <folder>.slot2). */
 extern const char* openrac_game_card_dir;
@@ -240,6 +269,10 @@ void openrac_game_crash(const char* reason);
  * console shares, skipped). */
 void openrac_game_warn(const char* message);
 
+/* A notable event of the game's host C, as one Info line of the port's log (and of the session's
+ * file a player sends): what the game did online, a party joined. */
+void openrac_game_note(const char* message);
+
 /* Called while Start is held with skip_cutscenes on, when a game installs it: skips what the game
  * lets the port skip besides its own cutscenes (rac1/pal: the flight between planets, boot.c). */
 extern void (*openrac_game_skip)(void);
@@ -364,7 +397,8 @@ extern const openrac_mod_pages_host* openrac_game_mod_pages;
 
 /* The mods' items: of the title's main menu (`pause` 0) or of the pause menu (1). Their count, and
  * item `index`'s label in the game's letters (at most `size` bytes with the end), and for a
- * main-menu item the game's item it goes after (0 New Game, 1 Load Game, 2 Options). */
+ * main-menu item the game's item it goes after (0 New Game, 1 Load Game, 2 Options). `pause` 2
+ * gives a pause item's page title instead of its label (the label when the page has none). */
 int openrac_mod_pages_items(int pause);
 int openrac_mod_pages_label(int pause, int index, char* out, int size);
 int openrac_mod_pages_after(int index);
@@ -380,6 +414,10 @@ int openrac_moby_platinum(gaddr moby);
  * default) in `*rgb` when `rgb` is not null; else 0. For the same effects as openrac_moby_platinum.
  * From the game's thread (mod_play.cpp). */
 int openrac_moby_obsidian(gaddr moby, uint32_t* rgb);
+
+/* A joint's frame in the world as the frame poses it (openrac_api.moby_joint_frame's): its x, y and z
+ * axes, then its place, in `out[12]`. 1, or 0 for a game without it or no such joint (mod_play.cpp). */
+int openrac_moby_joint_frame(gaddr moby, int joint, float out[12]);
 
 #define OPENRAC_MOD_PAGES_TEXT 64
 #define OPENRAC_MOD_PAGES_ROWS 12
@@ -624,6 +662,95 @@ typedef struct openrac_game_effect_tint {
     int32_t texture[2];
     float width;
 } openrac_game_effect_tint;
+
+/* A mod's gadget as the game is told of it (openrac_game_play.gadget_define): the game's item whose
+ * held model, joint and hero animations it borrows (0: the game's choice), and its name and
+ * description for the game's menus (ASCII). */
+typedef struct openrac_game_gadget {
+    int32_t host_item;
+    const char* name;
+    const char* description;
+} openrac_game_gadget;
+
+/* A launch pad for the game's Glider a mod puts in a level (openrac_game_play.glider_pad_add;
+ * Going Commando: rac2/host/glider.c): in level `level`, at `position` facing `yaw` (radians about
+ * z); the flight ends on the ground within `landing_radius` of `landing` and at most
+ * `landing_height` above it; `item` is the item the hero has to own to take off (21, the Glider;
+ * -1 none). */
+typedef struct openrac_game_glider_pad {
+    int level;
+    float position[3];
+    float yaw;
+    float landing[3];
+    float landing_radius;
+    float landing_height;
+    int32_t item;
+} openrac_game_glider_pad;
+
+/* openrac_game_glider_event.kind: the hero onto a pad and off it, X on a pad without the item, the
+ * take-off, the landing in the pad's zone, a crash (a wall: he falls), a fall into what the level
+ * kills with (the game's material 1: water or a pit), the flight ended another way (his state
+ * changed: a cut scene, a death). */
+#define OPENRAC_GAME_GLIDER_ON_PAD 1
+#define OPENRAC_GAME_GLIDER_OFF_PAD 2
+#define OPENRAC_GAME_GLIDER_REFUSED 3
+#define OPENRAC_GAME_GLIDER_LAUNCH 4
+#define OPENRAC_GAME_GLIDER_LAND 5
+#define OPENRAC_GAME_GLIDER_CRASH 6
+#define OPENRAC_GAME_GLIDER_KILLED 7
+#define OPENRAC_GAME_GLIDER_ABORT 8
+/* The dive after the take-off over: the glide starts level here (its height is the flight's). */
+#define OPENRAC_GAME_GLIDER_LEVELED 9
+
+typedef struct openrac_game_glider_event {
+    int kind;
+    int pad;
+    float position[3];
+} openrac_game_glider_event;
+
+/* What a mod draws in the game's 2D (interface 1.129, openrac_api.gui_draw; Going Commando:
+ * rac2/host/game_ui.c): openrac_gui_element with its text already in the game's bytes (accented
+ * letters as its font's) and its colours as 0xAABBGGRR words, 0 to 255 each. */
+typedef struct openrac_game_gui_element {
+    uint32_t kind;
+    uint32_t flags;
+    int32_t layer;
+    float x;
+    float y;
+    float w;
+    float h;
+    float scale_x;
+    float scale_y;
+    float frame;
+    uint32_t rgba;
+    uint32_t rgba2;
+    int32_t id;
+    char text[256];
+} openrac_game_gui_element;
+
+/* A help box a mod opens (openrac_api.help_box_show): its text in the game's bytes, its centre y
+ * (-1 the game's), its text's time up (-1 the game's 7 ticks a letter), flags (1 silent, 2 not closed
+ * by Triangle). */
+typedef struct openrac_game_help_box {
+    uint32_t flags;
+    int32_t y;
+    int32_t ticks;
+    char text[256];
+} openrac_game_help_box;
+
+/* openrac_game_gadget_event.kind. */
+#define OPENRAC_GAME_GADGET_EQUIPPED 1
+#define OPENRAC_GAME_GADGET_PUT_AWAY 2
+#define OPENRAC_GAME_GADGET_USED 3
+
+/* What happened to a gadget in a frame: in the hand, out of it, its use (the hand's fire button),
+ * with where the hand's model was and the way the hero faced. */
+typedef struct openrac_game_gadget_event {
+    int32_t slot;
+    int32_t kind;
+    float position[3];
+    float direction[3];
+} openrac_game_gadget_event;
 
 typedef struct openrac_game_play {
     /* The levels, by the game's own numbers, and their names. */
@@ -922,7 +1049,116 @@ typedef struct openrac_game_play {
      * list each time it changes. NULL for a game without them. */
     int (*pad_rumble)(int port, int small_motor, int large_motor, int ticks);
     void (*motors_mute)(const int32_t* items, int count);
+    /* The live moby in `slot` moved to `position` with what goes with it (openrac_api.moby_relocate,
+     * OPENRAC_RELOCATE_* flags): 0 done (`position` given back where it was put), -1 no such moby or
+     * outside a level, -2 no floor under the point (nothing changes). NULL for a game without it. */
+    int (*moby_relocate)(int32_t slot, float position[3], uint32_t flags);
+    /* The mods' gadgets as items of the game's (openrac_api.gadget_register; Going Commando:
+     * rac2/host/mod_gadgets.c): `gadget_slots` of them, each lent an item id the game leaves unused.
+     * gadget_define gives slot `slot` its host item, name and description (NULL: undefined), 0 or
+     * -1; gadget_owned sets whether the hero has it (`owned` -1 only asks), its owned state or -1;
+     * gadget_held the slot in his hand, -1 none; gadget_item the item id lent to a slot;
+     * gadget_hand_moby the moby in his hand while a gadget is (0 none); gadget_equip asks it into
+     * his hand, 0 or -1; gadget_events takes the events since the last call (at most `max`), their
+     * count. NULLs and 0 for a game without them. */
+    int gadget_slots;
+    int (*gadget_define)(int slot, const openrac_game_gadget* gadget);
+    int (*gadget_owned)(int slot, int owned);
+    int (*gadget_held)(void);
+    int32_t (*gadget_item)(int slot);
+    int32_t (*gadget_hand_moby)(void);
+    int (*gadget_equip)(int slot);
+    int (*gadget_events)(openrac_game_gadget_event* out, int max);
+    /* The hero's animations for a mod (openrac_api.hero_anim_frames, hero_play_anim, interface
+     * 1.125): hero_anim_frames the keys of seq `seq` in his class in the level loaded (0: none, or
+     * no hero); hero_play_anim starts it at key `frame`, blending in over `blend_ticks` ticks, at
+     * `speed` (1 the game's), his state untouched; with `hold` the state's own animations wait until
+     * its last key or a change of his state (then the state's last one is started). 0 done, -1 no
+     * hero, a vehicle, or a seq his class has not. NULLs for a game without them. */
+    int (*hero_anim_frames)(int seq);
+    int (*hero_play_anim)(int seq, int frame, float blend_ticks, float speed, int hold);
+    /* The hero's seqs of another level and the game's Glider in any level (interface 1.127; Going
+     * Commando: rac2/host/hero_seqs.c, glider.c). hero_seq_import asks for seq `seq` of the hero's
+     * class as level `level` has it in every level whose own class lacks it, from now on (read from
+     * the player's disc into the RAM past 32 MiB): 0, or -1 (bad numbers, the RAM not expanded, no
+     * such seq there). glider_pad_add a pad (each load of its level has it): its id, or -1;
+     * glider_pad_remove takes one away (from the next load of its level), 0 or -1; glider_events
+     * the events since the last call (at most `max`), their count. NULLs for a game without them. */
+    int (*hero_seq_import)(int level, int seq);
+    int (*glider_pad_add)(const openrac_game_glider_pad* pad);
+    int (*glider_pad_remove)(int id);
+    int (*glider_events)(openrac_game_glider_event* out, int max);
+    /* A mod's interface with the game's own 2D (interface 1.129; Going Commando: rac2/host/game_ui.c).
+     * help_box_show opens the game's help box with a text (the game's bytes): its id, or -1;
+     * help_box_close closes one (0, or -1 for one gone); help_box_state 0 gone, 1 waiting, 2 up.
+     * gui_text_width the width of a text (the game's bytes) in the font OPENRAC_GUI_SMALL picks, at
+     * `scale`, in the 2D's pixels (-1 outside a level). game_sound_play entry `index` of the global
+     * bank (bank -1) or of moby class `bank`'s at `volume` (1 the game's): the voice, or -1. NULLs
+     * for a game without them. */
+    int (*help_box_show)(const openrac_game_help_box* box);
+    int (*help_box_close)(int id);
+    int (*help_box_state)(int id);
+    float (*gui_text_width)(const char* text, uint32_t flags, float scale);
+    int (*game_sound_play)(int bank, int index, float volume);
+    /* OpenRAC Commando's 1.130 to 1.134 (Going Commando: rac2/host/bench.c). solid_set makes or
+     * changes solid `id` (-1 a new one): faces of the game's moby collision at `origin`, the
+     * vertices (x, y, z each) in the world's axes around it, each within 32 units, the triangles
+     * three indices each, counter-clockwise seen from their solid side, every face of type byte
+     * `surface`; its id, or -1. solid_alive whether it is still in the level (a load frees it);
+     * solid_remove takes it away. moby_create a moby of class `oclass` at `position`: a copy of a
+     * placed one (`like` its slot, -1 any), or bare (flags 1); its slot, or a negative
+     * OPENRAC_CREATE_* answer. moby_transform turns (flags 2), scales (4) or hides (1: no drawing,
+     * collision or update) the live moby in `slot`: 0, or -1. moby_anim_info fills out[5] (seq
+     * slots, seq's frames, plain, the seq and frame shown) and its step a tick: 0, or -1. moby_play_anim starts seq
+     * `seq`: 0, -1, or -2 for packed frames (the hero's). NULLs for a game without them. */
+    int (*solid_set)(int id, const float origin[3], const float* vertices, int vertex_count,
+                     const uint16_t* triangles, int triangle_count, int surface);
+    int (*solid_alive)(int id);
+    int (*solid_remove)(int id);
+    int32_t (*moby_create)(int32_t oclass, int32_t like, const float position[3],
+                           const float rotation[3], float scale, uint32_t flags);
+    int (*moby_transform)(int32_t slot, uint32_t flags, const float rotation[3], float scale);
+    int (*moby_anim_info)(int32_t slot, int seq, int32_t out[5], float* speed);
+    int (*moby_play_anim)(int32_t slot, int seq, int frame, float blend, float speed, uint32_t flags);
+    /* OpenRAC Commando's 1.135 (Going Commando: rac2/host/game_ui.c, weapon_quiet.c). gui_screen the
+     * screen whose 2D the mods' elements last went on (OPENRAC_GUI_SCREEN_*). weapon_flash_hide hides
+     * (1) or shows again (0) the flash item `item` starts its shot with (the Blitz Gun's, 26): 0, or
+     * -1 for an item without it. NULLs for a game without them. */
+    int (*gui_screen)(void);
+    int (*weapon_flash_hide)(int item, int hide);
+    /* OpenRAC Commando's 1.138 (Going Commando: rac2/host/moby_born.c). moby_health reads into
+     * out[2] the health of the live enemy in `slot` and the health it started with; `set` above 0
+     * sets both first: 0, or -1 (no enemy there, no health block of its own). NULL for a game
+     * without it. */
+    int (*moby_health)(int32_t slot, float set, float out[2]);
+    /* OpenRAC Commando's 1.140 (Going Commando: rac2/host/hero_aim.c). hero_aim_set aims the hero's
+     * weapons for a mod: the point his shots with no target fly at and the moby slot his weapons' own
+     * lock takes (-1 none), until it is called with `on` 0 or the level goes. 1, or 0 outside a level.
+     * NULL for a game without it. */
+    int (*hero_aim_set)(int on, const float point[3], int32_t target_slot);
 } openrac_game_play;
+
+/* Set by the mods' layer (OpenRAC Commando's 1.136), called by the game when it brings an enemy into
+ * play while a level runs, before the frame draws it: one it made (OPENRAC_GAME_BORN_MADE: a
+ * spawner's, reinforcements; `creator` the slot of the moby whose update made it, -1 a script's),
+ * after its first update; or one of an arena's reserve sent into a wave (OPENRAC_GAME_BORN_WAVE, as
+ * its pod takes it; OPENRAC_GAME_BORN_RELEASED as the pod lets it go into the fight),
+ * `times` the times this moby was born this load. NULL: no mod asked (the game notes nothing). */
+#define OPENRAC_GAME_BORN_MADE 1
+#define OPENRAC_GAME_BORN_WAVE 2
+#define OPENRAC_GAME_BORN_RELEASED 3
+extern void (*openrac_game_moby_born)(int32_t slot, int32_t oclass, int reason, int32_t creator, int times);
+
+/* Set by the mods' layer (interface 1.125), called by the game each time the hero's state starts an
+ * animation (Going Commando: set_hero_animation): the seq to start instead of `seq` (key `frame`,
+ * the item in his hand `item`, -1 none, his state `state`), or `seq` itself. A seq his class has not
+ * is ignored. NULL: the game's. */
+extern int (*openrac_game_hero_anim_filter)(int seq, int frame, int32_t item, int32_t state);
+
+/* Set by the mods' layer, called by the game's 2D: a gadget's icon at (x, y), `w` by `h` in the
+ * game's 2D, colour `rgba` (the game's 0xAABBGGRR, 0x80 full); 1 when the mods' layer draws it (a
+ * picture of the mod's), 0 for the game to draw its host's. NULL: the host's. */
+extern int (*openrac_game_gadget_icon)(int slot, float x, float y, float w, float h, uint32_t rgba);
 
 #define OPENRAC_GAME_CAMERA_END_EASED (-1)
 #define OPENRAC_GAME_CAMERA_END_CUT (-2)
@@ -969,12 +1205,17 @@ static inline int openrac_game_has_level(int level) {
 
 /* The active map's name, or the descriptor's label; no duplicate host name table. */
 static inline const char* openrac_game_level_name(int level) {
+    /* A level the game does not have is the boot program's. */
     if (!openrac_game_has_level(level)) {
         return "boot";
     }
+
+    /* A named map running this level's program goes by the map's name. */
     if (openrac_game_map != NULL && level == openrac_game_map->level) {
         return openrac_game_map->name;
     }
+
+    /* A descriptor without level names gives every level the same label. */
     return openrac_game_front_end->level_names != NULL ? openrac_game_front_end->level_names[level]
                                                        : "unnamed level";
 }
@@ -1009,6 +1250,40 @@ typedef struct openrac_game_image {
 } openrac_game_image;
 
 void openrac_game_load_image(const openrac_game_image* image);
+
+/* For the renderer tests (OPENRAC_LIST_STREAM, docs/port/RENDER_ORACLE.md): whether calls are
+ * recorded now. The calls below do nothing otherwise. */
+int openrac_game_list_armed(void);
+/* Window frames since the player got control (as OPENRAC_PRESS's c entries count), -1 before. */
+long openrac_game_since_control(void);
+
+/* A game routine the port draws natively, as a call the PS2 model can run from the retail
+ * program. */
+typedef struct openrac_game_list_routine {
+    unsigned entry, a0, a1, a2; /* The routine and its arguments. */
+    unsigned gp;                /* The program's gp. */
+    unsigned list_pointer;      /* The word holding the list's write pointer, in the model. */
+    unsigned place;             /* The same word here: its value is where the output goes. */
+} openrac_game_list_routine;
+
+/* How the model writes the texture uploads a routine queues (rac1's PartProc): the routine that
+ * writes the queue to the list, the queue's count and the VRAM cursor (both in the model), and
+ * how far past the cursor the model puts the textures, clear of the port's later uploads. */
+typedef struct openrac_game_list_uploads {
+    unsigned routine, queue, cursor, lead;
+} openrac_game_list_uploads;
+
+/* Records a call. ranges holds count triples (address in the model, address read here, bytes)
+ * of game memory the routine reads: a level's copy of the routine reads its own copy of the
+ * globals, which the model puts at the executable's addresses. count 0: the routine reads more
+ * than can be named, and the model gets the whole game memory on the ticks it pictures. */
+void openrac_game_list_call(
+    const openrac_game_list_routine* call, const unsigned* ranges, int count
+);
+/* Records a call that reads the whole game memory and queues texture uploads. */
+void openrac_game_list_call_uploads(
+    const openrac_game_list_routine* call, const openrac_game_list_uploads* uploads
+);
 
 /* The game reading a rectangle of the GS's memory back (sceGsExecStoreImage):
  * the source, and the game address the pixels go to. The renderer answers
@@ -1124,10 +1399,23 @@ int openrac_game_material_effect_quad(const openrac_game_material_quad* quad);
  * the game's own data; nothing about where the console kept it. */
 void openrac_game_image_keep(gaddr data, uint32_t bytes);
 
+/* The game is about to make a picture of two others: each of its `bytes` bytes is the byte of
+ * `set` where its bit of `mask` is on (lowest bit first), else the byte of `clear` (rac1's and
+ * rac2's map: explored parts from the yellow map, the rest from the gray one). A texture pack then
+ * dumps and replaces the two pictures, not each picture made of them, and the window puts the
+ * pack's two together by the mask. A copy of the game's data; nothing in game memory changes. */
+void openrac_game_masked_picture(gaddr set, gaddr clear, gaddr mask, uint32_t bytes);
+
 /* Another program has replaced the game's memory (a game that starts another executable over it):
  * every image openrac_game_image_keep kept was the old program's and is let go, so images are read
  * from game memory again until the new program hands its own over. Game thread only. */
 void openrac_game_images_forget(void);
+
+/* Another program has replaced the game's memory: the window lets go of what it kept from the old
+ * program's frames (its level, the last frame it drew a world in, the pictures it kept), as after a
+ * savestate, so the new program's screens without a world of their own are drawn over black, not
+ * over the old program's last world. Game thread only. */
+void openrac_game_program_replaced(void);
 
 /* The marker of the quad just given to openrac_game_effect_quad, for the display list: the game
  * puts (OPENRAC_EFFECT_QUAD_MARKER << 48 | marker) in it with an A+D write to the NOP register
@@ -1177,8 +1465,9 @@ typedef struct openrac_game_ui_rect {
     /* 1: a glyph of text; 2: sent as a sprite (corners 0 and 3); 4: a colour for each corner
      * (`corners`; each triangle in its last corner's, as the GS draws unshaded); 8: no texture
      * (flat colour, TEX0 left as it was); 16: the texture's wrap (CLAMP_1) set to `clamp` first;
-     * 32: shaded between the corners' colours (Gouraud). Going Commando's gradients, boxes and
-     * rings use 4 to 32; a record that leaves them 0 draws as before. */
+     * 32: shaded between the corners' colours (Gouraud); 64: a glyph drawn as text's drop shadow
+     * (renderer::kUiShadow: the text drawn again in black at (+1, +1) before it). Going Commando's
+     * gradients, boxes and rings use 4 to 32; a record that leaves them 0 draws as before. */
     uint32_t flags;
     uint32_t corners[4];
     uint64_t clamp;
@@ -1207,6 +1496,13 @@ typedef struct openrac_game_hud_text {
 /* The mods' HUD lines of this level load, up to `max` into `out`; returns how many there are. The
  * game draws them after its own HUD's elements. */
 int openrac_game_hud_texts(openrac_game_hud_text* out, int max);
+/* What the mods draw in the game's 2D this level load (interface 1.129, openrac_api.gui_draw), in
+ * the order to draw it (by layer, then as each mod gave it), up to `max` into `out`; returns how
+ * many there are (0 at once when no mod draws anything). */
+int openrac_game_gui_elements(struct openrac_game_gui_element* out, int max);
+/* The HUD's side (openrac_game_hud_side) the game's 2D draws the mods' elements with now, told by
+ * the host each time it draws them, for openrac_api.gui_hud_side (OpenRAC Commando 1.143). */
+void openrac_game_gui_side_now(int side);
 int openrac_game_ammo_panel_offset(int handle, int* x, int* y);
 int openrac_game_rac1_weapon_hud_icon(int native_icon);
 /* Whether a mod hides the game's own HUD now (openrac_api.hud_hide): 1, else 0. */
@@ -1215,6 +1511,15 @@ int openrac_game_hud_hidden(void);
 /* How many times wider than the game's 4:3 the picture is (the player's aspect setting): its
  * horizontal tangent is the game's times this. 1 for a 4:3 picture, and without a window. */
 float openrac_game_picture_wider(void);
+
+/* Whether the player asked for cutscenes filling a wide picture (the cutscene_widescreen setting)
+ * and the picture is wider than 4:3: 1 or 0. */
+int openrac_game_cutscene_widescreen(void);
+
+/* Whether this tick wants the scene crop (Going Commando's cutscenes in 16:9, wanted 1): the frame
+ * then zooms the game's 4:3 view to the picture's width, easing in and out over a few ticks. The
+ * picture only. Called each tick; 0 eases back to the wide view. */
+void openrac_game_scene_crop(int wanted);
 
 /* How many times the player's Field of View opens the gameplay camera's tangents (both of them),
  * at least 1: the frame's view tests open by as much, so that what the wider view shows is not
@@ -1322,7 +1627,17 @@ int openrac_game_pad(int port, uint16_t* buttons, uint8_t analog[4]);
 
 /* The game's DualShock 2 motor values: small on (nonzero) or off, large speed 0..255. Sent by the
  * pad library replacements each time the game reads the pad; the window plays them. */
-void openrac_game_set_motors(int port, int small, int large);
+void openrac_game_set_motors(int port, int small_motor, int large_motor);
+
+/* The game's own text entry is up (an on-screen keyboard): nonzero, the player's keyboard types
+ * into it (each frame it is up), and no longer presses the pad; zero, it is the pad's again. Off
+ * holds back the keys still held, so the Return that ended the typing is not also Start. */
+void openrac_game_text_input(int on);
+
+/* Takes up to `max` codes typed since the last call while text input is on: a character's
+ * Unicode code point, or 8 Backspace, 9 Tab, 10 Return and 27 Escape. Returns how many; 0
+ * without a window. */
+int openrac_game_text_take(uint32_t* codes, int max);
 
 /* The mods' pad callbacks (game/common/mods.h, docs/port/MODS.md): each report scePad2Read fills,
  * `size` bytes at `report`, before the game reads it. Null while no mod asked for one. */
@@ -1342,6 +1657,20 @@ void openrac_game_free_png(unsigned char* pixels);
 /* The game's text lookup, asked for a text id: the game address of a string of the port's own (the
  * rows it adds to the game's options), or 0 when the id is the game's. */
 gaddr openrac_game_text(int id);
+
+/* What a mod's text is keyed by: openrac_mod.h's OPENRAC_TEXT_* values (mod_api/visuals.cpp checks
+ * they agree). */
+#define OPENRAC_GAME_TEXT_ID 0u
+#define OPENRAC_GAME_TEXT_LINE 1u
+#define OPENRAC_GAME_TEXT_CAPTION 2u
+
+/* The mods' text (openrac_api.text_table) of `kind` (OPENRAC_GAME_TEXT_*) and `key`:
+ * its game address, or 0 when no mod has it (the game's own text stays). */
+gaddr openrac_game_mod_text(uint32_t kind, uint32_t key);
+
+/* The key of a line the game has no id for (OPENRAC_GAME_TEXT_LINE): the 32-bit FNV-1a of `line`'s
+ * bytes up to its 0, in game memory. */
+uint32_t openrac_game_text_hash(gaddr line);
 
 /* The port's settings as rows (options_menu.h), for a game whose options page is its own host C
  * (Going Commando: rac2/host/options.c) rather than the front end's widgets: how many rows;

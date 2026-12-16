@@ -11,8 +11,7 @@
 func_L08_0041EBF8	vehicle	MiningVehicleUpdate	wrap	Optional GH reverse correction scoped to this vehicle's thrust calculation; original when disabled (host/gh_fixes.c).
 func_00282F20	math	MiningThrustScale	wrap	Keep other vector scales unchanged; the mining update's second thrust scale uses the acceleration magnitude with the fix on.
 func_0033ED88	menu	PlanetPlatinumCount	wrap	Optional GH per-planet platinum counter in the ship's planet page; original global statistics when disabled.
-func_0034CEA0	menu	UpdateItemStatusHud	wrap	Bolt totals past 9,999,999 as 12.3M in the counter's text (host/bolt_totals.c).
-func_0034DB98	menu	DrawBoltCounterPanel	wrap	No thousands marks while the compact total is up (host/bolt_totals.c).
+func_0034DB98	menu	DrawBoltCounterPanel	wrap	Bolt totals past 9,999,999 in full, smaller, with the thousands marks placed to fit (host/bolt_totals.c).
 func_00131AE8	boot	rac2NativeEntry	host	crt0 at the ELF entry: _InitSys, FlushCache(0), main(argc, argv) without the PS2 thread and heap syscalls	int (void)
 func_00115340	libc	memcmp	host	symbol_addrs.txt name
 func_001153D4	libc	memcpy	host	symbol_addrs.txt name
@@ -198,6 +197,7 @@ func_001336D0	989snd	snd_StreamSafeCdCallback	host	same opening as rac4's; insta
 func_0027B858	graphics	StartFrameList	wrap	the frame's first packets: a picture written straight to the frame buffer is drawn after them (host/picture.c)
 func_002761F8	collision	CollLine	wrap	CollLine (hand-written): its gather of the cells a line crosses bounded to the scratchpad's 16 KB (host/coll_line.c)	int (int, int, int, int, int)
 func_002ECB70	graphics	ShipGlassDraw	wrap	the ship's cockpit glass, drawn as world quads: gives them ids so that a frame between ticks moves them with the hull (host/ship_glass.c)
+func_L15_00438518	graphics	GornMistDraw	wrap	Gorn's mist, four grey world quads 0.5 units in front of the camera: gives them ids so that a frame between ticks moves them with the camera (host/gorn_mist.c)
 func_00131CB8	boot	ParseBin	wrap	copies a level's program in: from then on, level code addresses mean that level's (host/level.c)
 func_0029D4D0	game	WadDecompress	host	the WAD decompressor (hand-written assembly): its result, the bytes written, is what the level loader sizes the moby area from	int (int, int)
 # The sound library's wrappers each send one command, the same number as in Ratchet & Clank's.
@@ -230,6 +230,7 @@ func_001326D8	989snd	snd_BankLoadFromIOP	host	a bank sent to the IOP's memory, i
 func_0027F2A8	draw	FontPrint	wrap	a string, glyph by glyph: its quads are marked as glyphs (host/ui2d.c), drawn from the font's distance field
 func_0027F640	draw	FontPrintScaled	wrap	func_0027F2A8 at a scale, with float positions: its quads are marked as glyphs (host/ui2d.c)
 func_00336320	draw	GuiSpriteElementDraw	wrap	a GUI sprite element (the menus' frames, icons and highlights): its box is recorded for the mouse (host/ui2d.c)
+func_00289AA8	draw	DrawSubtitleBox	wrap	the help box, then what the mods draw with the game's own 2D and their help boxes (host/game_ui.c, interface 1.129)
 func_0027E018	draw	DrawGlyphQuad	wrap	the 2D layer's textured quad: drawn natively (host/ui2d.c)
 func_0027E1A0	draw	DrawTexturedQuad2d	wrap	the 2D layer's quad with float corners: a glyph drawn natively (host/ui2d.c)
 func_0034E4F8	hud	DrawHudWidgets	wrap	the HUD's widgets (weapon, ammunition, health, bolts): with "HUD: Edges" two markers have the window draw them out at the sides of a wider picture (host/hud.c)
@@ -251,6 +252,7 @@ func_0028E868	hud	HudSprite	wrap	a HUD texture as a sprite: drawn natively (host
 func_0028ECD8	hud	HudBarSprite	wrap	a HUD texture as a sprite, a texel a pixel: drawn natively (host/ui2d.c)
 func_0028EE98	hud	HudSpriteFine	wrap	a HUD texture as a sprite, in 16ths of a pixel: drawn natively (host/ui2d.c)
 func_0028F078	hud	HudSpriteColour	wrap	func_0028EE98 in a colour: drawn natively (host/ui2d.c)
+func_00295BE8	draw	compose_bitmap_from_mask	wrap	the map's picture of the gray map and the yellow one: both are handed to the window first, so a texture pack dumps and replaces those two, not each explored map (host/map_picture.c)
 func_00295F60	draw	DrawMapOverlay	wrap	the map: with the Mapper, v2.00's crystal and moonstone markers are drawn after it (host/map_markers.c)
 func_0028F278	hud	HudTextureSprite	wrap	a sprite of a given texture: drawn natively (host/ui2d.c)
 func_0028F410	hud	HudRotatedSprite	wrap	a rotated sprite: drawn natively (host/ui2d.c)
@@ -266,8 +268,10 @@ func_0027E4A8	draw	DrawRotatedSprite	wrap	a turned textured quad about a pivot: 
 func_0027E920	draw	DrawRingSegment	wrap	a ring's segment, a colour a corner and the texture's wrap: drawn natively (host/ui2d.c)
 func_0027DE50	draw	DrawFlatBox	wrap	a box of flat colour (the pages' frames): drawn natively (host/ui2d.c)
 func_003136D0	moby	NanotechBallUpdate	wrap	the nanotech cluster's update: its sphere test runs against the picture's sides (host/wide_view.c)
+func_L04_003C3BA0	moby	ParticleEmitter760	wrap	the fire emitter of Barlow and Grelbin (class 760): its sphere test runs against the picture's sides with fix_wide_moby_effects (host/wide_view.c)
 func_002A6C58	moby	SetDeathBits	wrap	a moby's death recorded: for an enemy's copy (host/enemy_copies.c) the marks it leaves on its original's save id are put back
 func_L00_00300618	level	LoadLevelData	wrap	the level's gameplay file read for the mods' enemy copies as the game has laid the level out from it (host/enemy_copies.c)
+func_L00_00300438	level	PrintMobyClassSizes	wrap	after the level's classes: classes of other levels read from the disc image registered (host/foreign_class.c)
 func_L00_003AB9C0	weapon	ProjectileSpawnTargeted	wrap	the Minirocket Tube's homing rocket made (class 1498): the hero's noted for the mods, and made again for them (host/weapon_shots.c)
 func_L00_00409E48	weapon	SpawnAimedProjectile	wrap	the RYNO II's rocket made (class 3799): the hero's noted for the mods, and made again for them (host/weapon_shots.c)
 func_L00_003AA4C8	weapon	EffectSpawnOwnedMoby	wrap	the Seeker Gun's seeker made (class 3329): the hero's noted for the mods, and made again for them (host/weapon_shots.c)
@@ -278,6 +282,8 @@ func_L00_003FE2D0	weapon	BouncerSpawnDebris	wrap	the Bouncer's bomblet made (cla
 func_L00_00398810	weapon	DecoyCreateProjectile	wrap	the Decoy Glove's decoy made (class 203): the hero's noted for the mods, and made again for them (host/weapon_shots.c)
 func_L00_00387CA8	weapon	MiniturretSpawnShot	wrap	the Miniturret Glove's turret made (class 4966): the hero's noted for the mods, and made again for them (host/weapon_shots.c)
 func_L00_003E2180	weapon	CreateTargetedMovingEffect	wrap	the Lancer's bullet made (class 3070): the hero's noted for the mods, and made again for them (host/weapon_shots.c)
+func_00273318	hud	hud_add_moby_marker	wrap	the markers the hero's gun puts on its lock and on itself are left out while a mod aims his weapons (hero_aim_set): the mod draws its own reticle and lock marker (host/hero_aim.c, interface 1.141)
+func_L00_00324D18	target	moby_get_or_find_target	wrap	the hero's weapons' own lock (the Lancers', a drone's first choice): while a mod aims them (hero_aim_set) an ask from the hero answers the mod's target or none (host/hero_aim.c, interface 1.140)
 func_L00_0041EB38	weapon	SpawnAimedShot	wrap	the Heavy Lancer's bullet made (class 3209): the hero's noted for the mods, and made again for them (host/weapon_shots.c)
 func_L00_0032CF60	moby	UpdateLiveMobys	wrap	the moby loop, as the game's, with the mods' gate around each update, their statuses (frozen, slowed) and the moby that runs now for the weapons' looks (host/weapon_shots.c)
 func_0029EFD0	moby	CreateMoby	wrap	a moby made: one a weapon's shot or gun makes in its update takes the weapon's look (host/weapon_shots.c)
@@ -327,7 +333,7 @@ func_00336EF8	item	Item_VersionColor	hook	The colour of an item version kind (2 
 func_002F71B8	vendor	ArmorVendor_BuildList	hook	Fills the armour vendor's list (mode 3; g_vendorUi +0x140, 12-byte rows icon, price, armour; the count at +0x740): the armours above the one worn. A hook point for mods; the game's C with none.
 func_L00_00373D40	vendor	ArmorVendor_Buy	hook	The armour vendor's purchase dialog (mode 3), each level's copy: asks, then pays the row's price and closes the menu, which then wears the row's armour. A hook point for mods; the game's C with none.
 func_002FB1A0	vendor	Vendor_Preview	hook	Sets up the vendor's preview of the row under the cursor (PrepareVendorSelectionPreview): the armour vendor loads the row's armour over Ratchet and makes the preview objects. A hook point for mods; the game's C with none.
-func_00288FB8	text	Text_ById	hook	The game's text of an id, under the port's own (host/options.c): the vendor's upgrade label (0x325F) and every name it prints ask it; ids 0x7F10 to 0x7F17 are the port's slots for a mod's own texts. A hook point for mods; the game's C with none.
+func_00288FB8	text	Text_ById	hook	The game's text of an id, under the port's own (host/options.c): the vendor's upgrade label (0x325F) and every name it prints ask it; ids 0x7F10 to 0x7F2F (0x7F17 before 1.124) are the port's slots for a mod's own texts. A hook point for mods; the game's C with none.
 func_00336320	draw	Gui_DrawElement	hook	A sprite element of the game's 2D (the pause menu's frames and panels, the HUD's frames and bars): a hook point for mods, under the port's own wrap (GuiSpriteElementDraw): the mod's replacement or the game's C runs where the wrap calls the game's.
 func_00336828	draw	Gui_DrawIcon	hook	An icon element of the game's 2D (the pause lists', the quick select's and the weapons screen's icons). A hook point for mods; the game's C with none.
 func_0034E4F8	hud	Hud_Draw	hook	Draws the level's HUD. A hook point for mods, under the port's own wrap: the mod's replacement or the game's C runs where the wrap calls the game's.
@@ -372,6 +378,7 @@ func_00302470	bolt	Bolt_SpawnPickup	hook	Makes one bolt coin of a value (classes
 func_00302848	bolt	part_spawn_trail_puff	wrap	a bolt coin's trail (the puff, ground sparkle and streak around it): silver for a coin a mod draws as platinum, its glow colour for an obsidian one, gold for the rest (host/platinum_trail.c)
 func_00301D10	bolt	Bolt_Collect	hook	A bolt coin collected (CollectBolts): its class's value added to the player's bolts and the level's bolt score; the coin's update calls it as the coin reaches the hero. A hook point for mods; the game's C with none.
 func_L02_003FCDF8	arena	Arena_Prize	hook	The bolts an arena challenge pays (Maktar's and Joba's arena): its record's prize, less for each earlier win, ten times in challenge mode; the menu prints it and a win adds it. A hook point for mods; the game's C with none.
+func_L00_00424F98	camera	FollowCamera_ReadStick	hook	The follow camera's read of the right stick, each tick: camera (its data at +0x70), and the guest addresses of the floats it then turns and tilts by. By then the tick's goals are set (the data's eye distance and height goals, +0x1A0 and +0x1AC, which the camera eases its distance and height, +0x18C and +0x190, towards; the eye it wants from Ratchet, +0x160); after it the camera turns, eases and builds its view. A hook point for mods, under the port's own wrap (FollowCameraReadStick): the mod's replacement or the game's C runs where the wrap calls the game's.
 # Hand-written assembly (ASM_FUNC in the decompilation), written in C for a build without the disc: host/handasm.c.
 func_00115250	libc	memchr	host	newlib's memchr, sixteen bytes at a time with the MMI
 func_00129178	vu0	rac2UnitMatrix	host	sceVu0UnitMatrix, the second entry of func_00129160: the identity (host/handasm.c)	void (void *)
@@ -425,6 +432,12 @@ func_L00_00408800	moby	dark_sheep_spawn_from_object	wrap	the Sheepinator: a moby
 func_00281810	gfx	DrawEffectStrip	wrap	part_draw_glint_effect: a level's water and sea sheets as native strip records, with the state the draw callback set (host/strips.c); the game's packet when that state is not proven.
 func_002FC560	gfx	AddGSRegister	wrap	VU1_addGSregister: its TEX0, TEX1, CLAMP, ALPHA and TEST sets kept as native values for the strips (host/strips.c).
 func_00280328	gfx	QueueVuState	wrap	font_queue_vu_state: the view's fog line kept for the strips (host/strips.c).
+func_0029ADA0	save	SaveSerialize	wrap	SavePack: the mods' gadgets' lent item ids taken out of what the save holds while it is written, and put back (host/mod_gadgets.c).
+func_0029AF98	save	SavePackRecords	wrap	save_pack_records: what MemcardSave writes to the card; the mods' gadgets' lent item ids taken out while it copies the game's arrays, and put back (host/mod_gadgets.c).
+func_00336828	draw	GuiDrawIcon	wrap	hud_draw_colored_quad_widget: a mod gadget's icon key drawn as the mod's picture (host/mod_gadgets.c).
+func_0028E588	draw	GetIconFrame	wrap	GetIconFrame: a mod gadget's icon key answered as its host gadget's for any other reader (host/mod_gadgets.c).
+func_00337210	menu	DrawItemGrid	wrap	DrawItemGrid: the Gadgets grid's free cell drawn while a mod gadget owned is in it (host/mod_gadgets.c).
+func_L00_002D2168	anim	SetHeroAnimation	wrap	set_hero_animation: a mod's hero animation held while its HOLD lasts (the state's calls kept for its end) and the mods' filter of the seq the state asks for (host/play.c, interface 1.125).
 func_002B0DB8	collectibles	PlatinumBolts_CountTotal	hook	Counts the platinum bolts recorded in the save. A replacement can return received currency independently of physical pickups.
 func_L00_002D5EB8	hero	Hero_UpdateCollectionProgress	hook	Recounts nanotech and weapon collection progress from inventory; mods can separate pickup flags from received ownership.
 func_0029ADA0	save	Save_Serialize	hook	Serializes live game state to the save packet at output. Inventory substitutions made by a mod must be restored before calling the original.
@@ -437,6 +450,22 @@ func_L14_00425CB0	moby	Moby_PrisonPlumber_Update	hook	Updates the Aranos plumber
 func_L14_004265B8	moby	Moby_PrisonController_Update	hook	Updates the Aranos prison controller, including inventory restoration.
 func_L07_003F7048	moby	Moby_SiberiusThief_Update	hook	Updates the Siberius thief sequence and its progression state.
 func_L13_0041CD18	moby	Moby_BoldanCutscene_Update	hook	Updates the Boldan cutscene trigger and its temporary inventory state.
+func_L13_004067F8	moby	Moby_BoldanClock_Update	hook	Updates Boldan's clock tower: sets its hands from the console's clock and, once a second of its time, shows the Nanotech Upgrade (the moby at its pvars +0x28, class 0x11C4) on an even hour of the twelve-hour dial and hides it on an odd one.
 func_L18_0043FC70	moby	Moby_HypnomaticPart_Update	hook	Updates the Hypnomatic part pickup on Damosel.
+func_003334B0	moby	Moby_ItemRewardTrigger_Update	hook	Updates a reward trigger (item_reward_trigger_update): the scene of a story or reward spot on any level. It waits for the hero in its region, plays its scenes, then puts its planet on the ship's map (Planet_Unlock) and marks its moby group done. At its first update it deletes itself, unplayed, when its planet is on the map already (the byte at 0x1A7BC8 + planet, NTSC-U v1.01) or its group is done, so a replacement can show it another state of the map around the original.
 func_002A6AE0	combat	Moby_CountKill	hook	Records a kill or event and grants its rewards. A replacement can adjust reward state around the original call.
 func_002CF340	menu	Menu_Extras	hook	Processes the extras menu and returns its menu result.
+func_00285030	graphics	gfx_build_screen_sprite_packet	wrap	the off-screen panel a pause-menu panel drawn through the panel path (page panels without flag bit 1) or a cutscene's object preview renders into (neither reached in the Ship Shack, the pause pages, or flight: see docs/port/FRAME_RECORDER.md 3.3): its own C runs, and the recorder is told a panel opens at the list cursor the packets begin at (host/render_panel.c, docs/port/FRAME_RECORDER.md section 3.3)	void (int, int, int, int)
+func_00284EA8	graphics	gfx_append_draw_list_header	wrap	puts the screen back after an off-screen panel (the pause panels, the object preview): the recorder is told the panel closes at the list cursor here (host/render_panel.c)	void (void)
+func_0027D330	graphics	FadeToBlack	wrap	the fade to black between modes (after a cutscene, a movie, a load): its own C runs, then the list it leaves (no draws, sent on the next frame) gets a black fill, as the console's screen stays black for that frame while the port draws the world itself (rac2/host/screen_fade.c)	void (int)
+func_0027DDC0	graphics	gfx_set_clear_color_packet	wrap	the screen-wide fade and tint RenderFrame draws last (the clear colour, the black fade, the white flash): its own C runs, and when the list ends in the tail's ALPHA 0x44 write, the colour write and the DMA call, they are taken back and recorded as a whole-picture source-over fill (rac2/host/screen_fade.c, docs/port/SCREEN_EFFECTS.md section 5.2); every other caller and the game's own with no window or OPENRAC_UI_REPLAY	void (int, int, int, int)
+func_0027C660	graphics	DoGifPaging	wrap	remembers where the list ended after the frame's last paging, which the fade's proof reads (rac2/host/screen_fade.c)	void (void)
+func_0027D900	graphics	DrawLetterboxBars	wrap	the cutscenes' letterbox bars: its own C runs, and the bars' packet, after RenderFrame's TEST 0x33001 (colour only, depth ALWAYS), is taken back and recorded as two opaque black fills (rac2/host/letterbox.c, docs/port/SCREEN_EFFECTS.md section 5.2); the game's own with no window or OPENRAC_UI_REPLAY	void (void)
+func_002CBC58	menu	DrawPauseMenuPanels	wrap	the pause menu's panels, then what the mods draw on the pause menu (host/game_ui.c, interface 1.135)
+func_00298E08	save	NewGameReset	wrap	a new game's reset (New Game's slot and no-card dialogs, the port's start): then the mods' data starts empty (openrac_game_new_game), but under the challenge mode's restart, which keeps the progress (host/play.c, OpenRAC Commando)	void (void)
+func_002DE990	save	level_restart_keep_progress	wrap	the challenge mode's restart (NG+): the progress and the mods' data are kept, the new game's reset under it says no new game (host/play.c, OpenRAC Commando)	void (int)
+func_L00_002B1F90	hero	UpdateHeroSlotCallbacks	wrap	the updates of the mobys in the hero's item slots: the gun in his hand reads a mod's aim around them while one aims (host/hero_aim.c, interface 1.143)
+func_002FDF40	weapon	CalculateAimedLaunchVelocity	wrap	a throw's velocity (the Gravity Bomb's, the Bouncer's, the Miniturret Glove's): from the gun in the hero's hand while a mod aims, to the mod's target or point, within the throw's reach (host/hero_aim.c, interface 1.143)
+func_L00_00375718	menu	DrawScrollingHelpText	wrap	the vendor's help line, then what the mods draw on the vendor's screen (host/game_ui.c, interface 1.135)
+func_L00_003A53E8	weapon	BlitzGunUpdate	wrap	the Blitz Gun's update (class 1489): while a mod hides its flash, in state 6 the blast's timers go to 0 first, so its ring and screen-wide quad are not drawn (host/weapon_quiet.c, interface 1.135)
+func_L00_003D1D28	weapon	UpdateSpreadWeapon	wrap	the Blitz Cannon's update (class 2801, V5 and the mods' forms on it): while a mod hides its flash, in state 6 the blast's timers go to 0 first, so its ring and screen-wide quad are not drawn (host/weapon_quiet.c, interface 1.135)

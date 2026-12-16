@@ -37,6 +37,14 @@ Mods of textures, models and levels are made with the level editor instead
 11. [Props](props.md): a mod's own models in the level, on a moby's joint (a weapon in the hero's hand), and the limits to know (native mods, interfaces 1.12 and 1.18).
 12. [Developer menus](developer-menus.md): a mod's own tab in OpenRAC's menu, with rows, switches and choices, and why it pauses the game (native mods, interfaces 1.10 and 1.19).
 13. [Menu options](menu-options.md): grey out an option of OpenRAC's menu, or make it usable again, by name (native mods, interface 1.37).
+14. [Mods that work together](mods-together.md): see which other mods are loaded, and offer or use a mod's services (interface 1.42).
+15. [Ratchet & Clank weapons, item ids and ammo panels](rac1-weapons.md): item id reservation, native ammo panel offsets, and native-backed custom weapons (native mods, interface 1.33, experimental).
+16. [Effects](effects.md): overlay blends, camera shake and particles (native mods, interface 1.33, experimental).
+17. [Gadgets](gadgets.md): a mod's own items in the hero's inventory, menus and hand, used and kept with the save (native mods, OpenRAC Commando's interface 1.124, Going Commando).
+18. [Layers](layers.md): meshes a moby wears over its own model (armour pieces), put on and taken off one by one, the parts they cover hidden (native mods, OpenRAC Commando's interface 1.126).
+19. [X-ray](xray.md): a moby's silhouette drawn through what covers it, and HUD marks pinned on a point of the world (world_to_screen, camera_lens) (native mods, OpenRAC Commando's interface 1.128).
+20. [The game's own 2D](game-ui.md): a mod's interface drawn with Going Commando's font (colour bytes, accents, button icons), its help box, the sprites of its menus, its HUD icons and its loaded sounds (native mods, OpenRAC Commando's interface 1.129).
+21. [A level editor's recipes](bench.md): props that are floor and wall, mobys of the level's classes made anywhere, the level's own mobys and ties changed at each load, any moby's animations played or posed (native mods, OpenRAC Commando's interfaces 1.130 to 1.134).
 
 ## Reference
 

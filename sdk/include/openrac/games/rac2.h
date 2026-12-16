@@ -158,12 +158,15 @@ typedef uint32_t (*openrac_rac2_Item_VersionColor)(int32_t kind);
  * in game memory, under the port's own texts; the vendor's list asks it for its upgrade entries'
  * label (0x325F, "Mega") and its dialog for the item's name. A replacement returns a game address:
  * for a text of its own it writes into one of the port's slots, which this lookup (the game function
- * by name, not the original) gives for ids OPENRAC_RAC2_TEXT_SLOT to + 7, 96 bytes each with the
- * ending 0. */
+ * by name, not the original) gives for ids OPENRAC_RAC2_TEXT_SLOT to + 31 (to + 7 before 1.124), 96
+ * bytes each with the ending 0. */
 #define OPENRAC_RAC2_HOOK_Text_ById "Text_ById"
 #define OPENRAC_RAC2_SIG_Text_ById "i32(i32)"
 #define OPENRAC_RAC2_TEXT_SLOT 0x7F10
 #define OPENRAC_RAC2_TEXT_SLOTS 8
+/* The slots on a port of interface 1.124 or newer (OpenRAC Commando's); OPENRAC_RAC2_TEXT_SLOTS on
+ * one before it. */
+#define OPENRAC_RAC2_TEXT_SLOTS_1124 32
 #define OPENRAC_RAC2_TEXT_SLOT_BYTES 96
 typedef int32_t (*openrac_rac2_Text_ById)(int32_t id);
 
@@ -533,6 +536,34 @@ typedef void (*openrac_rac2_Moby_CountKill)(uint32_t moby, int32_t type);
 #define OPENRAC_RAC2_HOOK_Menu_Extras "Menu_Extras"
 #define OPENRAC_RAC2_SIG_Menu_Extras "i32()"
 typedef int32_t (*openrac_rac2_Menu_Extras)(void);
+
+/* FollowCamera_ReadStick: The follow camera's read of the right stick, each tick: camera (its
+ * data at +0x70), and the guest addresses of the floats it then turns and tilts by. By then the
+ * tick's goals are set: the eye's distance and height goals (data +0x1A0 and +0x1AC), which the
+ * camera eases its distance and height (+0x18C, +0x190) towards, and the eye it wants from
+ * Ratchet (+0x160); after it the camera turns, eases and builds its view, so a mod that calls
+ * the original and then changes those moves the camera this very tick. Rac1's
+ * FollowCamera_ReadStickInput. */
+#define OPENRAC_RAC2_HOOK_FollowCamera_ReadStick "FollowCamera_ReadStick"
+#define OPENRAC_RAC2_SIG_FollowCamera_ReadStick "void(u32,u32,u32)"
+typedef void (*openrac_rac2_FollowCamera_ReadStick)(uint32_t camera, uint32_t turn, uint32_t tilt);
+
+/* Moby_BoldanClock_Update: Updates Boldan's clock tower: sets its hands from the console's
+ * clock and, once a second of its time, shows the Nanotech Upgrade (the moby at its pvars
+ * +0x28, class 0x11C4) on an even hour of the twelve-hour dial and hides it on an odd one. */
+#define OPENRAC_RAC2_HOOK_Moby_BoldanClock_Update "Moby_BoldanClock_Update"
+#define OPENRAC_RAC2_SIG_Moby_BoldanClock_Update "void(u32)"
+typedef void (*openrac_rac2_Moby_BoldanClock_Update)(uint32_t moby);
+
+/* Moby_ItemRewardTrigger_Update: Updates a reward trigger (item_reward_trigger_update): the
+ * scene of a story or reward spot on any level. It waits for the hero in its region, plays its
+ * scenes, then puts its planet on the ship's map (Planet_Unlock) and marks its moby group done.
+ * At its first update it deletes itself, unplayed, when its planet is on the map already (the
+ * byte at 0x1A7BC8 + planet, NTSC-U v1.01) or its group is done, so a replacement can show it
+ * another state of the map around the original. */
+#define OPENRAC_RAC2_HOOK_Moby_ItemRewardTrigger_Update "Moby_ItemRewardTrigger_Update"
+#define OPENRAC_RAC2_SIG_Moby_ItemRewardTrigger_Update "void(u32)"
+typedef void (*openrac_rac2_Moby_ItemRewardTrigger_Update)(uint32_t moby);
 
 /* ---- end of the generated hook points ---- */
 

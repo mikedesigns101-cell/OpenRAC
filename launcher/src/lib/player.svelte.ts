@@ -9,6 +9,7 @@ import {
   app,
   cancel,
   copyingDisc,
+  failedKey,
   forgetWarning,
   gameWindow,
   guard,
@@ -24,9 +25,9 @@ import {
 import { COMMANDO, ensureCommandoMod, MOD_MODELS } from "./commando";
 import { choiceFor, pickVersion } from "./discChoice";
 import { onIOS } from "./ios";
+import { beforePlay } from "./modAutoUpdate.svelte";
 import { phaseLabel } from "./progress";
 import type { Job } from "./queue";
-import { RAC3_GATE, RAC3_NOTE } from "./rac3Gate";
 import { PLAY_ACTIONS } from "./reports";
 
 export type PlayerKind =
@@ -82,7 +83,7 @@ const action = (v: VersionView, id: string): ActionView | null =>
   v.actions.find((a) => a.id === id && a.thisPlatform) ?? null;
 
 /** The image of GAME to set it up from: the one in the player's games folder, if it holds one;
- *  a developer's chosen disc when the launcher knows more than one, from the games folder or the
+ *  the chosen disc when the launcher knows more than one, from the games folder or the
  *  image it was set up from before. */
 export function foundDisc(game: string): { path: string; inFolder: boolean } | null {
   const choice = choiceFor(app.discChoices, game);
@@ -150,7 +151,7 @@ export async function chooseGamesFolder(): Promise<number | null> {
     const play = version ? action(version, "play") : null;
 
     if (game && !game.install?.extracted && play && play.state !== "planned") {
-      // The game's disc a developer chose, when the folder holds two (for a player, this one).
+      // The game's disc the player chose, when two are known.
       await setUp(disc.game, disc.title, foundDisc(disc.game)?.path ?? disc.path);
     }
   }
@@ -159,8 +160,8 @@ export async function chooseGamesFolder(): Promise<number | null> {
 }
 
 /** The version a player means by "this game": the one their set-up disc is, else the first one
- *  whose disc image was found, else the first one that can be played. With developer tools on
- *  and two of its discs found, the one chosen on the game's page (discChoice.ts). */
+ *  whose disc image was found, else the first one that can be played. With two of its
+ *  discs known, the one chosen on the game's page (discChoice.ts). */
 export function playerVersion(game: GameView): VersionView | null {
   return pickVersion(game.versions, {
     chosen: choiceFor(app.discChoices, game.id)?.chosen,
@@ -242,8 +243,9 @@ export function playerState(game: GameView, v: VersionView): PlayerState {
   const build = action(v, "port-build");
   const levels = action(v, "port-levels");
   const check = action(v, "port-levels-check");
-  /** Android: the game's code still in assembly, translated from the disc and compiled on the
-   *  device (tools/asm_part.py), as a desktop's Build the game does with the whole game. */
+  /** A copy that carries the game built without the disc (an installer's Up Your Arsenal): its code
+   *  still in assembly, translated from the disc and compiled on this machine (tools/asm_part.py),
+   *  as a checkout's Build the game does with the whole game. */
   const part = action(v, "port-part");
   /** The disc's files the game reads (tools/extractor.py writes them and their sector map): a
    *  set-up made before the game read them has only the image. */
@@ -293,17 +295,17 @@ export function playerState(game: GameView, v: VersionView): PlayerState {
     return {
       ...base,
       kind: "set-up",
-      label: found ? "Set up" : "Set up from your disc",
+      label: found ? "Setup" : "Setup from your disc",
       icon: "disc",
       hint: notInApp
-        ? `${noBuildHint} You can set your disc up now.`
+        ? `${noBuildHint} You can run Setup now.`
         : planned
-          ? "This game cannot be played yet. You can set your disc up now, ready for when it can."
+          ? "Not playable yet. You can run Setup now, so it is ready later."
           : found
             ? `${found.inFolder ? "Found in your games folder" : "Your disc image"}: ${fileName(found.path)}`
             : "Choose the image (.iso or .chd) of your own disc. OpenRAC never downloads a game.",
       primary: !planned,
-      status: planned ? "Not playable yet" : "Not set up",
+      status: planned ? "Not playable yet" : "No setup yet",
       tone: planned ? "info" : "warn",
     };
   }
@@ -314,7 +316,7 @@ export function playerState(game: GameView, v: VersionView): PlayerState {
       kind: "unavailable",
       label: "Not playable yet",
       icon: "play",
-      hint: "Your disc is set up. This game's PC port is not ready yet.",
+      hint: "Setup done. The PC port is not ready yet.",
       disabled: true,
       status: "Not playable yet",
       tone: "info",
@@ -342,9 +344,9 @@ export function playerState(game: GameView, v: VersionView): PlayerState {
       icon: "play",
       // Only a developer view shows another version than the disc's (playerVersion picks the
       // disc's): no region words, which a player never needs.
-      hint: "This is set up from another disc. Set up from this one to play it.",
+      hint: "Setup is from another disc. Run Setup from this one to play it.",
       disabled: true,
-      status: "Set up from another disc",
+      status: "Setup from another disc",
       tone: "info",
     };
   }
@@ -493,28 +495,16 @@ export function playerState(game: GameView, v: VersionView): PlayerState {
     };
   }
 
+  // Not "update the launcher": a newer one may not have it either, and players reported that as a bug.
   if (missingProgram(v)) {
     return {
       ...base,
       kind: "blocked",
-      label: "Play",
+      label: "Not ready",
       icon: "play",
-      hint: "This launcher has no program for this game and cannot build it. Update the launcher (Settings): a newer one builds it from your disc.",
+      hint: "This game is not ready on this device yet. This is on purpose, not a bug, so there is no need to report it.",
       disabled: true,
-      status: "Needs a newer launcher",
-      tone: "warn",
-    };
-  }
-
-  if (play.blockers.includes(RAC3_GATE)) {
-    return {
-      ...base,
-      kind: "blocked",
-      label: "Play",
-      icon: "play",
-      hint: RAC3_NOTE,
-      disabled: true,
-      status: "In development",
+      status: "Not ready",
       tone: "warn",
     };
   }
@@ -694,7 +684,17 @@ async function prepareLevels(v: VersionView): Promise<boolean> {
   const ok = !!again && (await runChain(scope, [again]));
 
   await refresh();
-  if (!ok) toast("The levels still cannot be drawn: see Activity for which, and why.", "error");
+  // It takes the place of the check's own failure toast: one message, not two.
+  if (!ok)
+    toast(
+      "The levels still cannot be drawn: see Activity for which, and why.",
+      "error",
+      undefined,
+      undefined,
+      {
+        key: failedKey("port-levels-check", v.key),
+      },
+    );
 
   return ok;
 }
@@ -791,8 +791,6 @@ async function play(v: VersionView): Promise<void> {
   // Mods load: they are brought up to date first (lib/modAutoUpdate), never holding Play long.
   // (Not OpenRAC: Commando's: its one mod comes with it, and no mod index is asked.)
   if (app.config?.playWithMods && !COMMANDO.on) {
-    const { beforePlay } = await import("./modAutoUpdate.svelte");
-
     await beforePlay(v.key);
   }
 

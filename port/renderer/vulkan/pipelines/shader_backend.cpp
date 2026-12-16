@@ -20,7 +20,6 @@
 #include "renderer/vulkan/pipelines/spirv_precision.h"
 #include "shader_backend_version.h"
 
-#include <SPIRV/GlslangToSpv.h>
 #include <glslang/Public/ResourceLimits.h>
 #include <glslang/Public/ShaderLang.h>
 #include <glslang/build_info.h>
@@ -38,12 +37,13 @@ namespace compiler_detail {
 
 void initialise() {
     static std::once_flag once;
+
     std::call_once(once, [] { glslang::InitializeProcess(); });
 }
 
 std::string compiler_version() {
     return std::format(
-               "glslang {}.{}.{}{} options 2",
+               "glslang {}.{}.{}{} performance options 3",
                GLSLANG_VERSION_MAJOR,
                GLSLANG_VERSION_MINOR,
                GLSLANG_VERSION_PATCH,
@@ -59,6 +59,7 @@ namespace {
 // constant kClipZeroToOneConstant, vkgl_pipelines.cpp).
 std::string vertex_source(std::string_view source) {
     static const std::regex main_decl(R"(\bvoid\s+main\s*\(\s*(void)?\s*\))");
+
     std::string out = std::regex_replace(
         std::string(source),
         main_decl,
@@ -71,11 +72,13 @@ std::string vertex_source(std::string_view source) {
              "void main() {\n    gl_PointSize = 1.0;\n    openrac_vk_main();\n"
              "    if (!openrac_vk_clip_zero_to_one) {\n"
              "        gl_Position.z = (gl_Position.z + gl_Position.w) * 0.5;\n    }\n}\n";
+
     return out;
 }
 
 // A stage and its source: glslang keeps pointers to the text and to the array of its strings, not
-// copies, until it is parsed; they live beside the shader, where moving the Stage does not move them.
+// copies, until it is parsed; they live beside the shader, where moving the Stage does not move
+// them.
 struct Stage {
     struct Text {
         std::string source;
@@ -90,7 +93,7 @@ struct Stage {
 
     glslang::TShader& operator*() const { return *shader; }
 
-    glslang::TShader* get() const { return shader.get(); }
+    [[nodiscard]] glslang::TShader* get() const { return shader.get(); }
 };
 
 Stage make_shader(EShLanguage stage, std::string source) {
@@ -101,10 +104,12 @@ Stage make_shader(EShLanguage stage, std::string source) {
     }
 
     Stage out{std::make_unique<Stage::Text>(), std::make_unique<glslang::TShader>(stage)};
+
     out.text->source = std::move(source);
     out.text->pointer = out.text->source.c_str();
     out.text->length = static_cast<int>(out.text->source.size());
     glslang::TShader* shader = out.get();
+
     shader->setStringsWithLengths(&out.text->pointer, &out.text->length, 1);
     shader->setEnvInput(glslang::EShSourceGlsl, stage, glslang::EShClientVulkan, 100);
     // Vertex viewport outputs use the Vulkan 1.2 / SPIR-V 1.5 core
@@ -124,10 +129,12 @@ Stage make_shader(EShLanguage stage, std::string source) {
     shader->setGlobalUniformSet(0);
     shader->setAutoMapBindings(true);
     shader->setAutoMapLocations(true);
+
     return out;
 }
 
 bool parse(glslang::TShader& shader, std::string& log) {
+    // Parse as GLSL 4.10 core; on failure the caller gets glslang's log.
     if (!shader.parse(
             GetDefaultResources(), 410, ECoreProfile, false, false, compiler_detail::kMessages
         )) {
@@ -151,12 +158,14 @@ bool link_program(glslang::TProgram& program, EShLanguage stage, std::string& lo
     const std::unique_ptr<glslang::TIoMapper> mapper(glslang::GetGlslIoMapper());
     glslang::TDefaultGlslIoResolver resolver(*program.getIntermediate(stage));
 
+    // Assign locations and bindings across the linked stages.
     if (!program.mapIO(&resolver, mapper.get())) {
         log += program.getInfoLog();
         log += program.getInfoDebugLog();
         return false;
     }
 
+    // Reflection gives the uniforms and blocks the renderer binds later.
     if (!program.buildReflection(EShReflectionDefault | EShReflectionSeparateBuffers)) {
         log += "could not reflect the program's uniforms";
         return false;
@@ -171,6 +180,7 @@ bool check_stage_fresh(bool vertex, std::string_view source, std::string& log) {
     compiler_detail::initialise();
     const EShLanguage stage = vertex ? EShLangVertex : EShLangFragment;
     auto shader = make_shader(stage, vertex ? vertex_source(source) : std::string(source));
+
     return parse(*shader, log);
 }
 
@@ -178,7 +188,34 @@ bool check_stage_fresh(bool vertex, std::string_view source, std::string& log) {
 bool check_compute_stage_fresh(std::string_view source, std::string& log) {
     compiler_detail::initialise();
     auto shader = make_shader(EShLangCompute, std::string(source));
+
     return parse(*shader, log);
+}
+
+// Keeps frontend call placement available for structural tests without disabling production passes.
+bool compile_compute_for_analysis(
+    std::string_view source, std::vector<std::uint32_t>& code, std::string& log
+) {
+    initialise();
+    auto shader = make_shader(EShLangCompute, std::string(source));
+
+    // Invalid GLSL cannot provide a meaningful structural reference.
+    if (!parse(*shader, log)) {
+        return false;
+    }
+
+    glslang::TProgram program;
+
+    program.addShader(shader.get());
+
+    // Analysis uses the same Vulkan binding and interface rules as production compilation.
+    if (!link_program(program, EShLangCompute, log)) {
+        return false;
+    }
+
+    code.clear();
+
+    return compile_spirv_for_analysis(*program.getIntermediate(EShLangCompute), code, log);
 }
 
 // compile_program without the cache: glslang parses, links, maps and reflects the program.
@@ -190,13 +227,17 @@ bool compile_program_fresh(
     std::string_view compute
 ) {
     compiler_detail::initialise();
-    Stage vs, fs, cs;
+    Stage vs;
+    Stage fs;
+    Stage cs;
     glslang::TProgram program;
 
+    // With no compute source, this is a vertex and fragment program.
     if (compute.empty()) {
         vs = make_shader(EShLangVertex, vertex_source(vertex));
         fs = make_shader(EShLangFragment, std::string(fragment));
 
+        // A stage that does not parse stops the compile with its log.
         if (!parse(*vs, log) || !parse(*fs, log)) {
             return false;
         }
@@ -206,6 +247,7 @@ bool compile_program_fresh(
     } else {
         cs = make_shader(EShLangCompute, std::string(compute));
 
+        // A compute shader that does not parse stops the compile with its log.
         if (!parse(*cs, log)) {
             return false;
         }
@@ -215,27 +257,25 @@ bool compile_program_fresh(
 
     const EShLanguage stage = compute.empty() ? EShLangVertex : EShLangCompute;
 
+    // Linking joins the stages and fills in the reflection.
     if (!link_program(program, stage, log)) {
         return false;
     }
 
-    spv::SpvBuildLogger logger;
-    glslang::SpvOptions options;
-    options.generateDebugInfo = false;
-    options.disableOptimizer = true;
     out = CompiledProgram{};
 
+    // Both graphics stages must pass optimization before shared reflection is published.
     if (compute.empty()) {
-        glslang::GlslangToSpv(
-            *program.getIntermediate(EShLangVertex), out.vertex, &logger, &options
-        );
-        glslang::GlslangToSpv(
-            *program.getIntermediate(EShLangFragment), out.fragment, &logger, &options
-        );
+        // A failure in either stage fails the whole program.
+        if (!compile_spirv(*program.getIntermediate(EShLangVertex), out.vertex, log)
+            || !compile_spirv(*program.getIntermediate(EShLangFragment), out.fragment, log)) {
+            return false;
+        }
     } else {
-        glslang::GlslangToSpv(
-            *program.getIntermediate(EShLangCompute), out.compute, &logger, &options
-        );
+        // Compute uses the same performance passes and validation as graphics.
+        if (!compile_spirv(*program.getIntermediate(EShLangCompute), out.compute, log)) {
+            return false;
+        }
     }
 
     reflect_program(program, out, compute.empty() ? EShLangVertex : EShLangCompute);

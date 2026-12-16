@@ -44,12 +44,15 @@ import type { EditorState } from "./generated/EditorState";
 import type { EnhancedView } from "./generated/EnhancedView";
 import type { ExportedSaves } from "./generated/ExportedSaves";
 import type { ExportedTexturePack } from "./generated/ExportedTexturePack";
+import type { FilePlace } from "./generated/FilePlace";
+import type { FixGroup } from "./generated/FixGroup";
 import type { FoundDisc } from "./generated/FoundDisc";
 import type { GameSaveStatus } from "./generated/GameSaveStatus";
 import type { GameView } from "./generated/GameView";
 import type { Hold } from "./generated/Hold";
 import type { ImportedSaves } from "./generated/ImportedSaves";
 import type { ImportedTexturePack } from "./generated/ImportedTexturePack";
+import type { IndexDetails } from "./generated/IndexDetails";
 import type { IndexImage } from "./generated/IndexImage";
 import type { IndexMod } from "./generated/IndexMod";
 import type { IndexVersion } from "./generated/IndexVersion";
@@ -60,6 +63,7 @@ import type { InterfaceRunsView } from "./generated/InterfaceRunsView";
 import type { JobEvent } from "./generated/JobEvent";
 import type { LastUpdate } from "./generated/LastUpdate";
 import type { Library } from "./generated/Library";
+import type { MapAdded } from "./generated/MapAdded";
 import type { ModAction } from "./generated/ModAction";
 import type { ModError } from "./generated/ModError";
 import type { ModIndex } from "./generated/ModIndex";
@@ -117,12 +121,14 @@ import type { Scope } from "./generated/Scope";
 import type { Shared } from "./generated/Shared";
 import type { ShareMod } from "./generated/ShareMod";
 import type { SharePreview } from "./generated/SharePreview";
+import type { ShortcutRow } from "./generated/ShortcutRow";
 import type { Started } from "./generated/Started";
 import type { SteamState } from "./generated/SteamState";
 import type { TextureFolder } from "./generated/TextureFolder";
 import type { TexturePackImportMode } from "./generated/TexturePackImportMode";
 import type { TexturePackPreview } from "./generated/TexturePackPreview";
 import type { TexturePackView } from "./generated/TexturePackView";
+import type { TitleBarView } from "./generated/TitleBarView";
 import type { Tool } from "./generated/Tool";
 import type { ToolFile } from "./generated/ToolFile";
 import type { ToolRoot } from "./generated/ToolRoot";
@@ -167,6 +173,8 @@ export type { ActionArea };
 
 export type { ActionKind };
 
+export type { TitleBarView };
+
 export type { ActionState };
 
 export type { ActionView };
@@ -185,11 +193,17 @@ export type { ControlsScope };
 
 export type { ControlsView };
 
+export type { FilePlace };
+
+export type { ShortcutRow };
+
 export type { Detected };
 
 export type { DifferenceKind };
 
 export type { DifferenceView };
+
+export type { FixGroup };
 
 export type { Differences };
 
@@ -217,7 +231,7 @@ export type { ModUpdate };
 
 export type { Nanotech };
 
-export type { PackView };
+export type { MapAdded, PackView };
 
 export type { ResetDone, ResetKind, ResetPart, ResetPartView, ResetPreview };
 
@@ -280,6 +294,7 @@ export type {
   ApplyProgress,
   ApplyResult,
   DeepLinkInstall,
+  IndexDetails,
   IndexImage,
   IndexMod,
   IndexVersion,
@@ -304,6 +319,8 @@ export type { Hold, LastUpdate, Orphan, UpdateItem, UpdatePlan, UpdateRun };
 export interface AppInfo {
   capabilities?: Partial<Record<import("./capabilities").Capability, boolean>>;
   version: string;
+  /** A build of a branch: its commit's short hash, shown in place of the build number. */
+  commit: string | null;
   platform: Platform;
   /** Where launcher.json lives. */
   configFile: string | null;
@@ -365,6 +382,10 @@ export interface RunInputs {
  *  or data only (docs/port/MODS.md, section 11). */
 export type ModKind = PluginView["kind"];
 
+/** What the launcher's title bar asks the window to do. */
+export type WindowAction =
+  "minimize" | "maximize" | "close" | "drag" | "doubleClick" | "menu" | "snap";
+
 // ---- calls ------------------------------------------------------------------------
 
 async function call<T>(command: string, args?: Record<string, unknown>): Promise<T> {
@@ -389,10 +410,19 @@ async function callRaw<T>(
 
 export const api = {
   appInfo: () => call<AppInfo>("app_info"),
+  /** The window's title bar: the launcher's or the system's, and its buttons (titleBar.svelte.ts). */
+  titleBarView: () => call<TitleBarView>("title_bar_view"),
+  /** Puts the saved title bar on the window (Windows, Linux); macOS says it needs a restart. */
+  titleBarApply: () => call<TitleBarView>("title_bar_apply"),
+  /** A press on the launcher's title bar (src-tauri/src/title_bar.rs, window_control). */
+  windowControl: (action: WindowAction, at?: { x: number; y: number }) =>
+    call<null>("window_control", { action, x: at?.x, y: at?.y }),
   getConfig: () => call<Config>("get_config"),
   saveConfig: (config: Config) => call<Config>("save_config", { config }),
   detect: () => call<Detected>("detect"),
   checkRoot: (path: string) => call<Check>("check_root", { path }),
+  checkFolder: (path: string, mayBeMissing: boolean) =>
+    call<Check>("check_folder", { path, mayBeMissing }),
   checkTool: (tool: Tool, path: string) => call<Check>("check_tool", { tool, path }),
   /** OpenRAC Editor as downloaded (core editor_install.rs). */
   editorInstall: () => call<EditorInstall>("editor_install_status"),
@@ -451,10 +481,10 @@ export const api = {
     call<ImportedSaves>("import_pcsx2_saves", { serial, source }),
   /** Where PCSX2 keeps its memory cards, when found. */
   pcsx2MemcardsDir: () => call<string | null>("pcsx2_memcards_dir"),
-  /** The game's saves (all, or one slot) exported to an OpenRAC saves file (.zip) where the player
-   *  chooses, in the system's save dialog; `saved` is empty when they backed out. */
-  exportSaves: (serial: string, slot: number | null) =>
-    call<ExportedSaves>("export_saves", { serial, slot }),
+  /** An OpenRAC archive, or (pcsx2: true, all slots) a clean Ratchet & Clank or Going Commando folder ZIP
+   *  for an existing PCSX2 folder card; `saved` is empty when they backed out. */
+  exportSaves: (serial: string, slot: number | null, pcsx2 = false) =>
+    call<ExportedSaves>("export_saves", { serial, slot, ...(pcsx2 ? { pcsx2: true } : {}) }),
   /** What an OpenRAC saves file holds; refused for another game's file or a damaged one. */
   previewSaveImport: (serial: string, source: string) =>
     call<SaveImportPreview>("preview_save_import", { serial, source }),
@@ -469,9 +499,18 @@ export const api = {
   /** The other disc's saves onto this one's card, after a backup: all of them, or the chosen slots. */
   copySaves: (from: string, serial: string, choice: SaveImportChoice) =>
     call<ImportedSaves>("copy_saves", { from, serial, choice }),
-  openSavesFolder: (serial: string) => call<null>("open_saves_folder", { serial }),
-  /** Android: OpenRAC's place in the system's Files app (the saves, settings, games, discs). */
-  showFiles: () => call<null>("show_files"),
+  /** Settings, Files: every folder of the player's files, with a game version's own when given. */
+  filePlaces: (game: string | null, version: string | null) =>
+    call<FilePlace[]>("file_places", { game, version }),
+  /** Opens one of those folders, by its id (made if it is not there yet). */
+  openFilePlace: (id: string, game: string | null, version: string | null) =>
+    call<null>("open_file_place", { id, game, version }),
+  /** Settings, Controls: the game's keyboard shortcuts (core key_shortcuts.rs). */
+  shortcutsView: () => call<ShortcutRow[]>("shortcuts_view"),
+  /** Binds `keys` ("F11,Alt+Enter"; "" none) to a shortcut; null puts its default back. */
+  shortcutsSet: (id: string, keys: string | null) =>
+    call<ShortcutRow[]>("shortcuts_set", { id, keys }),
+  shortcutsReset: () => call<ShortcutRow[]>("shortcuts_reset"),
   /** A game's session logs and crash reports, the newest first. */
   reportsList: (game: string) => call<ReportEntry[]>("reports_list", { game }),
   /** The newest crash report written since `since` (seconds since 1970). */
@@ -505,9 +544,6 @@ export const api = {
     call<Differences>("set_game_fix", { game, version, id, on }),
   /** Deletes every log and crash report of the game; returns how many files went. */
   reportsDeleteAll: (game: string) => call<number>("reports_delete_all", { game }),
-  /** Opens the folder of a game's logs, or of its crash reports. */
-  openReportsFolder: (game: string, crashes: boolean) =>
-    call<null>("open_reports_folder", { game, crashes }),
   /** One slot for the save editor. */
   readSave: (serial: string, slot: number) => call<SaveView>("read_save", { serial, slot }),
   /** Writes the editor's change: refused while the game runs with the card; backs the card up first. */
@@ -553,6 +589,8 @@ export const api = {
   overridesMove: (game: string, id: string, up: boolean) =>
     call<PackView[]>("overrides_move", { game, id, up }),
   overridesRemove: (game: string, id: string) => call<PackView[]>("overrides_remove", { game, id }),
+  /** A shared map added as a new planet (core/src/maps.rs); `version` is "rac1/pal" and so on. */
+  mapAdd: (version: string, path: string) => call<MapAdded>("map_add", { version, path }),
   /** What starting the level editor over would delete for `version` ("rac1/pal"), with sizes (core reset.rs). */
   resetPreview: (version: string, reset: ResetKind) =>
     call<ResetPreview>("reset_preview", { version, reset }),
@@ -588,18 +626,49 @@ export const api = {
   texturePacksSet: (
     game: string,
     version: string,
-    change: { enabled?: boolean; dumping?: boolean; pcsx2?: string },
+    change: {
+      enabled?: boolean;
+      ownEnabled?: boolean;
+      pcsx2Enabled?: boolean;
+      dumping?: boolean;
+      pcsx2?: string;
+      removeOwn?: boolean;
+    },
   ) =>
     call<TexturePackView>("texture_packs_set", {
       game,
       version,
       enabled: change.enabled ?? null,
+      ownEnabled: change.ownEnabled ?? null,
+      pcsx2Enabled: change.pcsx2Enabled ?? null,
       dumping: change.dumping ?? null,
       pcsx2: change.pcsx2 ?? null,
+      removeOwn: change.removeOwn ?? null,
     }),
-  /** Opens a folder of the pack, or of the saved textures (`dump`); `folder` "" is the whole one. */
-  texturePacksOpen: (game: string, version: string, dump: boolean, folder = "") =>
-    call<null>("texture_packs_open", { game, version, dump, folder }),
+  /** Android: unpacks a PCSX2 pack's .zip (picked with pickZip) and uses it. `unpacking` hears
+   *  how far it is (`pcsx2-unpack` events). */
+  texturePacksImportPcsx2: async (
+    game: string,
+    version: string,
+    source: string,
+    unpacking?: (progress: DiscCopy) => void,
+  ) => {
+    const off =
+      inTauri && unpacking
+        ? await listen<DiscCopy>("pcsx2-unpack", (e) => {
+            unpacking(e.payload);
+          })
+        : null;
+
+    try {
+      return await call<TexturePackView>("texture_packs_import_pcsx2", { game, version, source });
+    } finally {
+      off?.();
+    }
+  },
+  /** Why the PCSX2 pack changed nothing in the last Play (the game's log), or null. */
+  texturePacksPcsx2Problem: (game: string, version: string) =>
+    call<string | null>("texture_packs_pcsx2_problem", { game, version }),
   texturePacksPreview: (game: string, version: string, source: string) =>
     call<TexturePackPreview>("texture_packs_preview", { game, version, source }),
   texturePacksImport: (
@@ -718,6 +787,8 @@ export const api = {
   /** Every mod index, checked (or its cached copy); with a game, its revoked mods are turned off. */
   indexFetch: (game: string | null = null, version: string | null = null) =>
     call<IndexView>("index_fetch", { game, version }),
+  /** A mod's readme and changelogs, from its details file (checked against the signed index). */
+  indexDetails: (id: string) => call<IndexDetails>("index_details", { id }),
   /** The change set for `wanted` on that disc, with `turnOff` counted as off. */
   indexResolve: (game: string, version: string, wanted: WantedMod[], turnOff: string[] = []) =>
     call<InstallPlan>("index_resolve", { game, version, wanted, turnOff }),
@@ -749,10 +820,6 @@ export const api = {
   pluginsOrphans: (game: string, id: string) => call<Orphan[]>("plugins_orphans", { game, id }),
   pluginsRemoveWith: (game: string, version: string, id: string, also: string[]) =>
     call<PluginView[]>("plugins_remove_with", { game, version, id, also }),
-  /** A folder inside the game's set-up folder (an export), opened with the system. */
-  openGameFolder: (game: string, path: string) => call<null>("open_game_folder", { game, path }),
-  /** A folder a job wrote (a job exit's `outputs`), opened with the system; a file opens its folder. */
-  openOutput: (path: string) => call<null>("open_output", { path }),
   openBakeLog: (version: string, path: string) => call<null>("open_bake_log", { version, path }),
   /** One level's project in OpenRAC Editor (the version's editor-open action). */
   openLevelInEditor: (version: string, level: number) =>
@@ -764,6 +831,8 @@ export const api = {
     call<{ driver?: GpuDriver }>("gpu_driver_import").then((r) => r.driver ?? null),
   gpuDriverSelect: (id: string | null) => call<null>("gpu_driver_select", { id }),
   gpuDriverRemove: (id: string) => call<null>("gpu_driver_remove", { id }),
+  /** OpenGL was picked: HDR off in every game's settings; the files it changed (rac1-ntsc). */
+  hdrOffForOpenGl: () => call<string[]>("hdr_off_for_opengl"),
   /** Android: what the game draws with from its next start. */
   gpuRendererSelect: (renderer: Renderer) => call<null>("gpu_renderer_select", { renderer }),
   /** Android: what the set-up's notification shows while the launcher is in the background; null:
@@ -780,6 +849,7 @@ export const api = {
   /** A desktop: Tauri's updater asked at the channel's manifest; its update, or null. */
   launcherUpdateCheck: (channel: UpdateChannel, branch: string | null) =>
     call<LauncherUpdate | null>("launcher_update_check", { channel, branch }),
+  launcherPythonBusy: () => call<boolean>("launcher_python_busy"),
   /** Android: downloads the release's APK, checks its signature, opens Android's installer. */
   updateInstall: (url: string, signature: string) =>
     call<null>("update_install", { url, signature }),
@@ -933,9 +1003,11 @@ export async function pickFile(title: string): Promise<string | null> {
 }
 
 /** A picker for a PCSX2 memory card: a card file (.ps2), or a folder card's _pcsx2_superblock,
- *  opening in `dir`; null when cancelled (or in the browser preview). */
+ *  opening in `dir`; null when cancelled (in the browser preview, a made-up one). On Android the
+ *  system's picker hands over one file, copied into the app's cache first (pick_memory_card). */
 export async function pickMemoryCard(title: string, dir: string | null): Promise<string | null> {
-  if (!inTauri) return null;
+  if (!inTauri) return "/home/you/.config/PCSX2/memcards/Mcd001.ps2";
+  if (onAndroid) return call<string | null>("pick_memory_card");
   const picked = await open({
     directory: false,
     multiple: false,

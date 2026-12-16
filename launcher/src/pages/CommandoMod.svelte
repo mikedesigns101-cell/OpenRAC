@@ -85,7 +85,6 @@
       onenable={(on) => void setOn(on)}
       onupdate={() => undefined}
       onpin={() => undefined}
-      onfolder={() => void guardShown(api.openOutput(mod.path))}
       onhomepage={() => void guardShown(api.openUrl(mod.homepage))}
       onremove={() => undefined}
     />

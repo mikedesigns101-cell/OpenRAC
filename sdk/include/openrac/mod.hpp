@@ -40,6 +40,7 @@
 #include <deque>
 #include <exception>
 #include <functional>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -160,9 +161,9 @@ inline bool overlay_set_blend(const openrac_overlay* overlay, std::uint32_t blen
     return overlay_has_set_blend(overlay) && overlay->set_blend(overlay->context, blend) != 0;
 }
 
-// Whether `overlay` has 1.103's members (image, image_quad, layer, aspect): the port that made it
+// Whether `overlay` has 1.41's members (image, image_quad, layer, aspect): the port that made it
 // says so in `size`. Check it before overlay_image, overlay_image_quad or a read of those members.
-// Since 1.103.
+// Since 1.41.
 inline bool overlay_has_images(const openrac_overlay* overlay) {
     return overlay != nullptr
            && overlay->size >= offsetof(openrac_overlay, aspect) + sizeof(overlay->aspect)
@@ -171,14 +172,14 @@ inline bool overlay_has_images(const openrac_overlay* overlay) {
 
 // Which call this is: OPENRAC_OVERLAY_LAYER_TOP (over the finished frame), or
 // OPENRAC_OVERLAY_LAYER_UNDER_HUD (under the game's 2D, for a mod that asked with
-// OPENRAC_OVERLAY_UNDER_HUD). A port before 1.103 only has the top. Since 1.103.
+// OPENRAC_OVERLAY_UNDER_HUD). A port before 1.41 only has the top. Since 1.41.
 inline std::uint32_t overlay_layer(const openrac_overlay* overlay) {
     return overlay_has_images(overlay) ? overlay->layer : OPENRAC_OVERLAY_LAYER_TOP;
 }
 
 // Draws the mod's picture `image` centred on (x, y), `w` by `h` in the picture's units down (it
 // keeps its shape: w == h is square as shown), turned `angle` radians counter-clockwise, each texel
-// times `rgba` (0xRRGGBBAA). False for a port without it. Since 1.103.
+// times `rgba` (0xRRGGBBAA). False for a port without it. Since 1.41.
 inline bool overlay_image(
     const openrac_overlay* overlay, int image, float x, float y, float w, float h,
     float angle = 0.0f, std::uint32_t rgba = 0xFFFFFFFFu
@@ -192,7 +193,7 @@ inline bool overlay_image(
 
 // Draws the mod's picture `image` over four corners (`xy`: top left, top right, bottom left,
 // bottom right, in the picture's 512 x 448 units) from the places `uv` (0 to 1 from its top left).
-// False for a port without it. Since 1.103.
+// False for a port without it. Since 1.41.
 inline bool overlay_image_quad(
     const openrac_overlay* overlay, int image, const float xy[8], const float uv[8],
     std::uint32_t rgba = 0xFFFFFFFFu
@@ -570,12 +571,25 @@ inline Mod*& instance() {
 // Logs an exception that a hook or a callback let out, under the mod's id; defined after Mod.
 inline void report(const char* where, const char* what);
 
-// Returns the list of what a load took (one release function per hook point), to be let go of
-// before the library's next load: a load that the port called again on a library it opened again
-// before the system had unloaded it, or a test's. Never destroyed, for the reason of instance().
-inline std::deque<void (*)()>& taken() {
-    static auto* list = new std::deque<void (*)()>();
+// One hook point a load took: the built-in mod that took it (nullptr for a mod in a library of its
+// own) and the function that lets go of it.
+struct Taken {
+    const char* owner;
+    void (*release)();
+};
+
+// Returns the list of what a load took, to be let go of before that mod's next load: a load that
+// the port called again on a library it opened again before the system had unloaded it, or a
+// test's. Never destroyed, for the reason of instance().
+inline std::deque<Taken>& taken() {
+    static auto* list = new std::deque<Taken>();
     return *list;
+}
+
+// Returns the built-in mod whose load runs now (nullptr for a mod in a library of its own).
+inline const char*& loading() {
+    static const char* owner = nullptr;
+    return owner;
 }
 
 // Each hook point's replacement and original, one set per library: the statics of the specialisation
@@ -885,7 +899,7 @@ public:
         }
 
         H::original() = reinterpret_cast<typename H::Fp>(original);
-        detail::taken().push_back(&H::release);
+        detail::taken().push_back({detail::loading(), &H::release});
     }
 
     // Returns what a hook point this mod took goes on to (as the callable's `original`), for
@@ -1267,6 +1281,28 @@ public:
     // 0 at the limit or on a port without it.
     gaddr guest_text(const char* text) const {
         return has_presentation() ? m_api->guest_text(m_handle, text) : 0;
+    }
+
+    // Since 1.43: whether the port has text_table().
+    bool has_text_table() const {
+        return m_api->api_minor >= 43
+               && m_api->size >= offsetof(openrac_api, text_table) + sizeof(void*);
+    }
+
+    // Since 1.43: the game's texts as the mod gives them (openrac_text, in the game's own bytes):
+    // replaces the mod's table, an empty one clears it. False for bad input or a port without it.
+    bool text_table(const openrac_text* texts, int count) const {
+        return has_text_table() && m_api->text_table(m_handle, texts, count) == OPENRAC_OK;
+    }
+
+    // The key of a line the game has no id for (OPENRAC_TEXT_LINE): the 32-bit FNV-1a of its
+    // bytes, as the game has them in the disc's first language.
+    static constexpr std::uint32_t text_line_key(std::string_view line) {
+        std::uint32_t hash = 2166136261u;
+        for (const char c : line) {
+            hash = (hash ^ static_cast<unsigned char>(c)) * 16777619u;
+        }
+        return hash;
     }
 
     // Since 1.22: tints the game's UI sprites `rgb` (0 to 128 a channel; UINT32_MAX: off) and
@@ -2126,6 +2162,600 @@ public:
       return m_api->moby_textures_class(m_handle, oclass, scope, &t);
     }
 
+    // Since 1.121: whether the port moves a live moby to another place of its level (moby_relocate).
+    bool has_moby_relocate() const {
+      return m_api->api_minor >= 121 &&
+             m_api->size >= offsetof(openrac_api, moby_relocate) + sizeof(void *);
+    }
+
+    // Since 1.121: moves the live moby in `slot` to `position` with its sphere, cells and, as `flags`
+    // say, its homes, route and wait (OPENRAC_RELOCATE_*); unless ANYWHERE it is set on the floor
+    // under the point, and `position[2]` comes back as that height. Returns OPENRAC_HOOK_OK,
+    // OPENRAC_RELOCATE_NO_FLOOR or OPENRAC_HOOK_UNKNOWN.
+    int moby_relocate(int32_t slot, float position[3],
+                      uint32_t flags = OPENRAC_RELOCATE_HOMES | OPENRAC_RELOCATE_FREE |
+                                       OPENRAC_RELOCATE_WAKE) const {
+      if (!has_moby_relocate()) {
+        return OPENRAC_HOOK_UNKNOWN;
+      }
+      return m_api->moby_relocate(m_handle, slot, position, flags);
+    }
+
+    // Since 1.122: whether the port draws a moby as another model with its own animations
+    // (moby_skin_at).
+    bool has_moby_skin() const {
+      return m_api->api_minor >= 122 &&
+             m_api->size >= offsetof(openrac_api, moby_skin_at) + sizeof(void *);
+    }
+
+    // Since 1.122: draws the moby at `address` as `model` (a model_create handle of a skinned .glb
+    // with animations; -1 gives it its own look back), at `scale` on its matrix, playing for each of
+    // its class's sequences the model's animation `animations[sequence]` (-1 or past the list: the
+    // same number). Its own class keeps running. Returns OPENRAC_HOOK_OK or _UNKNOWN.
+    int moby_skin_at(std::uint32_t address, int model, float scale = 1.0f,
+                     const std::vector<int> &animations = {}) const {
+      if (!has_moby_skin() || animations.size() > OPENRAC_MOBY_SKIN_SEQS_MAX) {
+        return OPENRAC_HOOK_UNKNOWN;
+      }
+      openrac_moby_skin s{};
+      s.size = sizeof s;
+      s.model = model;
+      s.scale = scale;
+      s.count = static_cast<uint32_t>(animations.size());
+      for (std::size_t i = 0; i < animations.size(); ++i) {
+        s.animations[i] = static_cast<int16_t>(animations[i]);
+      }
+      return m_api->moby_skin_at(m_handle, address, &s);
+    }
+
+    // Since 1.124: whether the port has gadgets of the mods' as items of the game's (gadget_register).
+    bool has_gadgets() const {
+      return m_api->api_minor >= 124 &&
+             m_api->size >= offsetof(openrac_api, on_gadget) + sizeof(void *);
+    }
+
+    // Since 1.124: makes `gadget` a gadget of the mod's (only while it loads): its number, or
+    // OPENRAC_HOOK_FULL, _TOO_LATE or _UNKNOWN.
+    int gadget_register(const openrac_gadget &gadget) const {
+      if (!has_gadgets()) {
+        return OPENRAC_HOOK_UNKNOWN;
+      }
+      return m_api->gadget_register(m_handle, &gadget);
+    }
+
+    // Since 1.124: gives the hero the mod's gadget (`owned` true) or takes it away. Returns
+    // OPENRAC_HOOK_OK or _UNKNOWN.
+    int gadget_give(int gadget, bool owned = true) const {
+      if (!has_gadgets()) {
+        return OPENRAC_HOOK_UNKNOWN;
+      }
+      return m_api->gadget_give(m_handle, gadget, owned ? 1 : 0);
+    }
+
+    // Since 1.124: asks the mod's owned gadget into the hero's hand. Returns OPENRAC_HOOK_OK or
+    // _UNKNOWN.
+    int gadget_equip(int gadget) const {
+      if (!has_gadgets()) {
+        return OPENRAC_HOOK_UNKNOWN;
+      }
+      return m_api->gadget_equip(m_handle, gadget);
+    }
+
+    // Since 1.124: how many gadgets the mods registered (0 without them).
+    int gadget_count() const { return has_gadgets() ? m_api->gadget_count() : 0; }
+
+    // Since 1.124: gadget `gadget` (whose, its texts, icon, item and OPENRAC_GADGET_* flags); false
+    // for none.
+    bool gadget_info(int gadget, openrac_gadget_info &out) const {
+      out.size = sizeof out;
+      return has_gadgets() && m_api->gadget_info(gadget, &out) == OPENRAC_HOOK_OK;
+    }
+
+    // Since 1.124: the gadget in the hero's hand, -1 for none.
+    int gadget_held() const { return has_gadgets() ? m_api->gadget_held() : -1; }
+
+    // Since 1.124: `fn(user, event)` for each event of the mod's gadgets (only while it loads).
+    int on_gadget(openrac_gadget_fn fn, void *user = nullptr) const {
+      if (!has_gadgets()) {
+        return OPENRAC_HOOK_UNKNOWN;
+      }
+      return m_api->on_gadget(m_handle, fn, user);
+    }
+
+    // Since 1.125: whether the port starts the hero's animations for a mod with his state untouched
+    // (hero_anim_frames, hero_play_anim, hero_anim_filter).
+    bool has_hero_anim() const {
+      return m_api->api_minor >= 125 &&
+             m_api->size >= offsetof(openrac_api, hero_anim_filter) + sizeof(void *);
+    }
+
+    // Since 1.125: the keys of the hero's animation `seq` in the level loaded, 0 for none (never start
+    // one with 0: it hangs the game).
+    int hero_anim_frames(int seq) const { return has_hero_anim() ? m_api->hero_anim_frames(seq) : 0; }
+
+    // Since 1.125: starts the hero's animation `seq` at key `frame`, his state untouched; `hold`: his
+    // state's own animations wait until it ends or his state changes. Returns OPENRAC_HOOK_OK or
+    // _UNKNOWN.
+    int hero_play_anim(int seq, int frame = 0, float blend_ticks = 4.0f, float speed = 1.0f,
+                       bool hold = false) const {
+      if (!has_hero_anim()) {
+        return OPENRAC_HOOK_UNKNOWN;
+      }
+      return m_api->hero_play_anim(m_handle, seq, frame, blend_ticks, speed,
+                                   hold ? OPENRAC_HERO_ANIM_HOLD : 0u);
+    }
+
+    // Since 1.125: `fn(user, request)` each time the hero's state starts an animation; it returns the
+    // seq to start instead, or request->seq (only while the mod loads).
+    int hero_anim_filter(openrac_hero_anim_fn fn, void *user = nullptr) const {
+      if (!has_hero_anim()) {
+        return OPENRAC_HOOK_UNKNOWN;
+      }
+      return m_api->hero_anim_filter(m_handle, fn, user);
+    }
+
+    // Since 1.126: whether the port draws layers of meshes over a moby (moby_layer_at).
+    bool has_moby_layers() const {
+      return m_api->api_minor >= 126 &&
+             m_api->size >= offsetof(openrac_api, moby_layer_at) + sizeof(void *);
+    }
+
+    // Since 1.126: puts `layer` on the moby at `address` in its layer `index` (layer.model -1 takes it
+    // off). Returns OPENRAC_HOOK_OK, _TAKEN, _FULL or _UNKNOWN.
+    int moby_layer_at(std::uint32_t address, int index, const openrac_moby_layer &layer) const {
+      if (!has_moby_layers()) {
+        return OPENRAC_HOOK_UNKNOWN;
+      }
+      return m_api->moby_layer_at(m_handle, address, index, &layer);
+    }
+
+    // Since 1.126: a skinned mesh `model` posed by the moby's joints, worn in layer `index`, hiding
+    // the moby's own joints set in `hide_joints` (OPENRAC_MOBY_LAYER_JOINT_WORDS words, or null).
+    int moby_layer_skinned(std::uint32_t address, int index, int model,
+                           const std::uint32_t *hide_joints = nullptr) const {
+      openrac_moby_layer layer{};
+      layer.size = sizeof layer;
+      layer.flags = OPENRAC_MODEL_GAME_POSE;
+      layer.model = model;
+      for (int i = 0; i < 16; ++i) {
+        layer.matrix[i] = (i % 5 == 0) ? 1.0f : 0.0f;
+      }
+      for (int w = 0; hide_joints != nullptr && w < OPENRAC_MOBY_LAYER_JOINT_WORDS; ++w) {
+        layer.hide_joints[w] = hide_joints[w];
+      }
+      return moby_layer_at(address, index, layer);
+    }
+
+    // Since 1.127: whether the port imports the hero's seqs of other levels and puts the game's
+    // Glider in any level (hero_seq_import, glider_pad_add, glider_pad_remove, on_glider).
+    bool has_glider() const {
+      return m_api->api_minor >= 127 &&
+             m_api->size >= offsetof(openrac_api, on_glider) + sizeof(void *);
+    }
+
+    // Since 1.127: seq `seq` of the hero's class as level `level` has it, wherever his class lacks
+    // it (the manifest's "expanded_ram"). Returns OPENRAC_HOOK_OK or _UNKNOWN.
+    int hero_seq_import(int level, int seq) const {
+      if (!has_glider()) {
+        return OPENRAC_HOOK_UNKNOWN;
+      }
+      return m_api->hero_seq_import(m_handle, level, seq);
+    }
+
+    // Since 1.127: a launch pad for the game's Glider (openrac_glider_pad). Returns the pad's number
+    // or OPENRAC_HOOK_UNKNOWN.
+    int glider_pad_add(const openrac_glider_pad &pad) const {
+      if (!has_glider()) {
+        return OPENRAC_HOOK_UNKNOWN;
+      }
+      return m_api->glider_pad_add(m_handle, &pad);
+    }
+
+    // Since 1.127: takes the mod's pad `pad` away from the next load of its level.
+    int glider_pad_remove(int pad) const {
+      if (!has_glider()) {
+        return OPENRAC_HOOK_UNKNOWN;
+      }
+      return m_api->glider_pad_remove(m_handle, pad);
+    }
+
+    // Since 1.127: `fn` called with each thing that happens at the mod's pads. Only while the mod
+    // loads.
+    int on_glider(openrac_glider_fn fn, void *user) const {
+      if (!has_glider()) {
+        return OPENRAC_HOOK_UNKNOWN;
+      }
+      return m_api->on_glider(m_handle, fn, user);
+    }
+
+    // Since 1.128: moby_xray, world_to_screen and camera_lens.
+    bool has_moby_xray() const {
+      return m_api->api_minor >= 128 &&
+             m_api->size >= offsetof(openrac_api, moby_xray) + sizeof(void *);
+    }
+    bool has_world_to_screen() const {
+      return m_api->api_minor >= 128 &&
+             m_api->size >= offsetof(openrac_api, camera_lens) + sizeof(void *);
+    }
+
+    // Since 1.128: the moby at `address` drawn in silhouette through what covers it
+    // (openrac_moby_xray). Returns OPENRAC_HOOK_OK, _TAKEN, _FULL or _UNKNOWN.
+    int moby_xray(std::uint32_t address, const openrac_moby_xray &xray) const {
+      if (!has_moby_xray()) {
+        return OPENRAC_HOOK_UNKNOWN;
+      }
+      return m_api->moby_xray(m_handle, address, &xray);
+    }
+
+    // Since 1.128: a silhouette of colour `rgba` (0xRRGGBBAA) for `ticks` ticks (0: until taken
+    // off), only where the moby is covered, filled (or its rim with `outline`).
+    int moby_xray(std::uint32_t address, std::uint32_t rgba, int ticks = 0,
+                  bool outline = false) const {
+      openrac_moby_xray xray{};
+      xray.size = sizeof xray;
+      xray.flags = outline ? OPENRAC_XRAY_OUTLINE : 0u;
+      for (int i = 0; i < 4; ++i) {
+        xray.rgba[i] = static_cast<float>((rgba >> (24 - 8 * i)) & 0xFFu) / 255.0f;
+      }
+      xray.ticks = ticks;
+      return moby_xray(address, xray);
+    }
+
+    // Since 1.128: takes the mod's mark off the moby at `address`.
+    int moby_xray_off(std::uint32_t address) const {
+      if (!has_moby_xray()) {
+        return OPENRAC_HOOK_UNKNOWN;
+      }
+      return m_api->moby_xray(m_handle, address, nullptr);
+    }
+
+    // Since 1.128: where `position` is on the screen with the last frame's camera.
+    int world_to_screen(const float position[3], openrac_screen_point &out) const {
+      if (!has_world_to_screen()) {
+        return OPENRAC_HOOK_UNKNOWN;
+      }
+      out.size = sizeof out;
+      return m_api->world_to_screen(position, &out);
+    }
+
+    // Since 1.128: the camera the last frame was drawn with, its lens included.
+    int camera_lens(openrac_camera_lens &out) const {
+      if (!has_world_to_screen()) {
+        return OPENRAC_HOOK_UNKNOWN;
+      }
+      out.size = sizeof out;
+      return m_api->camera_lens(&out);
+    }
+
+    // Since 1.129: whether the port draws a mod's interface with the game's own 2D (gui_draw,
+    // gui_text_width, help_box_show, help_box_close, help_box_state).
+    bool has_game_ui() const {
+      return m_api->api_minor >= 129 &&
+             m_api->size >= offsetof(openrac_api, help_box_state) + sizeof(void *);
+    }
+
+    // Since 1.129: whether the port plays the game's loaded sounds by number (game_sound_play).
+    bool has_game_sound() const {
+      return m_api->api_minor >= 129 &&
+             m_api->size >= offsetof(openrac_api, game_sound_play) + sizeof(void *);
+    }
+
+    // Since 1.129: what the mod draws in the game's 2D, all at once (openrac_gui_element; none takes
+    // it away). Returns OPENRAC_HOOK_OK or _UNKNOWN.
+    int gui_draw(const openrac_gui_element *elements, int count) const {
+      if (!has_game_ui()) {
+        return OPENRAC_HOOK_UNKNOWN;
+      }
+      return m_api->gui_draw(m_handle, elements, count);
+    }
+
+    // Since 1.129: the width of `text` in the game's font, in its 2D pixels (-1 when it cannot).
+    float gui_text_width(const char *text, std::uint32_t flags = 0, float scale = 1.0f) const {
+      if (!has_game_ui()) {
+        return -1.0f;
+      }
+      return m_api->gui_text_width(m_handle, text, flags, scale);
+    }
+
+    // Since 1.129: the game's help box with the mod's text. Returns the box's number or
+    // OPENRAC_HOOK_UNKNOWN.
+    int help_box_show(const openrac_help_box &box) const {
+      if (!has_game_ui()) {
+        return OPENRAC_HOOK_UNKNOWN;
+      }
+      return m_api->help_box_show(m_handle, &box);
+    }
+
+    // Since 1.129: the same with only a text, at height `y` (-1 the game's) for `ticks` (-1 the game's).
+    int help_box_show(const char *text, int y = -1, int ticks = -1, std::uint32_t flags = 0) const {
+      openrac_help_box box{};
+      box.size = sizeof(box);
+      box.flags = flags;
+      box.y = y;
+      box.ticks = ticks;
+      if (text != nullptr) {
+        std::strncpy(box.text, text, sizeof(box.text) - 1);
+      }
+      return help_box_show(box);
+    }
+
+    // Since 1.129: closes one of the mod's help boxes as the game closes its own.
+    int help_box_close(int box) const {
+      if (!has_game_ui()) {
+        return OPENRAC_HOOK_UNKNOWN;
+      }
+      return m_api->help_box_close(m_handle, box);
+    }
+
+    // Since 1.129: OPENRAC_HELP_GONE, _WAITING or _SHOWN.
+    int help_box_state(int box) const {
+      if (!has_game_ui()) {
+        return OPENRAC_HELP_GONE;
+      }
+      return m_api->help_box_state(m_handle, box);
+    }
+
+    // Since 1.129: a sound the game has loaded (OPENRAC_SOUND_GLOBAL or a moby class), at `volume`
+    // (1 the game's). Returns the game's voice or OPENRAC_HOOK_UNKNOWN.
+    int game_sound_play(int bank, int index, float volume = 1.0f) const {
+      if (!has_game_sound()) {
+        return OPENRAC_HOOK_UNKNOWN;
+      }
+      return m_api->game_sound_play(m_handle, bank, index, volume);
+    }
+
+    // Since 1.130: whether the port makes props solid (prop_solid).
+    bool has_prop_solid() const {
+      return m_api->api_minor >= 130 &&
+             m_api->size >= offsetof(openrac_api, prop_solid) + sizeof(void *);
+    }
+
+    // Since 1.130: prop `id` made solid (openrac_solid; null: no longer solid), following its pose.
+    // Returns OPENRAC_HOOK_OK, _FULL or _UNKNOWN.
+    int prop_solid(int id, const openrac_solid *solid) const {
+      if (!has_prop_solid()) {
+        return OPENRAC_HOOK_UNKNOWN;
+      }
+      return m_api->prop_solid(m_handle, id, solid);
+    }
+
+    // Since 1.130: prop `id` made a solid box from `lo` to `hi` in its mesh's coordinates.
+    int prop_solid_box(int id, const float lo[3], const float hi[3], bool two_sided = false,
+                       int surface = -1) const {
+      openrac_solid s{};
+      s.size = sizeof s;
+      s.flags = OPENRAC_SOLID_BOX | (two_sided ? OPENRAC_SOLID_TWO_SIDED : 0u);
+      for (int k = 0; k < 3; ++k) {
+        s.box_min[k] = lo[k];
+        s.box_max[k] = hi[k];
+      }
+      s.surface = surface;
+      return prop_solid(id, &s);
+    }
+
+    // Since 1.131: whether the port makes mobys anywhere (moby_create).
+    bool has_moby_create() const {
+      return m_api->api_minor >= 131 &&
+             m_api->size >= offsetof(openrac_api, moby_create) + sizeof(void *);
+    }
+
+    // Since 1.131: a moby of class `oclass` at `position` (a copy of a placed one of the class, or
+    // with OPENRAC_CREATE_BARE a bare one). Returns its slot, an OPENRAC_CREATE_* answer,
+    // OPENRAC_RELOCATE_NO_FLOOR or OPENRAC_HOOK_UNKNOWN.
+    int moby_create(int oclass, const float position[3], float yaw = 0.0f, std::uint32_t flags = 0,
+                    float scale = 0.0f, int like = -1) const {
+      if (!has_moby_create()) {
+        return OPENRAC_HOOK_UNKNOWN;
+      }
+      openrac_moby_create c{};
+      c.size = sizeof c;
+      c.oclass = oclass;
+      c.flags = flags;
+      c.like = like;
+      for (int k = 0; k < 3; ++k) {
+        c.position[k] = position[k];
+      }
+      c.rotation[2] = yaw;
+      c.scale = scale;
+      return m_api->moby_create(m_handle, &c);
+    }
+
+    // Since 1.132: whether the port edits a level's own mobys at its loads (moby_edit).
+    bool has_moby_edit() const {
+      return m_api->api_minor >= 132 &&
+             m_api->size >= offsetof(openrac_api, moby_edit) + sizeof(void *);
+    }
+
+    // Since 1.132: placed moby `uid` of level `level` edited at each of its loads
+    // (openrac_level_edit, OPENRAC_EDIT_*; flags 0 takes the edit away).
+    int moby_edit(const openrac_level_edit &edit) const {
+      if (!has_moby_edit()) {
+        return OPENRAC_HOOK_UNKNOWN;
+      }
+      return m_api->moby_edit(m_handle, &edit);
+    }
+
+    // Since 1.133: whether the port edits a level's ties at its loads (tie_edit).
+    bool has_tie_edit() const {
+      return m_api->api_minor >= 133 &&
+             m_api->size >= offsetof(openrac_api, tie_edit) + sizeof(void *);
+    }
+
+    // Since 1.133: tie `index` of level `level` hidden or drawn elsewhere at each of its loads.
+    int tie_edit(const openrac_level_edit &edit) const {
+      if (!has_tie_edit()) {
+        return OPENRAC_HOOK_UNKNOWN;
+      }
+      return m_api->tie_edit(m_handle, &edit);
+    }
+
+    // Since 1.134: whether the port plays any moby's own seqs (moby_anim_info, moby_play_anim).
+    bool has_moby_anim() const {
+      return m_api->api_minor >= 134 &&
+             m_api->size >= offsetof(openrac_api, moby_play_anim) + sizeof(void *);
+    }
+
+    // Since 1.134: the seqs of the moby in `slot` and seq `seq`'s frames (openrac_moby_anim).
+    int moby_anim_info(int slot, int seq, openrac_moby_anim &out) const {
+      if (!has_moby_anim()) {
+        return OPENRAC_HOOK_UNKNOWN;
+      }
+      out.size = sizeof out;
+      return m_api->moby_anim_info(slot, seq, &out);
+    }
+
+    // Since 1.134: seq `seq` of the moby in `slot` started at `frame`, blended over `blend_ticks`, at
+    // `speed` (OPENRAC_MOBY_ANIM_KEEP: started again when its own update starts another).
+    int moby_play_anim(int slot, int seq, int frame = 0, float blend_ticks = 4.0f,
+                       float speed = 0.25f, std::uint32_t flags = 0) const {
+      if (!has_moby_anim()) {
+        return OPENRAC_HOOK_UNKNOWN;
+      }
+      return m_api->moby_play_anim(m_handle, slot, seq, frame, blend_ticks, speed, flags);
+    }
+
+    // Since 1.135: whether gui_draw also draws on the pause menu and the vendor's screen
+    // (OPENRAC_GUI_ON_PAUSE, OPENRAC_GUI_ON_VENDOR, OPENRAC_GUI_NOT_IN_PLAY) and gui_screen answers.
+    bool has_gui_screens() const {
+      return m_api->api_minor >= 135 &&
+             m_api->size >= offsetof(openrac_api, gui_screen) + sizeof(void *);
+    }
+
+    // Since 1.135: the screen whose 2D the mods' elements last went on (OPENRAC_GUI_SCREEN_*), or
+    // OPENRAC_HOOK_UNKNOWN.
+    int gui_screen() const {
+      if (!has_gui_screens()) {
+        return OPENRAC_HOOK_UNKNOWN;
+      }
+      return m_api->gui_screen();
+    }
+
+    // Since 1.143: whether the port moves gui_draw's elements out to the picture's edges with the HUD
+    // (OPENRAC_GUI_HUD_LEFT, OPENRAC_GUI_HUD_RIGHT) and gui_hud_side answers.
+    bool has_gui_hud_side() const {
+      return m_api->api_minor >= 143 &&
+             m_api->size >= offsetof(openrac_api, gui_hud_side) + sizeof(void *);
+    }
+
+    // Since 1.143: how far the HUD goes out past the 4:3 column on each side, in the game's 2D pixels
+    // (0 with the HUD centred or a 4:3 picture), or OPENRAC_HOOK_UNKNOWN.
+    int gui_hud_side() const {
+      if (!has_gui_hud_side()) {
+        return OPENRAC_HOOK_UNKNOWN;
+      }
+      return m_api->gui_hud_side(m_handle);
+    }
+
+    // Since 1.145: whether the port draws a model of the mod's in a box of the screen with its own
+    // camera and light (ui_model_set).
+    bool has_ui_model() const {
+      return m_api->api_minor >= 145 &&
+             m_api->size >= offsetof(openrac_api, ui_model_set) + sizeof(void *);
+    }
+
+    // Since 1.145: shows model `m.model` in box `slot` (openrac_ui_model; model -1 takes it off), or
+    // OPENRAC_HOOK_UNKNOWN.
+    int ui_model_set(int slot, const openrac_ui_model &m) const {
+      if (!has_ui_model()) {
+        return OPENRAC_HOOK_UNKNOWN;
+      }
+      return m_api->ui_model_set(m_handle, slot, &m);
+    }
+
+    // Since 1.135: whether the port hides a weapon's own shot flash for a mod (weapon_flash_hide).
+    bool has_weapon_flash_hide() const {
+      return m_api->api_minor >= 135 &&
+             m_api->size >= offsetof(openrac_api, weapon_flash_hide) + sizeof(void *);
+    }
+
+    // Since 1.135: hides (true) or shows again the flash item `item` starts its shot with (Going
+    // Commando: the Blitz Gun's, 26). Returns OPENRAC_HOOK_OK or _UNKNOWN.
+    int weapon_flash_hide(int item, bool hide) const {
+      if (!has_weapon_flash_hide()) {
+        return OPENRAC_HOOK_UNKNOWN;
+      }
+      return m_api->weapon_flash_hide(m_handle, item, hide ? 1 : 0);
+    }
+
+    bool has_on_moby_born() const {
+      return m_api->api_minor >= 136 &&
+             m_api->size >= offsetof(openrac_api, on_moby_born) + sizeof(void *);
+    }
+
+    // Since 1.136 (Going Commando): `fn` is called each time the game brings an enemy into play
+    // (openrac_moby_born: made by a spawner, sent into an arena's wave, let go by its pod), before
+    // the frame draws it. Only while the mod loads. Returns OPENRAC_HOOK_OK or _TOO_LATE.
+    int on_moby_born(openrac_moby_born_fn fn, void *user = nullptr) const {
+      if (!has_on_moby_born()) {
+        return OPENRAC_HOOK_UNKNOWN;
+      }
+      return m_api->on_moby_born(m_handle, fn, user);
+    }
+
+    bool has_moby_health() const {
+      return m_api->api_minor >= 138 &&
+             m_api->size >= offsetof(openrac_api, moby_health) + sizeof(void *);
+    }
+
+    // Since 1.138: the health of the live enemy in `slot` into out[0] and the one it started from
+    // into out[1]; `set` above 0 sets it first. Returns OPENRAC_HOOK_OK or _UNKNOWN.
+    int moby_health(int slot, float set = 0.0f, float out[2] = nullptr) const {
+      if (!has_moby_health()) {
+        return OPENRAC_HOOK_UNKNOWN;
+      }
+      return m_api->moby_health(slot, set, out);
+    }
+
+    // Since 1.140: whether the port aims the hero's weapons for a mod (hero_aim_set).
+    bool has_hero_aim() const {
+      return m_api->api_minor >= 140 &&
+             m_api->size >= offsetof(openrac_api, hero_aim_set) + sizeof(void *);
+    }
+
+    // Since 1.140: the hero's shots with no target fly at `point`, and his weapons' own lock takes
+    // the moby in slot `target` (-1 none), until hero_aim_release() (openrac_hero_aim). Returns
+    // OPENRAC_HOOK_OK, OPENRAC_HOOK_TAKEN (another mod's) or OPENRAC_HOOK_UNKNOWN.
+    int hero_aim_set(const float point[3], int target) const {
+      if (!has_hero_aim()) {
+        return OPENRAC_HOOK_UNKNOWN;
+      }
+      openrac_hero_aim a{};
+      a.size = sizeof a;
+      a.point[0] = point[0];
+      a.point[1] = point[1];
+      a.point[2] = point[2];
+      a.target = target;
+      return m_api->hero_aim_set(m_handle, &a);
+    }
+    void hero_aim_release() const {
+      if (has_hero_aim()) {
+        m_api->hero_aim_set(m_handle, nullptr);
+      }
+    }
+
+    // Since 1.35 (documented for OpenRAC Commando's 1.134, any moby of Going Commando: enemies, the
+    // weapon in the hero's hand, the hero): the pose of joints of the moby in `slot` set for this
+    // tick, each joint's turn from its parent as the game stores it (glTF's quaternion with x, y and
+    // z negated) and its place in the parent (model units: the class's rest place of the joint, its
+    // class +0x18 entry / 1024, for a joint that does not move). The mod sends it again each tick it
+    // changes; the moby's other joints keep its own animation. An empty list gives the moby back.
+    // Draws only: its collision and state are the game's. Shares moby_set_joints' list (at most
+    // OPENRAC_JOINT_OFFSETS_MAX joints for all mods). False outside a level or for an empty slot.
+    bool moby_set_pose(int slot, const openrac_joint_offset *joints, int count) const {
+      return m_api->api_minor >= 35 &&
+             m_api->size >= offsetof(openrac_api, moby_set_joint_poses) + sizeof(void *) &&
+             m_api->moby_set_joint_poses(m_handle, slot, joints, count) == OPENRAC_HOOK_OK;
+    }
+
+    // Since 1.126: takes off the mod's layer `index` of the moby at `address`.
+    int moby_layer_off(std::uint32_t address, int index) const {
+      openrac_moby_layer layer{};
+      layer.size = sizeof layer;
+      layer.model = -1;
+      layer.matrix[0] = layer.matrix[5] = layer.matrix[10] = layer.matrix[15] = 1.0f;
+      return moby_layer_at(address, index, layer);
+    }
+
     // Since 1.120: draws the moby at `address` with `model`, a skinned mesh posed by the moby's own
     // joints (moby_model_at with OPENRAC_MODEL_GAME_POSE): the class's model with pieces of the
     // mod's added and weighted to its joints, without seams. Returns OPENRAC_HOOK_OK, _TAKEN or
@@ -2546,6 +3176,36 @@ public:
         return has_notice() && m_api->play_notice(m_handle, text.c_str()) == OPENRAC_HOOK_OK;
     }
 
+    // Since 1.43: whether the port offers cards (play_card()).
+    bool has_card() const {
+        return has_world() && m_api->size >= offsetof(openrac_api, play_card) + sizeof(void*);
+    }
+
+    // Since 1.43: shows the card `key` at the top of the screen, as the port's own messages, or
+    // updates it in place: `title`, a quieter `text` under it, an OPENRAC_CARD_* icon, `seconds` on
+    // screen (0: until changed or taken away) and a bar of `progress` (0 to 1; below 0, the time
+    // left). An empty title takes it away. False for a port without cards.
+    bool play_card(
+        const std::string& key,
+        const std::string& title,
+        const std::string& text = {},
+        std::uint32_t icon = OPENRAC_CARD_INFO,
+        float seconds = 0.0f,
+        float progress = -1.0f
+    ) const {
+        if (!has_card()) {
+            return false;
+        }
+        openrac_card card{};
+        card.size = sizeof card;
+        card.title = title.c_str();
+        card.text = text.c_str();
+        card.icon = icon;
+        card.seconds = seconds;
+        card.progress = progress;
+        return m_api->play_card(m_handle, key.c_str(), &card) == OPENRAC_OK;
+    }
+
     // Since 1.9: whether the port offers items of the pause menu's Options page (ui_pause_item()).
     bool has_pause_items() const {
         return has_ui() && m_api->api_minor >= 9
@@ -2651,6 +3311,23 @@ public:
 
         return out;
     }
+
+    // Since 1.14 (in the layer since SDK 1.42): the loaded mod `id` as mods() lists it, none when
+    // it is not loaded (not installed, switched off, refused or failed) or the port cannot list
+    // mods. During load only the mods loaded before this one are there: ask in on_mods_loaded()
+    // (1.42) or later.
+    std::optional<ModEntry> find(std::string_view id) const {
+        for (ModEntry& e : mods()) {
+            if (e.id == id) {
+                return std::move(e);
+            }
+        }
+
+        return std::nullopt;
+    }
+
+    // Since 1.14: whether the mod `id` is loaded, as find() says.
+    bool loaded(std::string_view id) const { return find(id).has_value(); }
 
     // Since 1.14: the settings of the mod `index` as it reads them this run.
     std::vector<ModSetting> mod_settings(int index) const {
@@ -3210,14 +3887,14 @@ public:
         return has_slot14(offsetof(openrac_api, moby_uid)) && m_api->moby_uid != nullptr ? m_api->moby_uid(slot) : -1;
     }
 
-    // Since 1.103: whether the port keeps pictures of the mod's for its overlay
+    // Since 1.41: whether the port keeps pictures of the mod's for its overlay
     // (overlay_image_create, overlay_image_destroy; drawn with overlay_image()).
     bool has_overlay_images() const {
-        return m_api->api_minor >= 103
+        return m_api->api_minor >= 41
                && m_api->size >= offsetof(openrac_api, overlay_image_destroy) + sizeof(void*);
     }
 
-    // Since 1.103: keeps a copy of a `width` x `height` RGBA picture (top row first, straight
+    // Since 1.41: keeps a copy of a `width` x `height` RGBA picture (top row first, straight
     // alpha), smooth or by the nearest pixel, for the mod's overlay. Its id (1 or more), or 0 when
     // refused (see openrac_api.overlay_image_create) or the port has no such call.
     int overlay_image_create(
@@ -3236,7 +3913,7 @@ public:
         return id > 0 ? id : 0;
     }
 
-    // Since 1.103: lets go of the mod's picture `image`. False for one that is not the mod's or a
+    // Since 1.41: lets go of the mod's picture `image`. False for one that is not the mod's or a
     // port without the call.
     bool overlay_image_destroy(int image) const {
         return has_overlay_images()
@@ -3281,6 +3958,68 @@ public:
     bool menu_option_set(const char* option, int state) const {
         return has_slot14(offsetof(openrac_api, menu_option_set))
                && m_api->menu_option_set(m_handle, option, state) == OPENRAC_HOOK_OK;
+    }
+
+    // Since 1.42: whether the port carries services between mods (provide(), service()) and calls
+    // on_mods_loaded().
+    bool has_services() const {
+        return m_api->api_minor >= 42
+               && m_api->size >= offsetof(openrac_api, service_find) + sizeof(void*);
+    }
+
+    // Since 1.42: calls `callable()` once, after every mod's load and before the game's first tick:
+    // where find() and service() see every mod that loaded. Nothing is taken there (hooks,
+    // callbacks, services). Throws openrac::Error when refused or the port has no such call: check
+    // has_services() first to run on older ports. Only during load.
+    template <class F>
+    void on_mods_loaded(F&& callable) {
+        if (!has_services()) {
+            throw Error("on_mods_loaded: requires interface 1.42");
+        }
+
+        // As in on_frame, the port holds the address of the stored callable.
+        auto& stored = m_frames.emplace_back(std::forward<F>(callable));
+
+        // The port refuses a callback once load is over.
+        if (m_api->on_mods_loaded(m_handle, &detail::frame_thunk, &stored) != OPENRAC_OK) {
+            throw Error("on_mods_loaded: refused (only during load)");
+        }
+    }
+
+    // Since 1.42: offers `table` to other mods as the service `name` ("<this mod's id>/<name>"),
+    // `version` 1 up. `table` is a plain C struct whose first member is its uint32_t size, kept
+    // unchanged where it is until the program ends (a static). Only during load. False when refused
+    // (another form of name, a version of 0, a name offered already, after load) or the port has no
+    // services.
+    template <class T>
+    bool provide(const char* name, std::uint32_t version, const T& table) const {
+        static_assert(std::is_trivially_copyable_v<T>, "a service's table is a plain C struct");
+        return has_services()
+               && m_api->service_provide(
+                      m_handle, name, version, &table, static_cast<std::uint32_t>(sizeof(T))
+                  ) == OPENRAC_OK;
+    }
+
+    // Since 1.42: the service `name` of `min_version` or above, as its provider's table `T`; null
+    // for none, an older one or a port without services. `version`, when given, gets the version
+    // offered (0 for none), an older one's too. A provider's older table is shorter than a newer
+    // `T`: check its size before using a member it may not have. Ask in on_mods_loaded() or later,
+    // and keep the pointer: it stays valid until the program ends.
+    template <class T>
+    const T* service(
+        const char* name, std::uint32_t min_version = 1, std::uint32_t* version = nullptr
+    ) const {
+        openrac_service found{};
+        found.size = sizeof found;
+        const int result = has_services()
+                               ? m_api->service_find(m_handle, name, min_version, &found)
+                               : OPENRAC_E_UNKNOWN;
+
+        if (version != nullptr) {
+            *version = found.version;
+        }
+
+        return result == OPENRAC_OK ? static_cast<const T*>(found.table) : nullptr;
     }
 
     // Since 1.9: how the game ran the level's mobys in the last tick, and the moby in `slot` (-1:
@@ -3407,18 +4146,10 @@ inline void report(const char* where, const char* what) {
     }
 }
 
-// Runs `load_fn(mod)` for openrac_mod_load: makes the library's Mod and turns an exception out of
-// `load_fn` into the mod's refusal. Returns 0 to load, 1 to refuse.
+// Makes the Mod and runs `load_fn(mod)`, turning an exception out of `load_fn` into the mod's
+// refusal. Returns 0 to load, 1 to refuse.
 template <class Load>
-int load(const openrac_api* api, openrac_mod* handle, Load&& load_fn) {
-    // The port may load a library again before the system has unloaded it: let go of what the
-    // earlier load took first.
-    for (auto release : taken()) {
-        release();
-    }
-
-    taken().clear();
-
+int run_load(const openrac_api* api, openrac_mod* handle, Load&& load_fn) {
     Mod* mod = nullptr;
 
     // A throw out of load_fn refuses the load with its message, as the interface has it.
@@ -3437,6 +4168,57 @@ int load(const openrac_api* api, openrac_mod* handle, Load&& load_fn) {
     return 1;
 }
 
+// Runs `load_fn(mod)` for openrac_mod_load, a mod in a library of its own. Returns 0 to load, 1 to
+// refuse.
+template <class Load>
+int load(const openrac_api* api, openrac_mod* handle, Load&& load_fn) {
+    // The port may load a library again before the system has unloaded it: let go of what the
+    // earlier load took first.
+    for (const Taken& t : taken()) {
+        t.release();
+    }
+
+    taken().clear();
+    loading() = nullptr;
+
+    // An OpenRAC Commando port before 1.144 has its block of members right after OpenRAC's 1.40,
+    // where this SDK has OpenRAC's 1.41 to 1.43: every member of the block would be read at another
+    // place. Refused with a reason the player can act on (OPENRAC_MOD_API_COMMANDO_LAYOUT).
+    if (api->api_minor >= OPENRAC_MOD_API_COMMANDO_FIRST
+        && api->api_minor < OPENRAC_MOD_API_COMMANDO_LAYOUT) {
+        const std::string why = "built for OpenRAC Commando 1." + std::to_string(OPENRAC_MOD_API_COMMANDO_LAYOUT)
+                                + " or later (its table shares OpenRAC's 1." + std::to_string(OPENRAC_MOD_API_SHARED_LAST)
+                                + "); this OpenRAC Commando is 1." + std::to_string(api->api_minor)
+                                + ": update OpenRAC Commando, or use the mod's release made for it";
+        api->fail(handle, why.c_str());
+        return 1;
+    }
+
+    return run_load(api, handle, std::forward<Load>(load_fn));
+}
+
+// Runs `load_fn(mod)` for a mod built into the port's program, `id` its manifest's id. Returns 0 to
+// load, 1 to refuse. Built-in mods share one program, so they share taken() and instance(): this
+// lets go only of what this mod's own earlier load took, never another built-in mod's hooks.
+template <class Load>
+int load_built_in(const openrac_api* api, openrac_mod* handle, const char* id, Load&& load_fn) {
+    auto& list = taken();
+    for (auto it = list.begin(); it != list.end();) {
+        if (it->owner != nullptr && std::string_view(it->owner) == id) {
+            it->release();
+            it = list.erase(it);
+        } else {
+            ++it;
+        }
+    }
+
+    loading() = id;
+    const int result = run_load(api, handle, std::forward<Load>(load_fn));
+    loading() = nullptr;
+
+    return result;
+}
+
 }  // namespace detail
 
 }  // namespace openrac OPENRAC_MOD_HIDDEN
@@ -3450,6 +4232,9 @@ int load(const openrac_api* api, openrac_mod* handle, Load&& load_fn) {
         info->api_minor = OPENRAC_MOD_TARGET_MINOR;                                                \
         info->id = (mod_id);                                                                       \
         info->version = (mod_version);                                                             \
+        if (info->size >= offsetof(openrac_mod_info, shared_last) + sizeof(std::uint32_t)) {       \
+            info->shared_last = OPENRAC_MOD_API_SHARED_LAST;                                       \
+        }                                                                                          \
     }                                                                                              \
     extern "C" OPENRAC_MOD_EXPORT int openrac_mod_load(const openrac_api* api, openrac_mod* mod) { \
         return ::openrac::detail::load(api, mod, load_fn);                                         \
