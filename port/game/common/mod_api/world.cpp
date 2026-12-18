@@ -4,6 +4,8 @@
 // The mods' interface, area "world": the api_<member> functions of the openrac_api members
 // sdk/api/members.tsv puts in this area, and what only they use.
 
+#include <cmath>
+
 #include "mod_api/internal.h"
 
 using namespace openrac;
@@ -527,6 +529,27 @@ int api_moby_aim_override(openrac_mod* mod, std::int32_t slot, std::int32_t targ
 
     // 0 from the host is an override not put on.
     return g_play->moby_aim_override(slot, target_slot, ticks) != 0 ? OPENRAC_HOOK_OK : OPENRAC_HOOK_UNKNOWN;
+}
+
+// openrac_api.hero_stagger_guard (OpenRAC Commando 1.147).
+int api_hero_stagger_guard(openrac_mod* mod, int enabled) {
+    // A game without the guard is refused.
+    if (mod == nullptr || g_play == nullptr || g_play->hero_stagger_guard == nullptr) {
+        return OPENRAC_HOOK_UNKNOWN;
+    }
+
+    return g_play->hero_stagger_guard(enabled != 0 ? 1 : 0) != 0 ? OPENRAC_HOOK_OK : OPENRAC_HOOK_UNKNOWN;
+}
+
+// openrac_api.glider_tuning (OpenRAC Commando 1.147).
+int api_glider_tuning(openrac_mod* mod, float lift_mult, float speed_mult) {
+    // A game without the tuning, or a value that is not a number, is refused.
+    if (mod == nullptr || g_play == nullptr || g_play->glider_tuning == nullptr || !std::isfinite(lift_mult)
+        || !std::isfinite(speed_mult)) {
+        return OPENRAC_HOOK_UNKNOWN;
+    }
+
+    return g_play->glider_tuning(lift_mult, speed_mult) != 0 ? OPENRAC_HOOK_OK : OPENRAC_HOOK_UNKNOWN;
 }
 
 int api_moby_uid(int slot) {

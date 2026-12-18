@@ -1,3 +1,29 @@
+# Interfaz 1.147: hero_stagger_guard y glider_tuning (18-12)
+
+Rama `commando/set-hooks`, sobre 4ccc24eb5 (1.146). Dos miembros nuevos al final de `openrac_api`, para
+los bonos de 3 piezas de dos armaduras:
+`int (*hero_stagger_guard)(openrac_mod*, int enabled)` e
+`int (*glider_tuning)(openrac_mod*, float lift_mult, float speed_mult)`
+(mod.hpp: `has_hero_stagger_guard()`, `hero_stagger_guard(int)`, `has_glider_tuning()`,
+`glider_tuning(float, float)`).
+
+- Guarda (`host/hero_guard.c`): el golpe pasa por la rutina de contacto del héroe
+  (hero_handle_contact_hit, una copia por nivel: 12 filas `wrap` en `rac2-ntsc/libraries.tsv`, que
+  cubren los 27 niveles). Elige el estado 0x16 (derribo), 0x72/0x73 (lo mismo en otras posturas) o
+  0x8C (descarga, registro con bandera 8). El juego ya tiene un camino sin tambaleo (estado 1, 0x1D
+  o la palabra +0x1500 de g_hero_state): vida (AdjustPlayerHealth), parpadeo (+0x1DC = 77), sonido
+  20, sin estado ni empujón; con vida 0 entra en 0x16 para morir. Con la guarda, cada copia corre
+  con +0x1500 a 1 y se devuelve su valor después. La descarga (0x8C) y el golpe montado (0x42)
+  siguen como el juego. Se mantiene hasta otra llamada (no se borra con el nivel).
+- Glider (`host/glider_tuning.c`): velocidad multiplica 0x1AFFF8 (máxima), 0x1AFFFC (aceleración),
+  0x1B0010 (lenta al subir), 0x1B0018 (crucero); sustentación divide 0x1B0088 (caída en pérdida) y
+  0x1B010C (caída al despegar) y, en planeo (estados 5 y 6), devuelve a la altura la parte de la
+  caída del tic que quita. El Glider del juego (func_L08_003CDF98, fila `wrap`) corre con esas
+  palabras escaladas (OPENRAC_LDATA) y se restauran bit a bit; el de los pads del mod (glider.c) lee
+  los multiplicadores. 1 y 1: sin cambios. Se recortan a 0,25–4.
+- Locks y referencia regenerados; `gen_binding.py --check` limpio. Tests: `rac2_hero_guard`,
+  `rac2_glider_tuning`.
+
 # Interfaz 1.146: moby_aim_override (18-12)
 
 Rama `commando/aim-override`, sobre dadc0f45e (1.145). Miembro nuevo al final de `openrac_api`:

@@ -2677,6 +2677,36 @@ public:
       return m_api->moby_aim_override(m_handle, slot, target_slot, ticks);
     }
 
+    // Since 1.147: whether the port lets a hit leave the hero standing (hero_stagger_guard).
+    bool has_hero_stagger_guard() const {
+      return m_api->api_minor >= 147 &&
+             m_api->size >= offsetof(openrac_api, hero_stagger_guard) + sizeof(void *);
+    }
+
+    // Since 1.147: with `enabled` not 0, a hit takes the hero's health and blinks him but does not
+    // knock him about. Returns OPENRAC_HOOK_OK or OPENRAC_HOOK_UNKNOWN.
+    int hero_stagger_guard(int enabled) const {
+      if (!has_hero_stagger_guard()) {
+        return OPENRAC_HOOK_UNKNOWN;
+      }
+      return m_api->hero_stagger_guard(m_handle, enabled);
+    }
+
+    // Since 1.147: whether the port tunes the Glider's lift and speed (glider_tuning).
+    bool has_glider_tuning() const {
+      return m_api->api_minor >= 147 &&
+             m_api->size >= offsetof(openrac_api, glider_tuning) + sizeof(void *);
+    }
+
+    // Since 1.147: the Glider's lift and speed multiplied (each within 0.25 to 4; 1 and 1 the
+    // game's). Returns OPENRAC_HOOK_OK or OPENRAC_HOOK_UNKNOWN.
+    int glider_tuning(float lift_mult, float speed_mult) const {
+      if (!has_glider_tuning()) {
+        return OPENRAC_HOOK_UNKNOWN;
+      }
+      return m_api->glider_tuning(m_handle, lift_mult, speed_mult);
+    }
+
     // Since 1.135: whether the port hides a weapon's own shot flash for a mod (weapon_flash_hide).
     bool has_weapon_flash_hide() const {
       return m_api->api_minor >= 135 &&

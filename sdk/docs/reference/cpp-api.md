@@ -393,6 +393,10 @@ One of the mod's pages of the game's own menus (Mod::ui_page): set what it shows
 | `int ui_model_set(int slot, const openrac_ui_model &m) const` | Since 1.145: shows model `m.model` in box `slot` (openrac_ui_model; model -1 takes it off), or OPENRAC_HOOK_UNKNOWN. |
 | `bool has_moby_aim_override() const` | Since 1.146: whether the port lets a mod choose what an enemy aims at (moby_aim_override). |
 | `int moby_aim_override(int slot, int target_slot, int ticks) const` | Since 1.146: the enemy in `slot` aims at the moby in `target_slot` (-1 nothing) for `ticks` ticks (0 takes it off). Returns OPENRAC_HOOK_OK or OPENRAC_HOOK_UNKNOWN. |
+| `bool has_hero_stagger_guard() const` | Since 1.147: whether the port lets a hit leave the hero standing (hero_stagger_guard). |
+| `int hero_stagger_guard(int enabled) const` | Since 1.147: with `enabled` not 0, a hit takes the hero's health and blinks him but does not knock him about. Returns OPENRAC_HOOK_OK or OPENRAC_HOOK_UNKNOWN. |
+| `bool has_glider_tuning() const` | Since 1.147: whether the port tunes the Glider's lift and speed (glider_tuning). |
+| `int glider_tuning(float lift_mult, float speed_mult) const` | Since 1.147: the Glider's lift and speed multiplied (each within 0.25 to 4; 1 and 1 the game's). Returns OPENRAC_HOOK_OK or OPENRAC_HOOK_UNKNOWN. |
 | `bool has_weapon_flash_hide() const` | Since 1.135: whether the port hides a weapon's own shot flash for a mod (weapon_flash_hide). |
 | `int weapon_flash_hide(int item, bool hide) const` | Since 1.135: hides (true) or shows again the flash item `item` starts its shot with (Going Commando: the Blitz Gun's, 26). Returns OPENRAC_HOOK_OK or _UNKNOWN. |
 | `bool has_on_moby_born() const` |  |

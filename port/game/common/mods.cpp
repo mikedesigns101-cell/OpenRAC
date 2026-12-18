@@ -1609,6 +1609,8 @@ void fill_api(const Host& host) {
     g_api.gui_hud_side = api_gui_hud_side;
     g_api.ui_model_set = api_ui_model_set;
     g_api.moby_aim_override = api_moby_aim_override;
+    g_api.hero_stagger_guard = api_hero_stagger_guard;
+    g_api.glider_tuning = api_glider_tuning;
     g_api_without_native_vulkan = g_api;
     g_api_without_native_vulkan.graphics = api_graphics_without_native_vulkan;
 

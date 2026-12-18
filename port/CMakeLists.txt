@@ -673,6 +673,14 @@ openrac_add_c_test(rac2_weapon_shots NO_STRICT_ALIASING MATH
 openrac_add_c_test(rac2_weapon_culling NO_STRICT_ALIASING MATH
   INCLUDES tests/rac2_host game/rac2/host game/rac2-ntsc/host runtime/include game/common/include
   "${PROJECT_SOURCE_DIR}/../sdk/include")
+# Going Commando's hit taken standing for a mod (hero_stagger_guard, 1.147): every copy of the hero's
+# contact routine.
+openrac_add_c_test(rac2_hero_guard NO_STRICT_ALIASING
+  INCLUDES game/rac2/host game/rac2-ntsc/host runtime/include)
+# Going Commando's Glider tuned by a mod (glider_tuning, 1.147): the game's update's words and a
+# glide's sink.
+openrac_add_c_test(rac2_glider_tuning NO_STRICT_ALIASING MATH
+  INCLUDES game/rac2/host game/rac2-ntsc/host runtime/include)
 # Going Commando's saves as the play calls read them, on a save the game wrote.
 openrac_add_c_test(rac2_save INCLUDES game/rac2/host
   DEFINITIONS "RAC2_SAVE_FIXTURE=\"${PROJECT_SOURCE_DIR}/../launcher/core/tests/fixtures/rac2/save-oozla.bin\"")

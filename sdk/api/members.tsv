@@ -283,3 +283,5 @@ hero_aim_set	camera	1.140	experimental
 gui_hud_side	visuals	1.143	experimental
 ui_model_set	visuals	1.145	experimental
 moby_aim_override	world	1.146	experimental
+hero_stagger_guard	world	1.147	experimental
+glider_tuning	world	1.147	experimental

@@ -946,6 +946,8 @@ int api_moby_spawn_live(openrac_mod* mod, const openrac_spawn_live* spawn);
 int api_weapon_look(openrac_mod* mod, std::int32_t item, std::uint32_t material, std::uint32_t rgb);
 int api_moby_status(openrac_mod* mod, std::int32_t slot, std::uint32_t status, std::int32_t ticks);
 int api_moby_aim_override(openrac_mod* mod, std::int32_t slot, std::int32_t target_slot, std::int32_t ticks);
+int api_hero_stagger_guard(openrac_mod* mod, int enabled);
+int api_glider_tuning(openrac_mod* mod, float lift_mult, float speed_mult);
 openrac_gaddr api_weapon_record(openrac_mod* mod, std::int32_t item);
 // Forgets `mod`'s shot watchers, looks and culling holds (null: every mod's), and the game's calls
 // for them once none is left.

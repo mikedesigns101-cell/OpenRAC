@@ -70,6 +70,18 @@ int rac2_glider_pad_remove(int id);
 int rac2_glider_events(struct openrac_game_glider_event* out, int max);
 void rac2_glider_tick(void);
 void rac2_glider_reset(void);
+/* A mod's tuning of the Glider's lift and speed (glider_tuning.c, interface 1.147): each multiplier
+ * kept within 0.25 to 4 (1 and 1 the game's); 1, or 0 for a value that is not a number or another
+ * release. The multipliers in force (glider.c reads them), and after a tick of a glider whose pvars
+ * are `d` and that started it in state `before`, a glide's sink eased by the lift. */
+int rac2_glider_tuning(float lift, float speed);
+extern float rac2_glider_lift;
+extern float rac2_glider_speed;
+void rac2_glider_lift_tick(uint32_t d, unsigned before);
+/* A hit taken standing for a mod (hero_guard.c, interface 1.147): on (1) or off (0); 1, or 0 on
+ * another release. Whether it is on. */
+int rac2_hero_stagger_guard(int on);
+int rac2_hero_stagger_guarded(void);
 /* The mods' gadgets (mod_gadgets.c): their records written once a level's program is in (level.c),
  * their frame (rac2_play_frame), openrac_game_play's calls, and their texts for Text_ById (a game
  * address, 0 for an id that is not theirs). */

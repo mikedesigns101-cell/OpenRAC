@@ -251,6 +251,8 @@ The members of `openrac_api` ([c-api.md](c-api.md)) grouped by what they do. The
 | `on_moby_born` | 1.136 | experimental | yes | yes | yes |
 | `moby_health` | 1.138 | experimental | no | yes | no |
 | `moby_aim_override` | 1.146 | experimental | no | yes | no |
+| `hero_stagger_guard` | 1.147 | experimental | no | yes | no |
+| `glider_tuning` | 1.147 | experimental | no | yes | no |
 
 ## visuals
 

@@ -77,6 +77,11 @@
 #define SEQ_FIRST 0x80
 #define SEQ_LAST 0x88
 
+/* A mod's tuning (glider_tuning.c, interface 1.147): the speeds times rac2_glider_speed, what pulls
+ * the glider down over rac2_glider_lift. */
+#define s_speed rac2_glider_speed
+#define s_lift rac2_glider_lift
+
 /* Tabora's tuning: its program's words from 0x1AFFD0 (g_vehicle_df8_step) to 0x1B0140
  * (g_vehicle_active_flag), read once from the disc. */
 #define K_FIRST 0x001AFFD0u
@@ -99,15 +104,15 @@ static int32_t KI(uint32_t a) {
 #define K_PROBE_Z KF(0x001AFFECu)
 #define K_BOUNCE_A KF(0x001AFFF0u)
 #define K_BOUNCE_B KF(0x001AFFF4u)
-#define K_MAX_SPEED KF(0x001AFFF8u)
-#define K_SPEED_ACCEL KF(0x001AFFFCu)
+#define K_MAX_SPEED (KF(0x001AFFF8u) * s_speed)
+#define K_SPEED_ACCEL (KF(0x001AFFFCu) * s_speed)
 #define K_TURN_RATE KF(0x001B0000u)
 #define K_BANK_LIMIT_A KF(0x001B0004u)
 #define K_BANK_LIMIT_B KF(0x001B0008u)
 #define K_SLOPE_THRESHOLD KF(0x001B000Cu)
-#define K_SLOW_SPEED KF(0x001B0010u)
+#define K_SLOW_SPEED (KF(0x001B0010u) * s_speed)
 #define K_SLOPE_LIMIT KF(0x001B0014u)
-#define K_CRUISE_SPEED KF(0x001B0018u)
+#define K_CRUISE_SPEED (KF(0x001B0018u) * s_speed)
 #define K_STEERING_FLAG KI(0x001B001Cu)
 #define K_GAIN_LOW KF(0x001B0020u)
 #define K_GAIN_HIGH KF(0x001B0024u)
@@ -134,7 +139,7 @@ static int32_t KI(uint32_t a) {
 #define K_TICK_TURN_SCALE KF(0x001B0078u)
 #define K_BANK_APPROACH KF(0x001B0080u)
 #define K_DF50_FRAMES KI(0x001B0084u)
-#define K_DECEL_A KF(0x001B0088u)
+#define K_DECEL_A (KF(0x001B0088u) / s_lift)
 #define K_ANGLE_LIMIT KF(0x001B008Cu)
 #define K_DF50_RESET KI(0x001B0090u)
 #define K_ANGLE_THRESHOLD KF(0x001B0094u)
@@ -151,7 +156,7 @@ static int32_t KI(uint32_t a) {
 #define K_MAX_REVERSE KF(0x001B0100u)
 #define K_REVERSE_LIMIT KF(0x001B0104u)
 #define K_DF50_ALT_FRAMES KI(0x001B0108u)
-#define K_DECEL_C KF(0x001B010Cu)
+#define K_DECEL_C (KF(0x001B010Cu) / s_lift)
 #define K_COLLISION_VELOCITY_SCALE KF(0x001B0118u)
 #define K_FALL_SPEED KF(0x001B0120u)
 #define K_VELOCITY_DAMPING KF(0x001B0124u)
@@ -513,6 +518,7 @@ static void glider_update(gaddr obj) {
     if (OH(0x96) < 0x7FFDu) {
         OH(0x96) = (uint16_t)(OH(0x96) + 1u);
     }
+    const unsigned before = OB(MOBY_STATE);
     switch (OB(MOBY_STATE)) {
     case 0:
         qcopy(d, p->pad + MOBY_POS);
@@ -866,6 +872,10 @@ static void glider_update(gaddr obj) {
     default:
         break;
     }
+    /* A mod's lift: the glide's sink this tick, less (1.147). */
+    if (OB(MOBY_STATE) != 1) {
+        rac2_glider_lift_tick(d, before);
+    }
     /* Flying with the hero let go another way (a cut scene, a death): back on the pad. */
     const unsigned state = OB(MOBY_STATE);
     if (state >= 3 && state != 4 && GREF(int32_t, HERO_STATE) != 0x31) {
@@ -978,7 +988,7 @@ static int read_tuning(void) {
     s_k_read = 1;
     char message[200];
     snprintf(message, sizeof message, "glider: Tabora's tuning read (max speed %.2f, cruise %.2f, timer %d, push %.2f, active %d)",
-             (double)K_MAX_SPEED, (double)K_CRUISE_SPEED, (int)K_TIMER_LENGTH, (double)K_PUSH_SPEED, (int)K_ACTIVE_FLAG);
+             (double)KF(0x001AFFF8u), (double)KF(0x001B0018u), (int)K_TIMER_LENGTH, (double)K_PUSH_SPEED, (int)K_ACTIVE_FLAG);
     openrac_game_warn(message);
     return 1;
 }

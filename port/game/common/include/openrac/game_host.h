@@ -1141,6 +1141,12 @@ typedef struct openrac_game_play {
      * off): 1, or 0 (no live moby, the hero, a bad target, the table full). NULL for a game without
      * it. */
     int (*moby_aim_override)(int32_t slot, int32_t target_slot, int32_t ticks);
+    /* OpenRAC Commando's 1.147 (Going Commando: rac2/host/hero_guard.c, glider.c). hero_stagger_guard
+     * makes a hit the hero takes leave him standing (1) or as the game's (0); glider_tuning
+     * multiplies the Glider's lift and speed, each kept within 0.25 to 4 (1 and 1 the game's): 1,
+     * or 0 (a value that is not a number). NULLs for a game without them. */
+    int (*hero_stagger_guard)(int on);
+    int (*glider_tuning)(float lift, float speed);
 } openrac_game_play;
 
 /* Set by the mods' layer (OpenRAC Commando's 1.136), called by the game when it brings an enemy into

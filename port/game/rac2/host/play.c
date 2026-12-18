@@ -1542,6 +1542,8 @@ static openrac_game_play play = {
     .moby_health = rac2_moby_health,
     .hero_aim_set = rac2_hero_aim_set,
     .moby_aim_override = rac2_moby_aim_override,
+    .hero_stagger_guard = rac2_hero_stagger_guard,
+    .glider_tuning = rac2_glider_tuning,
     .collision_line = rac2_collision_line,
 };
 

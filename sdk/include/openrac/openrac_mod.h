@@ -47,9 +47,11 @@ extern "C" {
  * picture's edges with the HUD (gui_hud_side) and every weapon in the hero's hand aimed by
  * hero_aim_set, 1.144 the table laid out with OpenRAC's 1.41 to 1.43 before the block
  * (OPENRAC_MOD_API_COMMANDO_LAYOUT, openrac_mod_info.shared_last), 1.145 a model of the mod's
- * drawn in a box of the screen with its own camera and light (ui_model_set), and 1.146 an enemy's
- * aim forced onto another moby or none for some ticks (moby_aim_override). */
-#define OPENRAC_MOD_API_MINOR 146
+ * drawn in a box of the screen with its own camera and light (ui_model_set), 1.146 an enemy's
+ * aim forced onto another moby or none for some ticks (moby_aim_override), and 1.147 a hit that
+ * leaves the hero standing (hero_stagger_guard) and the Glider's lift and speed tuned
+ * (glider_tuning). */
+#define OPENRAC_MOD_API_MINOR 147
 
 /* OpenRAC Commando's block of minors: the last minor it shares with OpenRAC's interface, and its
  * own first. OpenRAC Commando (the fork mikedesigns101-cell/OpenRAC) shares OpenRAC's interface up
@@ -4667,6 +4669,28 @@ typedef struct openrac_api {
      * that is not -1 nor a live moby, the moby itself, OPENRAC_MOBY_AIM_MAX taken, a game without
      * it). OpenRAC Commando only. Since 1.146. */
     int (*moby_aim_override)(openrac_mod* mod, int32_t slot, int32_t target_slot, int32_t ticks);
+
+    /* With `enabled` not 0, a hit the hero takes on foot leaves him standing: it takes his health
+     * and he blinks as always (the same time unhurt), but he is not put in the states that knock
+     * him about. Going Commando: the hero's contact routine (hero_handle_contact_hit and its copy
+     * in each level) takes the way the game itself takes for a hit while he stands in some states:
+     * the health (AdjustPlayerHealth), the blink, the hurt sound, and none of the knock-back states
+     * (0x16 thrown down, 0x72 and 0x73 the same in his other stances) nor the push along the hit; a
+     * hit that leaves him no health still puts him in the state he dies from. A shock (a record with
+     * flag 8: state 0x8C) and a hit while he rides something keep the game's way. With `enabled` 0,
+     * every hit as the game's. Holds, for every mod, until a call changes it. Returns
+     * OPENRAC_HOOK_OK, or OPENRAC_HOOK_UNKNOWN (a game without it). OpenRAC Commando only. Since
+     * 1.147. */
+    int (*hero_stagger_guard)(openrac_mod* mod, int enabled);
+
+    /* Tunes the Glider for every mod: `lift_mult` divides what pulls it down (the fall of the
+     * take-off and of a stall, and the sink of a glide: more than 1 glides longer, falls slower)
+     * and `speed_mult` multiplies its speeds (top speed, acceleration, cruise and a climb's slow
+     * speed). Each is kept within 0.25 to 4; 1 and 1 are the game's Glider exactly. Going Commando:
+     * the game's own Glider (Tabora, Dobbo, Grelbin) and the pads of glider_pad_add. Holds until a
+     * call changes it. Returns OPENRAC_HOOK_OK, or OPENRAC_HOOK_UNKNOWN (a value that is not a
+     * number, a game without it). OpenRAC Commando only. Since 1.147. */
+    int (*glider_tuning)(openrac_mod* mod, float lift_mult, float speed_mult);
 } openrac_api;
 
 /* ------------------------------------------------------------------------------------------ *

@@ -4,6 +4,12 @@
 
 Newest first. A mod built for a minor loads on every port with that minor or a newer one.
 
+## 1.147
+
+A hit that takes the hero's health and blinks him without knocking him about (openrac_api.hero_stagger_guard), and the Glider's lift and speed tuned (openrac_api.glider_tuning): two armour set bonuses. OpenRAC Commando only.
+
+Members: `hero_stagger_guard`, `glider_tuning`.
+
 ## 1.146
 
 An enemy's aim forced onto another moby, or onto nothing, for some ticks (openrac_api.moby_aim_override, OPENRAC_MOBY_AIM_MAX): an enemy hypnotised into attacking another. OpenRAC Commando only.
