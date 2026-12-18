@@ -2662,6 +2662,21 @@ public:
       return m_api->ui_model_set(m_handle, slot, &m);
     }
 
+    // Since 1.146: whether the port lets a mod choose what an enemy aims at (moby_aim_override).
+    bool has_moby_aim_override() const {
+      return m_api->api_minor >= 146 &&
+             m_api->size >= offsetof(openrac_api, moby_aim_override) + sizeof(void *);
+    }
+
+    // Since 1.146: the enemy in `slot` aims at the moby in `target_slot` (-1 nothing) for `ticks`
+    // ticks (0 takes it off). Returns OPENRAC_HOOK_OK or OPENRAC_HOOK_UNKNOWN.
+    int moby_aim_override(int slot, int target_slot, int ticks) const {
+      if (!has_moby_aim_override()) {
+        return OPENRAC_HOOK_UNKNOWN;
+      }
+      return m_api->moby_aim_override(m_handle, slot, target_slot, ticks);
+    }
+
     // Since 1.135: whether the port hides a weapon's own shot flash for a mod (weapon_flash_hide).
     bool has_weapon_flash_hide() const {
       return m_api->api_minor >= 135 &&

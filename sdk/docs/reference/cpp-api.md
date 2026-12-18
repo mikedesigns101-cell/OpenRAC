@@ -391,6 +391,8 @@ One of the mod's pages of the game's own menus (Mod::ui_page): set what it shows
 | `int gui_hud_side() const` | Since 1.143: how far the HUD goes out past the 4:3 column on each side, in the game's 2D pixels (0 with the HUD centred or a 4:3 picture), or OPENRAC_HOOK_UNKNOWN. |
 | `bool has_ui_model() const` | Since 1.145: whether the port draws a model of the mod's in a box of the screen with its own camera and light (ui_model_set). |
 | `int ui_model_set(int slot, const openrac_ui_model &m) const` | Since 1.145: shows model `m.model` in box `slot` (openrac_ui_model; model -1 takes it off), or OPENRAC_HOOK_UNKNOWN. |
+| `bool has_moby_aim_override() const` | Since 1.146: whether the port lets a mod choose what an enemy aims at (moby_aim_override). |
+| `int moby_aim_override(int slot, int target_slot, int ticks) const` | Since 1.146: the enemy in `slot` aims at the moby in `target_slot` (-1 nothing) for `ticks` ticks (0 takes it off). Returns OPENRAC_HOOK_OK or OPENRAC_HOOK_UNKNOWN. |
 | `bool has_weapon_flash_hide() const` | Since 1.135: whether the port hides a weapon's own shot flash for a mod (weapon_flash_hide). |
 | `int weapon_flash_hide(int item, bool hide) const` | Since 1.135: hides (true) or shows again the flash item `item` starts its shot with (Going Commando: the Blitz Gun's, 26). Returns OPENRAC_HOOK_OK or _UNKNOWN. |
 | `bool has_on_moby_born() const` |  |

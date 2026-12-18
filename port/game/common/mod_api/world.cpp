@@ -518,6 +518,17 @@ int api_moby_status(openrac_mod* mod, std::int32_t slot, std::uint32_t status, s
     return g_play->moby_status(slot, status, ticks) != 0 ? OPENRAC_HOOK_OK : OPENRAC_HOOK_UNKNOWN;
 }
 
+// openrac_api.moby_aim_override (OpenRAC Commando 1.146).
+int api_moby_aim_override(openrac_mod* mod, std::int32_t slot, std::int32_t target_slot, std::int32_t ticks) {
+    // A game without overrides, or a target slot below -1, is refused.
+    if (mod == nullptr || g_play == nullptr || g_play->moby_aim_override == nullptr || target_slot < -1) {
+        return OPENRAC_HOOK_UNKNOWN;
+    }
+
+    // 0 from the host is an override not put on.
+    return g_play->moby_aim_override(slot, target_slot, ticks) != 0 ? OPENRAC_HOOK_OK : OPENRAC_HOOK_UNKNOWN;
+}
+
 int api_moby_uid(int slot) {
     return g_play != nullptr && g_play->moby_uid != nullptr ? g_play->moby_uid(slot) : -1;
 }

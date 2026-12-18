@@ -4,6 +4,12 @@
 
 Newest first. A mod built for a minor loads on every port with that minor or a newer one.
 
+## 1.146
+
+An enemy's aim forced onto another moby, or onto nothing, for some ticks (openrac_api.moby_aim_override, OPENRAC_MOBY_AIM_MAX): an enemy hypnotised into attacking another. OpenRAC Commando only.
+
+Members: `moby_aim_override`.
+
 ## 1.145
 
 A model of the mod's drawn in a box of the screen over the game's 2D, with a camera and a light of its own, every frame, the game paused or not (openrac_api.ui_model_set, openrac_ui_model, OPENRAC_UI_MODELS_MAX): a weapon turning in a menu's page. OpenRAC Commando only.

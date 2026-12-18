@@ -1,3 +1,25 @@
+# Interfaz 1.146: moby_aim_override (18-12)
+
+Rama `commando/aim-override`, sobre dadc0f45e (1.145). Miembro nuevo al final de `openrac_api`:
+`int (*moby_aim_override)(openrac_mod*, int32_t slot, int32_t target_slot, int32_t ticks)`
+(mod.hpp: `has_moby_aim_override()` y `moby_aim_override(slot, target, ticks)`), y la macro
+`OPENRAC_MOBY_AIM_MAX` (64). Para la habilidad de set del Defensor (un enemigo hipnotizado ataca a
+otro).
+
+- Port: se envuelve `weapon_select_aim_target` (func_002B3BA8, fila `wrap` en
+  `rac2-ntsc/libraries.tsv`, solo v1.01 como las de la 1.143). Primero corre la del juego; si el
+  enemigo tiene un override vivo y el juego está en juego (`rac2_in_play`), se pisa su bloque de
+  apuntado (pvars+0xC: punto +0x00, blanco +0x10, found +0x14, kind +0x1C): el blanco con kind 3
+  (1 si es Ratchet) y su punto subido su altura de blanco; con -1, found 0 y kind 0 con Ratchet en
+  su punto, como cuando el juego no encuentra nada.
+- La tabla está en `host/weapon_shots.c` junto a los estados (`moby_status`): pierde un tic por
+  vuelta del bucle de mobys, se borra con los tics, si el slot cambia de clase o con el nivel. Un
+  blanco que muere o cuyo slot se reutiliza pasa a «sin blanco» hasta que acaben los tics.
+- Locks (`gen_api_lock.py`), referencia (`gen_reference.py`) regenerados; `gen_binding.py --check`
+  limpio. En este PC gen_api_lock necesita clang de LLVM y un `string.h` de relleno en
+  `C_INCLUDE_PATH` (su objetivo x86_64-linux-gnu no trae cabeceras).
+- Test: `rac2_weapon_shots_test` (`aim_overrides_checked`).
+
 # Puesta al día hasta #1309 (15-12)
 
 Merge de `origin/develop` (74ba0b196, #1309) sobre c3322f187. Los miembros de la tabla de mods y

@@ -348,6 +348,22 @@ gaddr func_002AB1F0(gaddr moby) {
     return GREF(gaddr, pvars);
 }
 
+/* weapon_select_aim_target, as the game's when it finds nothing: the hero at his point, found 0,
+ * kind 0; or, with `aim_game_finds`, the hero found (kind 1). Counts its calls. */
+static int aim_game_calls, aim_game_finds;
+
+int func_002B3BA8__game(gaddr self, int index, gaddr point, int force, float range, float height) {
+    (void)index, (void)point, (void)force, (void)range, (void)height;
+    ++aim_game_calls;
+    const gaddr block = GREF(gaddr, GREF(gaddr, self + MOBY_PVARS) + AIM_BLOCK);
+
+    memcpy(G(block + AIM_POINT), G(HERO_AIM_POINT), 16);
+    put32(block + AIM_TARGET, GREF(gaddr, RAC2_g_pHeroMoby));
+    put32(block + AIM_FOUND, (uint32_t)aim_game_finds);
+    put32(block + AIM_KIND, aim_game_finds ? 1u : 0u);
+    return aim_game_finds;
+}
+
 /* Stands in for a spawn the test does not use; returns no moby. */
 gaddr func_L00_003AA4C8__game(gaddr a0, gaddr a1, gaddr a2, gaddr a3) {
     (void)a0, (void)a1, (void)a2, (void)a3;
@@ -1100,6 +1116,99 @@ static void lancer(void) {
     openrac_game_shot_ended = NULL;
 }
 
+/* The aim overrides (1.146): the enemy's pick replaced by a moby at its target height or by none,
+ * refusals, the end with its ticks, with the slot's class, with the level, and a target gone. */
+static void aim_overrides_checked(void) {
+    level();
+    rac2_shots_frame();
+    const gaddr enemy = moby(ENEMY_SLOT);
+    const gaddr other = moby(OTHER_GUN_SLOT);
+    const gaddr block = 0x00700000u;
+    const gaddr record = 0x00700100u;
+
+    /* The enemy has its aim block (flag 0x20, pvars +0xC); the other moby a target height of 2. */
+    put16(enemy + MOBY_FLAGS, 0x20u);
+    put32(GREF(gaddr, enemy + MOBY_PVARS) + AIM_BLOCK, block);
+    put16(other + MOBY_FLAGS, 0x20u);
+    put32(GREF(gaddr, other + MOBY_PVARS), record);
+    putf(record + 0x10u, 2.0f);
+    putf(other + MOBY_POS, 10.0f);
+    putf(other + MOBY_POS + 4u, 20.0f);
+    putf(other + MOBY_POS + 8u, 30.0f);
+    putf(other + MOBY_UP + 8u, 1.0f);
+    putf(HERO_AIM_POINT, 5.0f);
+    aim_game_finds = 1;
+
+    /* With no override the game's pick stands. */
+    CHECK(func_002B3BA8(enemy, -1, 0, 0, 30.0f, 5.0f) == 1);
+    CHECK(GREF(gaddr, block + AIM_TARGET) == moby(0) && GREF(int32_t, block + AIM_KIND) == 1);
+
+    /* Refused: no moby, the hero, a free target slot, the moby itself. */
+    CHECK(rac2_moby_aim_override(40, (int32_t)OTHER_GUN_SLOT, 10) == 0);
+    CHECK(rac2_moby_aim_override(0, (int32_t)OTHER_GUN_SLOT, 10) == 0);
+    CHECK(rac2_moby_aim_override((int32_t)ENEMY_SLOT, 40, 10) == 0);
+    CHECK(rac2_moby_aim_override((int32_t)ENEMY_SLOT, (int32_t)ENEMY_SLOT, 10) == 0);
+
+    /* At the other moby: found, the table's kind, its point up its height. */
+    CHECK(rac2_moby_aim_override((int32_t)ENEMY_SLOT, (int32_t)OTHER_GUN_SLOT, 3) == 1);
+    aim_game_calls = 0;
+    CHECK(func_002B3BA8(enemy, -1, 0, 0, 30.0f, 5.0f) == 1);
+    CHECK(aim_game_calls == 1);
+    CHECK(GREF(gaddr, block + AIM_TARGET) == other && GREF(int32_t, block + AIM_FOUND) == 1);
+    CHECK(GREF(int32_t, block + AIM_KIND) == 3);
+    CHECK(getf(block) == 10.0f && getf(block + 4u) == 20.0f && getf(block + 8u) == 32.0f);
+
+    /* Its ticks run out with the moby loop's: three ticks, then the game's pick again. */
+    func_L00_0032CF60();
+    func_L00_0032CF60();
+    CHECK(func_002B3BA8(enemy, -1, 0, 0, 30.0f, 5.0f) == 1);
+    CHECK(GREF(gaddr, block + AIM_TARGET) == other);
+    func_L00_0032CF60();
+    CHECK(func_002B3BA8(enemy, -1, 0, 0, 30.0f, 5.0f) == 1);
+    CHECK(GREF(gaddr, block + AIM_TARGET) == moby(0) && GREF(int32_t, block + AIM_KIND) == 1);
+
+    /* At nothing: not found, the hero at his point, kind 0, whatever the game found. */
+    CHECK(rac2_moby_aim_override((int32_t)ENEMY_SLOT, -1, 100) == 1);
+    CHECK(func_002B3BA8(enemy, -1, 0, 0, 30.0f, 5.0f) == 0);
+    CHECK(GREF(int32_t, block + AIM_FOUND) == 0 && GREF(int32_t, block + AIM_KIND) == 0);
+    CHECK(GREF(gaddr, block + AIM_TARGET) == moby(0) && getf(block) == 5.0f);
+
+    /* A later call replaces it; no ticks takes it off. */
+    CHECK(rac2_moby_aim_override((int32_t)ENEMY_SLOT, (int32_t)OTHER_GUN_SLOT, 100) == 1);
+    CHECK(func_002B3BA8(enemy, -1, 0, 0, 30.0f, 5.0f) == 1 && GREF(gaddr, block + AIM_TARGET) == other);
+    CHECK(rac2_moby_aim_override((int32_t)ENEMY_SLOT, -1, 0) == 1);
+    CHECK(func_002B3BA8(enemy, -1, 0, 0, 30.0f, 5.0f) == 1 && GREF(gaddr, block + AIM_TARGET) == moby(0));
+
+    /* The target dies: nothing from then on, until the ticks run out. */
+    CHECK(rac2_moby_aim_override((int32_t)ENEMY_SLOT, (int32_t)OTHER_GUN_SLOT, 100) == 1);
+    GREF(uint8_t, other + MOBY_STATE) = 0xFD;
+    CHECK(func_002B3BA8(enemy, -1, 0, 0, 30.0f, 5.0f) == 0);
+    GREF(uint8_t, other + MOBY_STATE) = 1;
+    CHECK(func_002B3BA8(enemy, -1, 0, 0, 30.0f, 5.0f) == 0);
+
+    /* The enemy's slot used again by another class: the override ends. */
+    put16(enemy + MOBY_OCLASS, 999);
+    CHECK(func_002B3BA8(enemy, -1, 0, 0, 30.0f, 5.0f) == 1 && GREF(gaddr, block + AIM_TARGET) == moby(0));
+    put16(enemy + MOBY_OCLASS, (uint16_t)(100 + ENEMY_SLOT));
+    CHECK(func_002B3BA8(enemy, -1, 0, 0, 30.0f, 5.0f) == 1 && GREF(gaddr, block + AIM_TARGET) == moby(0));
+
+    /* Outside play (a scene) the game's pick stands. */
+    CHECK(rac2_moby_aim_override((int32_t)ENEMY_SLOT, -1, 100) == 1);
+    put32(OPENRAC_DATA(RAC2_g_nGameState), 1);
+    CHECK(func_002B3BA8(enemy, -1, 0, 0, 30.0f, 5.0f) == 1);
+    put32(OPENRAC_DATA(RAC2_g_nGameState), 0);
+    CHECK(func_002B3BA8(enemy, -1, 0, 0, 30.0f, 5.0f) == 0);
+
+    /* A new level takes every override off. */
+    ++program_loads;
+    rac2_shots_frame();
+    CHECK(aim_override_count == 0);
+    CHECK(func_002B3BA8(enemy, -1, 0, 0, 30.0f, 5.0f) == 1);
+    aim_game_finds = 0;
+    put16(enemy + MOBY_FLAGS, 0);
+    put16(other + MOBY_FLAGS, 0);
+}
+
 /* Runs each group of checks over a guest memory of the console's 32 MB. */
 int main(void) {
     openrac_guest_base = calloc(1, openrac_guest_ram_size);
@@ -1114,6 +1223,7 @@ int main(void) {
     looks();
     posts_hits();
     lancer();
+    aim_overrides_checked();
     puts("RAC2 weapon shots: OK");
 
     return 0;

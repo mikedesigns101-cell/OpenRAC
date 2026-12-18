@@ -1541,6 +1541,7 @@ static openrac_game_play play = {
     .weapon_flash_hide = rac2_weapon_flash_hide,
     .moby_health = rac2_moby_health,
     .hero_aim_set = rac2_hero_aim_set,
+    .moby_aim_override = rac2_moby_aim_override,
     .collision_line = rac2_collision_line,
 };
 

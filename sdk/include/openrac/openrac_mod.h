@@ -46,9 +46,10 @@ extern "C" {
  * are listed in sdk/changes/ too: 1.100 the block's first, up to 1.143 a mod's 2D out to the
  * picture's edges with the HUD (gui_hud_side) and every weapon in the hero's hand aimed by
  * hero_aim_set, 1.144 the table laid out with OpenRAC's 1.41 to 1.43 before the block
- * (OPENRAC_MOD_API_COMMANDO_LAYOUT, openrac_mod_info.shared_last), and 1.145 a model of the mod's
- * drawn in a box of the screen with its own camera and light (ui_model_set). */
-#define OPENRAC_MOD_API_MINOR 145
+ * (OPENRAC_MOD_API_COMMANDO_LAYOUT, openrac_mod_info.shared_last), 1.145 a model of the mod's
+ * drawn in a box of the screen with its own camera and light (ui_model_set), and 1.146 an enemy's
+ * aim forced onto another moby or none for some ticks (moby_aim_override). */
+#define OPENRAC_MOD_API_MINOR 146
 
 /* OpenRAC Commando's block of minors: the last minor it shares with OpenRAC's interface, and its
  * own first. OpenRAC Commando (the fork mikedesigns101-cell/OpenRAC) shares OpenRAC's interface up
@@ -1050,6 +1051,10 @@ typedef struct openrac_spawn_live {
 
 /* The most mobys with a status at once, all mods together. Since 1.29. */
 #define OPENRAC_MOBY_STATUS_MAX 256
+
+/* The most mobys whose aim a mod overrides at once (moby_aim_override), all mods together.
+ * OpenRAC Commando only. Since 1.146. */
+#define OPENRAC_MOBY_AIM_MAX 64
 
 /* The most shots weapon_refire and moby_spawn_live make in one tick, all mods
  * together. Since 1.29. */
@@ -4648,6 +4653,20 @@ typedef struct openrac_api {
      * `target`, or a model that is not the mod's of this level load (nothing changes). OpenRAC
      * Commando only. Since 1.145. */
     int (*ui_model_set)(openrac_mod* mod, int slot, const openrac_ui_model* m);
+
+    /* Makes the enemy in `slot` aim at the moby in `target_slot` (-1: at nothing) for `ticks` game
+     * ticks, whatever it would pick itself; a later call replaces it, and `ticks` 0 or less takes it
+     * off at once. Going Commando: the game's pick of an enemy's target (weapon_select_aim_target:
+     * the hero, a decoy, the target table, a dark sheep) runs and is then replaced: the target with
+     * its point (its position up its target height), or with -1 nothing found (the enemy has no
+     * one to attack). The override ends with its ticks, when the slot holds a moby of another class
+     * (used again) or the level goes; a target that dies or whose slot is used again is nothing
+     * from then on. Only enemies that pick their target that way follow it; scenes and menus keep
+     * the game's pick. Not for the hero. Writes only the enemy's aim block. Returns
+     * OPENRAC_HOOK_OK, or OPENRAC_HOOK_UNKNOWN (no live moby in `slot`, the hero, a target slot
+     * that is not -1 nor a live moby, the moby itself, OPENRAC_MOBY_AIM_MAX taken, a game without
+     * it). OpenRAC Commando only. Since 1.146. */
+    int (*moby_aim_override)(openrac_mod* mod, int32_t slot, int32_t target_slot, int32_t ticks);
 } openrac_api;
 
 /* ------------------------------------------------------------------------------------------ *

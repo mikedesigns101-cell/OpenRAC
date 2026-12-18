@@ -1136,6 +1136,11 @@ typedef struct openrac_game_play {
      * lock takes (-1 none), until it is called with `on` 0 or the level goes. 1, or 0 outside a level.
      * NULL for a game without it. */
     int (*hero_aim_set)(int on, const float point[3], int32_t target_slot);
+    /* OpenRAC Commando's 1.146 (Going Commando: rac2/host/weapon_shots.c). moby_aim_override makes
+     * the enemy in `slot` aim at the moby in `target_slot` (-1 none) for `ticks` ticks (0 takes it
+     * off): 1, or 0 (no live moby, the hero, a bad target, the table full). NULL for a game without
+     * it. */
+    int (*moby_aim_override)(int32_t slot, int32_t target_slot, int32_t ticks);
 } openrac_game_play;
 
 /* Set by the mods' layer (OpenRAC Commando's 1.136), called by the game when it brings an enemy into

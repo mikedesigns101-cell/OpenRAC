@@ -27,6 +27,11 @@ int32_t rac2_shot_spawn_live(const openrac_game_spawn_live* spawn);
 /* Puts `status` on the moby in `slot` for `ticks` ticks (no status or no ticks takes it off).
  * Returns 1 when done, 0 for no live moby, the hero, or an unknown status. */
 int rac2_moby_status(int32_t slot, uint32_t status, int32_t ticks);
+/* OpenRAC Commando 1.146: the moby in `slot` aims at the moby in `target_slot` (-1 none) for `ticks`
+ * ticks, whatever the game picks (weapon_select_aim_target); no ticks takes it off. Ends with its
+ * ticks or when the slot holds another class. Returns 1 when done, 0 for no live moby, the hero, a
+ * target that is no live moby or the moby itself, or OPENRAC_MOBY_AIM_MAX taken. */
+int rac2_moby_aim_override(int32_t slot, int32_t target_slot, int32_t ticks);
 /* Returns weapon `item`'s record in the level's weapon table, 0 outside a level or for an item
  * out of range. */
 gaddr rac2_weapon_record(int32_t item);

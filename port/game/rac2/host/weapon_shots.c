@@ -1045,6 +1045,223 @@ static int any_status(void) {
     return 0;
 }
 
+/* ---- The aim overrides (OpenRAC Commando 1.146, moby_aim_override) ---- */
+
+/* weapon_select_aim_target (func_002B3BA8, src/game/002B3BA8.c) picks what an enemy aims at: the
+ * hero, a Decoy Glove's decoy (class 203 in state 3), a moby of g_weapon_target_candidates_2 or a
+ * dark sheep, and records it in the aim block its pvars' +0xC names: the point (+0x00, a quadword),
+ * the target moby (+0x10), found (+0x14) and its kind (+0x1C: 1 the hero, 2 a decoy, 3 the table's,
+ * 4 a sheep). The Protopet calls it too (src/levels/L18_003F53D8.c). A mod's override names the moby
+ * the enemy in its slot aims at, or none, for some ticks: the game's pick is made and then replaced. */
+#define AIM_BLOCK 0x0Cu
+#define AIM_POINT 0x00u
+#define AIM_TARGET 0x10u
+#define AIM_FOUND 0x14u
+#define AIM_KIND 0x1Cu
+#define AIM_KIND_HERO 1
+#define AIM_KIND_TABLE 3
+/* g_hero_state's point the game aims at when it is the hero (+0xD0 of D_00189E20). */
+#define HERO_AIM_POINT (HERO + 0xD0u)
+
+/* An override a mod put on a moby: the moby and its class when put, the moby it aims at (0 none)
+ * and that moby's class, and the ticks left. A free entry has no moby. */
+typedef struct {
+    gaddr moby;
+    int16_t oclass;
+    gaddr target;
+    int16_t target_class;
+    int32_t ticks;
+} AimOverride;
+
+static AimOverride aim_overrides[OPENRAC_MOBY_AIM_MAX];
+static int aim_override_count; /* the entries set, so the wrap skips the lookup when none is */
+
+/* Takes the override in `a` off. */
+static void aim_override_clear(AimOverride* a) {
+    /* A free entry stays free. */
+    if (a->moby != 0) {
+        a->moby = 0;
+        --aim_override_count;
+    }
+}
+
+/* Returns the override of `moby`, or NULL when it has none; one whose slot now holds another class
+ * ends here. */
+static AimOverride* aim_override_of(gaddr moby) {
+    /* The table is small and each moby has one entry at most. */
+    for (int i = 0; i < OPENRAC_MOBY_AIM_MAX; ++i) {
+        /* The entry of this moby. */
+        if (aim_overrides[i].moby == moby) {
+            /* The slot was used again by another class: the override was the old moby's. */
+            if (aim_overrides[i].oclass != GREF(int16_t, moby + MOBY_OCLASS)) {
+                aim_override_clear(&aim_overrides[i]);
+                return NULL;
+            }
+
+            return &aim_overrides[i];
+        }
+    }
+
+    return NULL;
+}
+
+int rac2_moby_aim_override(int32_t slot, int32_t target_slot, int32_t ticks) {
+    const gaddr m = moby_at(slot);
+    const gaddr hero = GREF(gaddr, RAC2_g_pHeroMoby);
+
+    /* No live moby, or the hero: nothing is put. */
+    if (m == 0 || m == hero) {
+        return 0;
+    }
+
+    AimOverride* a = aim_override_of(m);
+
+    /* No ticks takes the moby's override off. */
+    if (ticks <= 0) {
+        /* A moby with no override has nothing to take off. */
+        if (a != NULL) {
+            aim_override_clear(a);
+        }
+
+        return 1;
+    }
+
+    gaddr target = 0;
+
+    /* -1 is no target; any other slot must hold a live moby other than the one aiming. */
+    if (target_slot != -1) {
+        target = moby_at(target_slot);
+
+        /* No live moby there, or the moby itself. */
+        if (target == 0 || target == m) {
+            return 0;
+        }
+    }
+
+    /* A moby with no override yet takes the first free entry. */
+    if (a == NULL) {
+        /* The loop ends at the first free entry. */
+        for (int i = 0; i < OPENRAC_MOBY_AIM_MAX && a == NULL; ++i) {
+            /* A free entry has no moby. */
+            if (aim_overrides[i].moby == 0) {
+                a = &aim_overrides[i];
+            }
+        }
+
+        /* Every entry is taken: the override is not put. */
+        if (a == NULL) {
+            return 0;
+        }
+
+        ++aim_override_count;
+    }
+
+    a->moby = m;
+    a->oclass = GREF(int16_t, m + MOBY_OCLASS);
+    a->target = target;
+    a->target_class = target != 0 ? GREF(int16_t, target + MOBY_OCLASS) : 0;
+    a->ticks = ticks;
+
+    return 1;
+}
+
+/* Once a moby loop's tick: each override loses a tick and ends with its ticks or when its slot holds
+ * another class. */
+static void aim_overrides_tick(void) {
+    /* Nothing to count down. */
+    if (aim_override_count == 0) {
+        return;
+    }
+
+    /* Every set entry. */
+    for (int i = 0; i < OPENRAC_MOBY_AIM_MAX; ++i) {
+        AimOverride* a = &aim_overrides[i];
+
+        /* Its ticks ran out, or its slot holds another class now. */
+        if (a->moby != 0
+            && (--a->ticks <= 0 || a->oclass != GREF(int16_t, a->moby + MOBY_OCLASS))) {
+            aim_override_clear(a);
+        }
+    }
+}
+
+/* weapon_select_aim_target: the game's pick, then a mod's override of the moby that aims, in play:
+ * its target with found 1 (the hero's kind for the hero, the table's for any other, at its point:
+ * its position up its target height, as the game's), or with none (or its target gone) the block
+ * as the game leaves it when it finds nothing (the hero at his point, found 0, kind 0). */
+int func_002B3BA8(gaddr self, int index, gaddr point, int force, float range, float height) {
+    const int found = func_002B3BA8__game(self, index, point, force, range, height);
+
+    /* No override anywhere, or none of this moby's. */
+    if (aim_override_count == 0) {
+        return found;
+    }
+
+    AimOverride* a = aim_override_of(self);
+
+    /* The game leaves a moby without the 0x20 flag (no aim block) alone, and scenes and menus. */
+    if (a == NULL || (GREF(uint16_t, self + MOBY_FLAGS) & 0x20u) == 0 || !rac2_in_play()) {
+        return found;
+    }
+
+    const gaddr pvars = rac2_moby_pvars(self, 0);
+    const gaddr block = pvars != 0 ? GREF(gaddr, pvars + AIM_BLOCK) : 0;
+
+    /* An aim block the game's RAM does not hold is not written. */
+    if (block == 0 || !rac2_ram_at(block, 0x20u)) {
+        return found;
+    }
+
+    const gaddr hero = GREF(gaddr, RAC2_g_pHeroMoby);
+
+    /* A target that died or whose slot holds another class is no target from now on. */
+    if (a->target != 0
+        && (!rac2_moby_live(a->target) || GREF(int16_t, a->target + MOBY_OCLASS) != a->target_class)) {
+        a->target = 0;
+    }
+
+    /* No target: as the game's block when it finds none. */
+    if (a->target == 0) {
+        memcpy(G(block + AIM_POINT), G(HERO_AIM_POINT), 16);
+        GREF(gaddr, block + AIM_TARGET) = hero;
+        GREF(int32_t, block + AIM_FOUND) = 0;
+        GREF(int32_t, block + AIM_KIND) = 0;
+        return 0;
+    }
+
+    GREF(gaddr, block + AIM_TARGET) = a->target;
+    GREF(int32_t, block + AIM_FOUND) = 1;
+
+    /* The hero is aimed at his own point, as the game does. */
+    if (a->target == hero) {
+        memcpy(G(block + AIM_POINT), G(HERO_AIM_POINT), 16);
+        GREF(int32_t, block + AIM_KIND) = AIM_KIND_HERO;
+        return 1;
+    }
+
+    /* Another moby: its position, up by its target height when it has a record. */
+    memcpy(G(block + AIM_POINT), G(a->target + MOBY_POS), 16);
+    const gaddr record = rac2_target_record(a->target);
+
+    /* With a record, the point goes up its height along the moby's up. */
+    if (record != 0) {
+        const float h = GREF(float, record + 0x10u);
+        float at[3], up[3];
+
+        read3(at, block + AIM_POINT);
+        read3(up, a->target + MOBY_UP);
+
+        for (int i = 0; i < 3; ++i) {
+            at[i] += up[i] * h;
+        }
+
+        write3(block + AIM_POINT, at);
+    }
+
+    GREF(int32_t, block + AIM_KIND) = AIM_KIND_TABLE;
+    return 1;
+}
+
 /* Returns the live shot whose moby is `moby`, or NULL when it is not a shot told. */
 static Shot* shot_of(gaddr moby) {
     /* A slot may hold an ended shot and a newer one; only the newer is live. */
@@ -1148,6 +1365,8 @@ void func_L00_0032CF60(void) {
     }
 
     ++loop_ticks;
+    /* The mods' aim overrides lose a tick (1.146). */
+    aim_overrides_tick();
     const int statused = any_status();
     const int tracking = shot_count > 0;
 
@@ -1848,6 +2067,8 @@ static void level_left(void) {
     call_count = 0;
     memset(have_last_call, 0, sizeof have_last_call);
     memset(statuses, 0, sizeof statuses);
+    memset(aim_overrides, 0, sizeof aim_overrides);
+    aim_override_count = 0;
     ammo_item = -1;
     looks_ready = 0;
 }
