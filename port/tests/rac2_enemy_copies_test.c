@@ -51,6 +51,11 @@ gaddr openrac_guest_frame(uint32_t size) {
     return openrac_guest_sp;
 }
 
+/* No level of the test has a recipe. */
+void rac2_level_recipe_apply(gaddr file) {
+    (void)file;
+}
+
 /* The next free address of the port's static guest memory. */
 static gaddr statics = 0x01C00000u;
 
