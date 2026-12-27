@@ -55,6 +55,7 @@ rac2.moby.thermanator_area.update	ntsc:L04:00456628	Moby_ThermanatorArea_Update,
 rac2.moby.thermanator_seller.update	ntsc:L04:00434BB0	Moby_ThermanatorSeller_Update,func_L04_00434BB0,func_L04_004362F0,func_L04_00439C28
 rac2.moby.todano_trader.update	ntsc:L12:003B5240	Moby_TodanoTrader_Update,func_L12_003B5240,func_L12_003B6518,func_L12_003B8918
 rac2.moby.tractor_beam_seller.update	ntsc:L01:003D2E50	Moby_TractorBeamSeller_Update,func_L01_003D2E50,func_L01_003D42B0,func_L01_003D7098
+rac2.moby.walk_by_frame	ntsc:L04:003E5B10	Moby_WalkByFrame,func_L04_003E5B10,func_L04_003E6FC0,func_L04_003E99C0,func_L11_00432628,func_L11_00433E68,func_L11_00437B08,func_L11_00456070,func_L11_00457AC8,func_L11_0045BC60
 rac2.planet.unlock	ntsc:002AD7B8	Planet_Unlock,func_002AD7B8,func_002AE318,func_002AE620
 rac2.player.approach_speed	ntsc:L00:002B41B8	Hero_ApproachSpeed,func_L00_002B40E0,func_L00_002B41B8,func_L00_002B42C0
 rac2.player.nanotech_steps	ntsc:L00:002D5E30	Hero_NanotechSteps,func_L00_002D5E30,func_L00_002D61D0,func_L00_002D6380

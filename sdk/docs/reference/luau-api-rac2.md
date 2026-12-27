@@ -622,3 +622,11 @@ rac2.moby.item_reward_trigger.update (Moby_ItemRewardTrigger_Update) void(u32): 
 ```lua
 type Moby_ItemRewardTrigger_UpdateFn = (moby: number) -> ()
 ```
+
+### `Moby_WalkByFrameFn`
+
+rac2.moby.walk_by_frame (Moby_WalkByFrame) void(u32,u32): The walk of a big enemy, each tick of its walking states: moby steps along its facing by the walk table's entry for its animation frame, turns towards target (the game address of a point, three f32) and, on frames 5 and 15, scatters dust at a foot. Three copies, one hook point: Barlow's saurian (class 2234, object_move_along_anim_sparks), which also takes its height from the floor below, 0 where there is none (it then deletes itself for being under 40), and Joba's Saur-Beast (3335, joba_walk_and_scatter_dust) and arena fighters (3575 and 3577, joba_fighter_walk_dust). The frame is not held to the table, which ends with the class's own walk: shown another clip there, the step is whatever word follows it. A replacement can call the original and put moby back.
+
+```lua
+type Moby_WalkByFrameFn = (moby: number, target: number) -> ()
+```

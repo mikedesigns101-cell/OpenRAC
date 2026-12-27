@@ -8,7 +8,7 @@
 
 #include "openrac/script_binding.h"
 
-static const openrac_script_point k_points[70];
+static const openrac_script_point k_points[71];
 
 /* Shape S0: void(i32) (amount). */
 typedef void (*S0_fn)(int32_t);
@@ -639,6 +639,26 @@ static void S31_call(void* original, const openrac_script_value* v, openrac_scri
 }
 #define S31_POINT(N, I) static openrac_script_link k_##N##_links[OPENRAC_SCRIPT_LINKS]; S31_THUNK(N, I, 0) S31_THUNK(N, I, 1) S31_THUNK(N, I, 2) S31_THUNK(N, I, 3) S31_THUNK(N, I, 4) S31_THUNK(N, I, 5) S31_THUNK(N, I, 6) S31_THUNK(N, I, 7) static void* const k_##N##_thunks[OPENRAC_SCRIPT_LINKS] = {(void*)N##_0, (void*)N##_1, (void*)N##_2, (void*)N##_3, (void*)N##_4, (void*)N##_5, (void*)N##_6, (void*)N##_7};
 
+/* Shape S32: void(u32,u32) (moby, target). */
+typedef void (*S32_fn)(uint32_t, uint32_t);
+static const uint8_t k_S32_kinds[] = {OPENRAC_SV_U32, OPENRAC_SV_U32};
+static const char* const k_S32_names[] = {"moby", "target"};
+static void S32_call(void* original, const openrac_script_value* v, openrac_script_value* r) {
+    (void)r;
+    ((S32_fn)original)((uint32_t)v[0].i, (uint32_t)v[1].i);
+}
+#define S32_THUNK(N, I, K) static void N##_##K(uint32_t moby, uint32_t target) { \
+    openrac_script_value v[2] = {{0, 0.0}}; \
+    v[0].i = (int64_t)moby; \
+    v[1].i = (int64_t)target; \
+    openrac_script_value r = {0, 0.0}; \
+    if (!openrac_script_dispatch(&k_points[I], &k_##N##_links[K], v, &r)) { \
+        ((S32_fn)k_##N##_links[K].original)(moby, target); \
+        return; \
+    } \
+}
+#define S32_POINT(N, I) static openrac_script_link k_##N##_links[OPENRAC_SCRIPT_LINKS]; S32_THUNK(N, I, 0) S32_THUNK(N, I, 1) S32_THUNK(N, I, 2) S32_THUNK(N, I, 3) S32_THUNK(N, I, 4) S32_THUNK(N, I, 5) S32_THUNK(N, I, 6) S32_THUNK(N, I, 7) static void* const k_##N##_thunks[OPENRAC_SCRIPT_LINKS] = {(void*)N##_0, (void*)N##_1, (void*)N##_2, (void*)N##_3, (void*)N##_4, (void*)N##_5, (void*)N##_6, (void*)N##_7};
+
 S0_POINT(Hero_TakeDamage, 0) /* rac2.player.take_damage */
 S1_POINT(Moby_GetHitMessage, 1) /* rac2.combat.get_hit */
 S2_POINT(Moby_PostHit, 2) /* rac2.combat.post_hit */
@@ -709,8 +729,9 @@ S11_POINT(Menu_Extras, 66) /* rac2.menu.extras */
 S31_POINT(FollowCamera_ReadStick, 67) /* rac2.camera.follow.read_stick */
 S22_POINT(Moby_BoldanClock_Update, 68) /* rac2.moby.boldan_clock.update */
 S22_POINT(Moby_ItemRewardTrigger_Update, 69) /* rac2.moby.item_reward_trigger.update */
+S32_POINT(Moby_WalkByFrame, 70) /* rac2.moby.walk_by_frame */
 
-static const openrac_script_point k_points[70] = {
+static const openrac_script_point k_points[71] = {
     {"rac2.player.take_damage", "void(i32)", 1, k_S0_kinds, k_S0_names, OPENRAC_SV_VOID, k_Hero_TakeDamage_links, k_Hero_TakeDamage_thunks, S0_call},
     {"rac2.combat.get_hit", "u32(u32,u32,i32)", 3, k_S1_kinds, k_S1_names, OPENRAC_SV_U32, k_Moby_GetHitMessage_links, k_Moby_GetHitMessage_thunks, S1_call},
     {"rac2.combat.post_hit", "void(u32,u32)", 2, k_S2_kinds, k_S2_names, OPENRAC_SV_VOID, k_Moby_PostHit_links, k_Moby_PostHit_thunks, S2_call},
@@ -781,9 +802,10 @@ static const openrac_script_point k_points[70] = {
     {"rac2.camera.follow.read_stick", "void(u32,u32,u32)", 3, k_S31_kinds, k_S31_names, OPENRAC_SV_VOID, k_FollowCamera_ReadStick_links, k_FollowCamera_ReadStick_thunks, S31_call},
     {"rac2.moby.boldan_clock.update", "void(u32)", 1, k_S22_kinds, k_S22_names, OPENRAC_SV_VOID, k_Moby_BoldanClock_Update_links, k_Moby_BoldanClock_Update_thunks, S22_call},
     {"rac2.moby.item_reward_trigger.update", "void(u32)", 1, k_S22_kinds, k_S22_names, OPENRAC_SV_VOID, k_Moby_ItemRewardTrigger_Update_links, k_Moby_ItemRewardTrigger_Update_thunks, S22_call},
+    {"rac2.moby.walk_by_frame", "void(u32,u32)", 2, k_S32_kinds, k_S32_names, OPENRAC_SV_VOID, k_Moby_WalkByFrame_links, k_Moby_WalkByFrame_thunks, S32_call},
 };
 
-static const openrac_script_alias k_aliases[289] = {
+static const openrac_script_alias k_aliases[299] = {
     {"Arena_Prize", "rac2.arena.prize"},
     {"ArmorVendor_BuildList", "rac2.armor_vendor.build_list"},
     {"ArmorVendor_Buy", "rac2.armor_vendor.buy"},
@@ -841,6 +863,7 @@ static const openrac_script_alias k_aliases[289] = {
     {"Moby_ThermanatorSeller_Update", "rac2.moby.thermanator_seller.update"},
     {"Moby_TodanoTrader_Update", "rac2.moby.todano_trader.update"},
     {"Moby_TractorBeamSeller_Update", "rac2.moby.tractor_beam_seller.update"},
+    {"Moby_WalkByFrame", "rac2.moby.walk_by_frame"},
     {"Planet_Unlock", "rac2.planet.unlock"},
     {"PlatinumBolts_CountTotal", "rac2.collectibles.platinum_count"},
     {"QuickSelect_Draw", "rac2.quick_select.draw"},
@@ -1021,6 +1044,9 @@ static const openrac_script_alias k_aliases[289] = {
     {"func_L03_003F09C0", "rac2.moby.swingshot_area.update"},
     {"func_L03_003F2000", "rac2.moby.swingshot_area.update"},
     {"func_L03_003F5090", "rac2.moby.swingshot_area.update"},
+    {"func_L04_003E5B10", "rac2.moby.walk_by_frame"},
+    {"func_L04_003E6FC0", "rac2.moby.walk_by_frame"},
+    {"func_L04_003E99C0", "rac2.moby.walk_by_frame"},
     {"func_L04_00419918", "rac2.moby.race_controller.update"},
     {"func_L04_0041B020", "rac2.moby.race_controller.update"},
     {"func_L04_0041E4A0", "rac2.moby.race_controller.update"},
@@ -1042,6 +1068,12 @@ static const openrac_script_alias k_aliases[289] = {
     {"func_L11_003F8510", "rac2.moby.charge_boots_rider.update"},
     {"func_L11_003F9A50", "rac2.moby.charge_boots_rider.update"},
     {"func_L11_003FCA30", "rac2.moby.charge_boots_rider.update"},
+    {"func_L11_00432628", "rac2.moby.walk_by_frame"},
+    {"func_L11_00433E68", "rac2.moby.walk_by_frame"},
+    {"func_L11_00437B08", "rac2.moby.walk_by_frame"},
+    {"func_L11_00456070", "rac2.moby.walk_by_frame"},
+    {"func_L11_00457AC8", "rac2.moby.walk_by_frame"},
+    {"func_L11_0045BC60", "rac2.moby.walk_by_frame"},
     {"func_L11_004618C0", "rac2.moby.levitator_seller.update"},
     {"func_L11_00463368", "rac2.moby.levitator_seller.update"},
     {"func_L11_004676D0", "rac2.moby.levitator_seller.update"},
@@ -1081,8 +1113,8 @@ static const openrac_script_field k_fields[1] = {
 };
 
 static const openrac_script_binding k_binding = {
-    "rac2", 3, k_discs, 70, k_points, 0, k_fields, NULL,
-    289, k_aliases,
+    "rac2", 3, k_discs, 71, k_points, 0, k_fields, NULL,
+    299, k_aliases,
 };
 
 const openrac_script_binding* openrac_game_script_binding(void) {

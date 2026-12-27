@@ -571,6 +571,14 @@ struct Moby_ItemRewardTrigger_Update {
     using fn = void (*)(uint32_t);
 };
 
+// The walk of a big enemy, each tick of its walking states: moby steps along its facing by the walk table's entry for its animation frame, turns towards target (the game address of a point, three f32) and, on frames 5 and 15, scatters dust at a foot. Three copies, one hook point: Barlow's saurian (class 2234, object_move_along_anim_sparks), which also takes its height from the floor below, 0 where there is none (it then deletes itself for being under 40), and Joba's Saur-Beast (3335, joba_walk_and_scatter_dust) and arena fighters (3575 and 3577, joba_fighter_walk_dust). The frame is not held to the table, which ends with the class's own walk: shown another clip there, the step is whatever word follows it. A replacement can call the original and put moby back.
+struct Moby_WalkByFrame {
+    static constexpr const char* id = "rac2.moby.walk_by_frame";
+    static constexpr const char* name = "Moby_WalkByFrame";
+    static constexpr const char* signature = "void(u32,u32)";
+    using fn = void (*)(uint32_t, uint32_t);
+};
+
 namespace hooks {
     namespace arena {
         using prize = rac2::Arena_Prize;
@@ -701,6 +709,7 @@ namespace hooks {
         namespace tractor_beam_seller {
             using update = rac2::Moby_TractorBeamSeller_Update;
         }  // namespace tractor_beam_seller
+        using walk_by_frame = rac2::Moby_WalkByFrame;
     }  // namespace moby
     namespace planet {
         using unlock = rac2::Planet_Unlock;
