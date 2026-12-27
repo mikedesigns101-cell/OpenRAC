@@ -19,9 +19,9 @@
  * on every axis (the s16's range). Its bounding sphere (+0x00, 1/1024 units) holds every vertex, so
  * the cells and the distance tests find it; the game computes it (func_002A0F48) from the bound it
  * keeps at +0x80 while +0x61 names the seq in play, else from the hero's class (5.8 units), so the
- * solid's own is kept there. To a mod's queries (collision_triangles, collision_line) its faces are
- * the level's, not a moby's (rac2_added_ground). A level load frees it with the table; the mods'
- * layer makes it again (rac2_solid_alive).
+ * solid's own is kept there. collision_triangles gives its faces as the carrier's (its slot), like
+ * any moby's. A level load frees it with the table; the mods' layer makes it again
+ * (rac2_solid_alive).
  *
  * Mobys made anywhere (1.131, moby_create): a copy of a placed moby of the class (enemy_copies.c's,
  * which moves its pointers, pvars and parts), at the template's own place, then moved where the mod

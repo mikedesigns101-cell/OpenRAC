@@ -4,8 +4,8 @@
  * The collision triangles in a box, for mods (openrac_api.collision_triangles). The level's
  * collision uses Ratchet & Clank's format (rac1/host/collision.c): a tree of 4-unit cells whose
  * leaves hold packed vertices and faces. Its root is the first word of g_collision_hit. After the
- * level come the collision meshes of the live mobys near the box (crates, ships, doors), and of the
- * mods' solids (bench.c), whose faces count as the level's. */
+ * level come the collision meshes of the live mobys near the box (crates, ships, doors, and the
+ * carriers of the mods' solids, bench.c). */
 #include <math.h>
 #include <stdint.h>
 
@@ -357,8 +357,7 @@ static void moby_triangles(gaddr hero, Sink* s) {
             continue;
         }
 
-        /* A solid's faces are reported as the level's. */
-        moby_mesh(m, rac2_added_ground(m) ? -1 : (int32_t)((m - base) / MOBY_SIZE), s);
+        moby_mesh(m, (int32_t)((m - base) / MOBY_SIZE), s);
     }
 }
 
