@@ -43,6 +43,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "level_recipe.h"
 #include "openrac/host_env.h"
 #include "rac2.h"
 
@@ -280,6 +281,7 @@ void rac2_wad_decompressed(gaddr to) {
     }
 
     g_header = 0;
+    rac2_level_recipe_apply(to);
     const int extra = wanted();
 
     /* No raise asked for, or a file outside RAM, leaves the file as it is. */

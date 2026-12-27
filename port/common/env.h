@@ -143,6 +143,7 @@ enum class Var : std::uint16_t {
     JointCheck,
     Keys,
     LauncherVersion,
+    LevelRecipes,
     ListStream,
     Log,
     MapWatch,

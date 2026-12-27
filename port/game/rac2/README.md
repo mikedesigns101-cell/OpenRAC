@@ -184,7 +184,7 @@ Its developer traces (the `OPENRAC_*` switches below) print to stderr.
 ## Configuration
 
 The game fixes of `differences.json` (the launcher's game fixes), and the `OPENRAC_*` variables
-read through `openrac/host_env.h`: `OPENRAC_DEVELOPER`, `OPENRAC_DIRECT`, `OPENRAC_MAP_WATCH`,
+read through `openrac/host_env.h`: `OPENRAC_DEVELOPER`, `OPENRAC_DIRECT`, `OPENRAC_LEVEL_RECIPES`, `OPENRAC_MAP_WATCH`,
 `OPENRAC_MOBY_EXTRA`, `OPENRAC_PICK_TRACE`, `OPENRAC_PLAY_TRACE`, `OPENRAC_PLAY_TRACE_SAVE`,
 `OPENRAC_RAC2_DEATH_TRACE`, `OPENRAC_STRIP_TRACE`, `OPENRAC_UI_LOG` and `OPENRAC_UI_SKIP`; see
 [DEBUGGING.md](../../../docs/port/DEBUGGING.md).
