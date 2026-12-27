@@ -323,9 +323,16 @@ void blend_sky_shells(SceneFrame& frame) {
 }
 
 // Keeps the frame's world, before the HUD's 2D goes over it, as `owner`'s last world, sized to
-// `target`; `temporal`: temporal reconstruction is active for this scene. On the render path.
+// `target`; `temporal`: temporal reconstruction is active for this scene. `colour_used_later` and
+// `depth_used_later`: something besides the HUD's own passes (Renderer::hud_draws and
+// hud_reads_depth) still draws on the frame, or reads its depth, after this. On the render path.
 void retain_world(
-    SceneRenderState& owner, const Kept& scene, bool temporal, const renderer::RenderTarget& target
+    SceneRenderState& owner,
+    const Kept& scene,
+    bool temporal,
+    bool colour_used_later,
+    bool depth_used_later,
+    const renderer::RenderTarget& target
 ) {
     // Size changes invalidate the retained world attachment.
     if (owner.last_world.width() != target.width || owner.last_world.height() != target.height) {
@@ -338,20 +345,23 @@ void retain_world(
         }
     }
 
-    // The copy ends the frame's pass. When the HUD does not test the world's depth, the
+    // The copy ends the frame's pass. When nothing tests the world's depth after it, the
     // depth is let go first: a tiled GPU (a phone's) then neither writes it out nor
     // reads it back for the HUD's pass.
-    if (!temporal && !owner.renderer->hud_reads_depth() && gl::glInvalidateFramebuffer != nullptr) {
+    if (!temporal && !depth_used_later && !owner.renderer->hud_reads_depth()
+        && gl::glInvalidateFramebuffer != nullptr) {
         const gl::GLenum dropped[] = {gl::GL_DEPTH_ATTACHMENT, gl::GL_STENCIL_ATTACHMENT};
 
         gl::glBindFramebuffer(gl::GL_FRAMEBUFFER, target.framebuffer);
         gl::glInvalidateFramebuffer(gl::GL_FRAMEBUFFER, 2, dropped);
     }
 #if defined(OPENRAC_VULKAN)
-    // Nothing draws on the frame after this: its samples are resolved now and let go, so
-    // a tiled GPU does not write them out, and the copy reads the resolved colour.
-    if (!temporal && !owner.renderer->hud_draws() && gl::is_vulkan() && owner.frame.samples() > 1
-        && !owner.frame.resolves_itself() && !owner.frame.samples_let_go()
+    // When nothing draws on the frame after this, its samples are resolved now and let go, so
+    // a tiled GPU does not write them out, and the copy reads the resolved colour. Anything
+    // drawn later over let-go samples stops the frame (a read of unwritten contents).
+    if (!temporal && !colour_used_later && !owner.renderer->hud_draws() && gl::is_vulkan()
+        && owner.frame.samples() > 1 && !owner.frame.resolves_itself()
+        && !owner.frame.samples_let_go()
         && vkgl::resolve_dropping_samples(target.framebuffer, target.resolve_framebuffer)) {
         owner.frame.samples_dropped();
     }
@@ -516,11 +526,20 @@ void retain_background(SceneFrame& frame) {
     // its whole length: every pose it had shown stayed on the screen, over the level's last frame.
     if (first && has_camera && (scene.draws & kLevelLayers) != 0 && width > 0 && height > 0) {
         const bool temporal = frame.temporal;
+        // What comes after the copy besides the HUD: the mods' drawing under the 2D
+        // (scene_frame.cpp's wrap_under_hud), their models over it (after_hud, already set by
+        // set_target_mobys) and photo mode's depth blur (wrap_depth_blur), which reads the depth.
+        const auto& photo = frame.output.camera_debug.photo;
+        const bool models = static_cast<bool>(input.after_hud);
+        const bool colour_used_later = models || !frame.output.under_hud.vertices().empty();
+        const bool depth_used_later = models || (photo && photo->depth_blur > 0.0f);
 
         // The renderer calls this on the render path before the HUD's 2D, once a frame; `owner` and
         // `scene` outlive it.
-        input.before_hud = [&owner, &scene, temporal](const renderer::RenderTarget& target) {
-            retain_world(owner, scene, temporal, target);
+        input.before_hud = [&owner, &scene, temporal, colour_used_later, depth_used_later](
+                               const renderer::RenderTarget& target
+                           ) {
+            retain_world(owner, scene, temporal, colour_used_later, depth_used_later, target);
         };
     }
 }
