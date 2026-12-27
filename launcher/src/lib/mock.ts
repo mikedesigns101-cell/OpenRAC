@@ -498,6 +498,8 @@ const mockCrash: ReportEntry = {
   session: "2026-10-17 20:01:09 -0600",
   size: 9120,
 };
+/** ?mailbox: the reports sent in the preview. */
+const mockSent = new Map<string, string>();
 let mockReports: ReportEntry[] = query.has("nologs")
   ? []
   : [
@@ -547,6 +549,18 @@ const fresh = new URLSearchParams(typeof location === "undefined" ? "" : locatio
 const installs: Record<string, BuildInfo | undefined> = fresh
   ? {}
   : {
+      // ?early: Going Commando set up too (its disc is found then), for its saves and logs.
+      ...(query.has("early")
+        ? {
+            rac2: {
+              serial: "SCUS_972.68",
+              version: "rac2/ntsc",
+              elfSha1: "0".repeat(40),
+              files: 3,
+              image: "Going Commando.iso",
+            },
+          }
+        : {}),
       rac1: {
         serial: "SCES_509.16",
         version: "rac1/pal",
@@ -4405,7 +4419,9 @@ export async function mockCall(
         },
       });
     case "reports_list":
-      return delay<ReportEntry[]>(args.game === "rac1" ? mockReports : []);
+      return delay<ReportEntry[]>(
+        args.game === "rac1" || (args.game === "rac2" && query.has("early")) ? mockReports : [],
+      );
     case "report_delete":
       mockReports = mockReports.filter((e) => e.file !== args.file);
 
@@ -4427,6 +4443,27 @@ export async function mockCall(
           ? mockCrash
           : null,
       );
+    // ?mailbox: there is somewhere to send reports; &send=slow keeps sending, &send=offline
+    // fails, &send=sent says it went before.
+    case "report_mailbox":
+      return delay(query.has("mailbox"));
+    case "report_sent":
+      return delay<string | null>(
+        mockSent.get(String(args.file)) ?? (query.get("send") === "sent" ? "WXYZ-0042" : null),
+      );
+    case "report_preview":
+      return delay(
+        `===== report.json =====\n{\n  "format": "openrac-commando-report",\n  "kind": "crash",\n  "launcher": "0.3.1",\n  "mod": "0.3.1"\n}\n\n===== note.txt =====\n${String(args.note) || "(nothing written)"}\n\n===== summary.txt =====\n**OpenRAC: the game stopped unexpectedly**\n\n- What happened: access (SIGSEGV) at game address 0x0F000000\n- Where: Batalia (level 6)\n\n===== session.log =====\n==== OpenRAC session ====\ncommand   openrac-rac2-ntsc --data "~\\OpenRAC Commando\\active\\rac2\\data"`,
+      );
+    case "report_send":
+      if (query.get("send") === "slow") return new Promise<never>(() => undefined);
+      if (query.get("send") === "offline")
+        return Promise.reject(
+          new Error("Could not reach us. Check your internet connection and try again."),
+        );
+      mockSent.set(String(args.file), "ABCD-1234");
+
+      return delay("ABCD-1234");
     case "report_text":
       return delay(
         "**OpenRAC: the game stopped unexpectedly**\n\n- What happened: access (SIGSEGV) at game address 0x0F000000, which is not mapped\n- Where: Batalia (level 6)\n- OpenRAC: 0.7.1, commit ceffee00; launcher 0.7.1\n\n```\n4 Ratchet & Clank (PAL) 0x0000000104f1b3c0 func_0012DB18 + 68\n```\n",

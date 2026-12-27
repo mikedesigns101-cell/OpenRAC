@@ -1,14 +1,14 @@
 <script lang="ts">
-  // The game stopped unexpectedly: what happened in plain words, one obvious next step (copy the
-  // report) and where to send it (Discord). Saving it as a file, the folder, GitHub and the port's
-  // own words (the fault, the exit status, the last lines) wait under More. Once the game has run
-  // to its end since, the notice is a line.
+  // The game stopped unexpectedly: what happened in plain words and one obvious next step, Send
+  // report (SendReport.svelte; without a mailbox, Copy report). Copying, saving it as a file and
+  // the port's own words (the fault, the exit status, the last lines) wait under More. Once the
+  // game has run to its end since, the notice is a line.
   import Icon from "$components/Icon.svelte";
+  import SendReport from "$components/SendReport.svelte";
   import type { LastUpdate } from "$lib/api";
   import { api, onAndroid } from "$lib/api";
   import { app, dismissStopped, guard } from "$lib/app.svelte";
   import { copyText } from "$lib/clipboard";
-  import { DISCORD_URL, ISSUES_URL } from "$lib/links";
   import { crashAfterUpdate, crashModsLine, rollBackTo, rolledBack } from "$lib/modsText";
   import { place, type StopNotice, stopText } from "$lib/reports";
 
@@ -21,6 +21,21 @@
   const signalled = $derived(closed && notice.code === null);
   /** The session log of the version played, for a stop that left no report. */
   const sessionLog = $derived(`openrac-${notice.versionKey.replace("/", "-")}.log`);
+  /** What Send report sends: the crash's report, or the log of a game that stopped on its own
+   *  without one. A game closed from outside (no exit code) has nothing to send. */
+  const sendable = $derived(
+    crash ? crash.file : notice.code !== null && notice.code !== 0 ? sessionLog : null,
+  );
+  let mailbox = $state(false);
+  $effect(() => {
+    void api
+      .reportMailbox()
+      .then((there) => (mailbox = there))
+      .catch(() => (mailbox = false));
+  });
+  const sending = $derived(mailbox && sendable !== null);
+  /** The short line's Send report, opened. */
+  let opened = $state(false);
   let copied = $state(false);
   let saving = $state(false);
   let savedTo = $state<string | null>(null);
@@ -29,7 +44,7 @@
    *  announced as well. */
   const fresh = $derived(Date.now() - notice.at < 10_000);
   const when = $derived(
-    new Date(notice.at).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }),
+    new Date(notice.at).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" }),
   );
 
   /** The gameplay mods the game loaded at its last start (status.json, docs/port/MODS.md): a mod
@@ -106,17 +121,28 @@
       {crash ? "crashed" : "was closed"}
       {when}. It has run fine since{#if crash}; the report can still help us{/if}.
     </p>
-    <button class="small" onclick={() => void copy()}>
-      <Icon name={copied ? "check" : "book"} size={14} />{copied
-        ? "Copied"
-        : crash
-          ? "Copy report"
-          : "Copy the log"}
-    </button>
+    {#if sending}
+      <button class="small" onclick={() => (opened = !opened)} aria-expanded={opened}>
+        <Icon name={opened ? "x" : "upload"} size={14} />{opened ? "Cancel" : "Send report"}
+      </button>
+    {:else}
+      <button class="small" onclick={() => void copy()}>
+        <Icon name={copied ? "check" : "book"} size={14} />{copied
+          ? "Copied"
+          : crash
+            ? "Copy report"
+            : "Copy the log"}
+      </button>
+    {/if}
     <button class="ghost small" onclick={dismissStopped} aria-label="Dismiss the notice">
       <Icon name="x" size={14} />Dismiss
     </button>
     <span class="live" aria-live="polite">{copied ? "The report is copied." : ""}</span>
+    {#if sending && opened && sendable}
+      <div class="whole">
+        {#key sendable}<SendReport game={notice.game} file={sendable} />{/key}
+      </div>
+    {/if}
   </section>
 {:else}
   <!-- An alert only as it arrives: coming back to the page does not announce it again. -->
@@ -144,9 +170,13 @@
 
     <p class="say">
       {#if crash}
-        {title} crashed while you were {place(crash)}. This is a problem in OpenRAC, not something
-        you did, and your saves are kept. Copy the report and paste it in a message to us on
-        Discord: it helps us fix it.
+        {title} crashed while you were {place(crash)}. This is a problem in the mod or the game, not
+        something you did, and your saves are still there.{sending
+          ? " Send us the report: it helps us fix it."
+          : ""}
+      {:else if sending}
+        {title} stopped without writing a crash report. Your saves are still there. If it closed on its
+        own, send us its log.
       {:else}
         {title} was closed without a crash report, so nothing is wrong: your saves are kept, and there
         is nothing to send us. Its log is under Logs and crash reports, if you want to look at it.
@@ -167,38 +197,41 @@
     {/if}
     {#if rolled}<p class="say" role="status">{rolled}</p>{/if}
 
-    <div class="actions">
-      <button onclick={() => void copy()}>
-        <Icon name={copied ? "check" : "book"} size={16} />{copied
-          ? "Copied"
-          : crash
-            ? "Copy report"
-            : "Copy the log"}
-      </button>
-      {#if crash}
-        <button class="ghost" onclick={() => void api.openUrl(DISCORD_URL)}>
-          <Icon name="external" size={16} />Open Discord
+    {#if sending && sendable}
+      {#key sendable}<SendReport game={notice.game} file={sendable} />{/key}
+    {:else}
+      <div class="actions">
+        <button onclick={() => void copy()}>
+          <Icon name={copied ? "check" : "book"} size={16} />{copied
+            ? "Copied"
+            : crash
+              ? "Copy report"
+              : "Copy the log"}
         </button>
-      {/if}
-      <span class="live" aria-live="polite"
-        >{copied ? "The report is copied: paste it in your message." : ""}</span
-      >
-    </div>
+      </div>
+    {/if}
+    <span class="live" aria-live="polite">{copied ? "The report is copied." : ""}</span>
 
     <details>
       <summary>More</summary>
       <div class="actions more">
+        {#if sending}
+          <button class="small" onclick={() => void copy()}>
+            <Icon name={copied ? "check" : "book"} size={14} />{copied
+              ? "Copied"
+              : crash
+                ? "Copy report"
+                : "Copy the log"}
+          </button>
+        {/if}
         <button class="small" onclick={() => void save()} disabled={saving}>
           {#if saving}<span class="spinner"></span>{:else}<Icon name="save" size={14} />{/if}Save
           report as a file
         </button>
-        <button class="small ghost" onclick={() => void api.openUrl(ISSUES_URL)}>
-          <Icon name="external" size={14} />Open a GitHub issue
-        </button>
       </div>
       {#if savedTo}
         <p class="saved">
-          Saved as <span class="mono">{savedTo}</span>. Attach this file to your message.
+          Saved as <span class="mono">{savedTo}</span>.
         </p>
       {/if}
       <dl>
@@ -216,7 +249,7 @@
           </dd>
         {/if}
         <dt>When</dt>
-        <dd>{new Date(notice.at).toLocaleString()}</dd>
+        <dd>{new Date(notice.at).toLocaleString("en-US")}</dd>
       </dl>
       {#if !crash && notice.lines.length}
         <pre class="mono">{notice.lines.slice(-15).join("\n")}</pre>
@@ -269,6 +302,15 @@
 
   .more {
     margin: 10px 0 0;
+  }
+
+  /* The opened Send report, its own row under the short line. */
+  .whole {
+    flex-basis: 100%;
+  }
+
+  .live:empty {
+    display: none;
   }
 
   .head {

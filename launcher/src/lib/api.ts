@@ -529,6 +529,16 @@ export const api = {
   reportSave: (game: string, file: string) => call<string>("report_save", { game, file }),
   /** Deletes one log or crash report from the game's data folder (core refuses any other file). */
   reportDelete: (game: string, file: string) => call<null>("report_delete", { game, file }),
+  /** Whether there is a mailbox to send reports to: without one there is no Send report. */
+  reportMailbox: () => call<boolean>("report_mailbox"),
+  /** The code a report was already sent as, or null. */
+  reportSent: (game: string, file: string) => call<string | null>("report_sent", { game, file }),
+  /** The exact text Send report would send. Sends nothing. */
+  reportPreview: (game: string, file: string, note: string) =>
+    call<string>("report_preview", { game, file, note }),
+  /** Sends a report to our mailbox; returns its code. Only from the player's press. */
+  reportSend: (game: string, file: string, note: string) =>
+    call<string>("report_send", { game, file, note }),
   /** What the port does otherwise than the PS2 game, for one version (`rac1`, `pal`). */
   differences: (game: string, version: string) =>
     call<Differences>("differences", { game, version }),

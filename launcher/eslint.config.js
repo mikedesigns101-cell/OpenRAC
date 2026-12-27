@@ -20,6 +20,8 @@ export default defineConfig(
       "src/lib/generated/",
       "src-tauri/",
       "core/",
+      // The report mailbox is its own Node project, tested with `node --test`.
+      "tools/commando/buzon/",
       "target/",
       "node_modules/",
       ".svelte-check/",

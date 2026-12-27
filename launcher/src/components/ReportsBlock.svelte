@@ -1,18 +1,18 @@
 <script lang="ts">
-  // Help, beside a game's saves: a recent crash first, open, with the two ways to send us its
-  // report (copy it, save it as a .zip) and Dismiss; then the logs and crash reports folded under
+  // Help, beside a game's saves: a recent crash first, open, with Send report (SendReport.svelte;
+  // without a mailbox, Copy and Save) and Dismiss; then the logs and crash reports folded under
   // one line, the newest first, in a player's words ("Crashed on Batalia", "Played 23 minutes on
-  // Kerwan"), each with Copy, Save and Delete (and all at once), after a plain question; then
+  // Kerwan"), each with Send report, Copy, Save and Delete (and all at once), after a plain question; then
   // Detailed logs. File names are a contributor's detail: shown with developer tools on.
   // `foldable` (Android): all of it closed under its title until opened, at the page's foot.
   import { slide } from "svelte/transition";
 
   import FoldHead from "$components/FoldHead.svelte";
   import Icon from "$components/Icon.svelte";
+  import SendReport from "$components/SendReport.svelte";
   import { api, type ReportEntry } from "$lib/api";
   import { app, countCrashes, dismissCrashes, guard, saveConfig } from "$lib/app.svelte";
   import { copyText } from "$lib/clipboard";
-  import { DISCORD_URL, ISSUES_URL } from "$lib/links";
   import { fold } from "$lib/motion";
   import { headline, when } from "$lib/reports";
 
@@ -45,6 +45,15 @@
   let copied = $state<string | null>(null);
   let saving = $state<string | null>(null);
   let savedTo = $state<string | null>(null);
+  /** Whether there is a mailbox, and the row whose Send report is open. */
+  let mailbox = $state(false);
+  let sendingRow = $state<string | null>(null);
+  $effect(() => {
+    void api
+      .reportMailbox()
+      .then((there) => (mailbox = there))
+      .catch(() => (mailbox = false));
+  });
 
   /** What is being asked about: a row's file, "all", or nothing. */
   let asking = $state<string | null>(null);
@@ -179,32 +188,52 @@
             <Icon name="warn" size={16} />
             <strong>{headline(e)}</strong>
             <span class="when">{when(e.time)}</span>
-          </p>
-          <p class="say">
-            Your saves are kept. To help us fix it, send us the report in a
-            <button class="link" onclick={() => void api.openUrl(ISSUES_URL)}>GitHub issue</button>
-            or on
-            <button class="link" onclick={() => void api.openUrl(DISCORD_URL)}>Discord</button>, and
-            say what you were doing.
-          </p>
-          <span class="acts">
-            <button class="small" onclick={() => void copy(e)}>
-              <Icon name={copied === e.file ? "check" : "book"} size={14} />{copied === e.file
-                ? "Copied"
-                : "Copy report"}
-            </button>
-            <button class="small" onclick={() => void save(e)} disabled={saving === e.file}>
-              {#if saving === e.file}<span class="spinner"></span>{:else}<Icon
-                  name="save"
-                  size={14}
-                />{/if}Save report
-            </button>
             <button
-              class="ghost small"
+              class="ghost small dismiss"
               onclick={() => void dismissCrashes(game)}
               title="Hide this until the game crashes again">Dismiss</button
             >
-          </span>
+          </p>
+          <p class="say">
+            This is a problem in the mod or the game, not something you did, and your saves are
+            still there.
+          </p>
+          {#if mailbox}
+            {#key e.file}<SendReport {game} file={e.file} />{/key}
+          {/if}
+          {#if !mailbox}
+            <span class="acts">
+              <button class="small" onclick={() => void copy(e)}>
+                <Icon name={copied === e.file ? "check" : "book"} size={14} />{copied === e.file
+                  ? "Copied"
+                  : "Copy report"}
+              </button>
+              <button class="small" onclick={() => void save(e)} disabled={saving === e.file}>
+                {#if saving === e.file}<span class="spinner"></span>{:else}<Icon
+                    name="save"
+                    size={14}
+                  />{/if}Save report as a file
+              </button>
+            </span>
+          {/if}
+          {#if mailbox}
+            <details class="others">
+              <summary>More</summary>
+              <span class="acts">
+                <button class="small" onclick={() => void copy(e)}>
+                  <Icon name={copied === e.file ? "check" : "book"} size={14} />{copied === e.file
+                    ? "Copied"
+                    : "Copy report"}
+                </button>
+                <button class="small" onclick={() => void save(e)} disabled={saving === e.file}>
+                  {#if saving === e.file}<span class="spinner"></span>{:else}<Icon
+                      name="save"
+                      size={14}
+                    />{/if}Save report as a file
+                </button>
+              </span>
+            </details>
+          {/if}
         </div>
       {/if}
 
@@ -215,7 +244,7 @@
         <div class="inside">
           <p class="intro muted">
             The game keeps a log each time you play, and writes a report when it crashes. If
-            something goes wrong, copy or save one and send it to us. Their folder is in Settings,
+            something goes wrong, {mailbox ? "send us" : "copy or save"} one. Their folder is in Settings,
             Files.
           </p>
           <div class="row tools">
@@ -272,6 +301,19 @@
                     {#if developer}<span class="file mono dim">{e.file}</span>{/if}
                   </span>
                   <span class="acts">
+                    {#if mailbox}
+                      <button
+                        class="small"
+                        onclick={() => (sendingRow = sendingRow === e.file ? null : e.file)}
+                        aria-expanded={sendingRow === e.file}
+                        aria-label={`${sendingRow === e.file ? "Cancel" : "Send report"}: ${headline(e)}, ${when(e.time)}`}
+                      >
+                        <Icon
+                          name={sendingRow === e.file ? "x" : "upload"}
+                          size={14}
+                        />{sendingRow === e.file ? "Cancel" : "Send report"}
+                      </button>
+                    {/if}
                     <button
                       class="ghost small"
                       onclick={() => void copy(e)}
@@ -302,6 +344,9 @@
                       <Icon name="trash" size={14} />
                     </button>
                   </span>
+                  {#if mailbox && sendingRow === e.file}
+                    <div class="under"><SendReport {game} file={e.file} /></div>
+                  {/if}
                   {#if asking === e.file}
                     <div class="ask" role="alertdialog" aria-label={`Delete this ${noun(e)}?`}>
                       <p>Delete this {noun(e)}? It can't be undone.</p>
@@ -328,9 +373,7 @@
       </details>
 
       <span class="live" aria-live="polite">
-        {copied ? "Copied: paste it in your message." : ""}{savedTo
-          ? ` Saved as ${savedTo}: attach this file.`
-          : ""}
+        {copied ? "The report is copied." : ""}{savedTo ? ` Saved as ${savedTo}.` : ""}
       </span>
 
       <label class="option">
@@ -405,6 +448,10 @@
     color: var(--err);
   }
 
+  .latest .dismiss {
+    margin-left: auto;
+  }
+
   .latest .head strong {
     color: var(--text);
   }
@@ -466,19 +513,6 @@
     --control: var(--control-card);
     --control-hi: var(--control-card-hi);
     border-radius: var(--radius);
-  }
-
-  .link {
-    display: inline;
-    padding: 0;
-    min-height: 0;
-    border: 0;
-    background: none;
-    box-shadow: none;
-    color: var(--amber);
-    font: inherit;
-    text-decoration: underline;
-    cursor: pointer;
   }
 
   ul {
@@ -560,8 +594,17 @@
     background: color-mix(in srgb, var(--err) 8%, var(--panel-hi));
   }
 
-  li > .ask {
+  li > .ask,
+  li > .under {
     grid-column: 2 / -1;
+  }
+
+  .others > summary {
+    font-weight: 400;
+  }
+
+  .others .acts {
+    padding-top: 8px;
   }
 
   .ask p {
@@ -578,6 +621,16 @@
 
   .more {
     align-self: flex-start;
+  }
+
+  @media (max-width: 640px) {
+    li {
+      grid-template-columns: 22px minmax(0, 1fr);
+    }
+
+    li > .acts {
+      grid-column: 2;
+    }
   }
 
   .live {

@@ -56,7 +56,7 @@ export function headline(e: ReportEntry): string {
 }
 
 /** "Today at 20:08", "Yesterday at 18:00", "14 October at 10:00" (the player's own language). */
-export function when(seconds: number, now = Date.now(), locale?: string): string {
+export function when(seconds: number, now = Date.now(), locale = "en-US"): string {
   const d = new Date(seconds * 1000);
   // "5:01 p.m.", not "05:01 p.m.": the hour as the player writes it.
   const time = d.toLocaleTimeString(locale, { hour: "numeric", minute: "2-digit" });

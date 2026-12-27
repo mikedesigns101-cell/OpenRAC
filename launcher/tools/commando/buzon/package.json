@@ -1,0 +1,11 @@
+{
+  "name": "openrac-commando-buzon",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@vercel/blob": "^3.0.1"
+  }
+}

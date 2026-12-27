@@ -13,9 +13,9 @@ mod mod_tool;
 mod title_bar;
 
 use openrac_launcher_core::actions::{Platform, Scope};
+use openrac_launcher_core::commando_discs;
 use openrac_launcher_core::config::{self, Config};
 use openrac_launcher_core::detect::{self, Check, Detected, Tool};
-use openrac_launcher_core::commando_discs;
 use openrac_launcher_core::disc_choice::{self, DiscChoice};
 use openrac_launcher_core::discs::{self, FoundDisc};
 use openrac_launcher_core::editor_state;
@@ -29,6 +29,7 @@ use openrac_launcher_core::overrides::{self, PackView};
 use openrac_launcher_core::plugins::{self, Installed, PluginView};
 use openrac_launcher_core::profile;
 use openrac_launcher_core::remote;
+use openrac_launcher_core::report_send;
 use openrac_launcher_core::reports::{self, ReportEntry};
 use openrac_launcher_core::reset;
 use openrac_launcher_core::{deeplink, index, index_apply, resolver};
@@ -1184,6 +1185,96 @@ async fn report_save(app: AppHandle, state: State<'_, AppState>, game: String, f
     launcher_log::line(&format!("saved a report: {}", out.display()));
     let _ = app.opener().reveal_item_in_dir(&out);
     Ok(reports::tidy(&out.to_string_lossy(), reports::home().as_deref()))
+}
+
+// ---- Send report (core/src/report_send.rs): only when the player presses it ----
+
+/// Whether there is a mailbox to send reports to.
+#[tauri::command]
+fn report_mailbox() -> bool {
+    report_send::mailbox_url().is_some()
+}
+
+/// Where the codes of the reports already sent are kept: beside launcher.json.
+fn sent_reports() -> Result<PathBuf, String> {
+    Ok(launcher_log::path().ok_or("no launcher folder")?.with_file_name("sent-reports.json"))
+}
+
+/// The code a report was already sent as, if it was.
+#[tauri::command]
+async fn report_sent(state: State<'_, AppState>, game: String, file: String) -> Result<Option<String>, String> {
+    let data = game_data(&state, &game)?;
+    let store = sent_reports()?;
+    tauri::async_runtime::spawn_blocking(move || {
+        report_send::key(&data, &game, &file).map(|key| report_send::sent_code(&store, &key))
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+/// The exact text a report would send; with `send`, sends it and returns its code instead.
+async fn report_out(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    game: String,
+    file: String,
+    note: String,
+    send: bool,
+) -> Result<String, String> {
+    let data = game_data(&state, &game)?;
+    let version = app.package_info().version.to_string();
+    // The online name and its key say who this is too.
+    let more = {
+        let config = state.config.lock().unwrap();
+        vec![config.multiplayer_name.clone(), config.multiplayer_key.clone()]
+    };
+    tauri::async_runtime::spawn_blocking(move || {
+        let who = report_send::Who::this_pc(&more);
+        let log = launcher_log::path();
+        let ask = report_send::Ask {
+            data: &data,
+            game: &game,
+            file: &file,
+            note: &note,
+            launcher_version: &version,
+            launcher_log: log.as_deref(),
+            who: &who,
+        };
+        if !send {
+            return report_send::preview(&ask);
+        }
+        let url = report_send::mailbox_url().ok_or("there is nowhere to send reports yet")?;
+        let code = report_send::send_once(&sent_reports()?, &url, &ask);
+        match &code {
+            Ok(code) => launcher_log::line(&format!("sent a report of {game}: {file} as {code}")),
+            Err(e) => launcher_log::line(&format!("a report of {game} was not sent: {e}")),
+        }
+        code
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn report_preview(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    game: String,
+    file: String,
+    note: String,
+) -> Result<String, String> {
+    report_out(app, state, game, file, note, false).await
+}
+
+#[tauri::command]
+async fn report_send(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    game: String,
+    file: String,
+    note: String,
+) -> Result<String, String> {
+    report_out(app, state, game, file, note, true).await
 }
 
 #[tauri::command]
@@ -3625,6 +3716,10 @@ pub fn run() {
             latest_crash,
             report_text,
             report_save,
+            report_mailbox,
+            report_sent,
+            report_preview,
+            report_send,
             report_delete,
             reports_delete_all,
             differences,

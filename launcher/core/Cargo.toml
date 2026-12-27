@@ -5,6 +5,10 @@ version.workspace = true
 edition.workspace = true
 publish.workspace = true
 
+[features]
+# A test build of the launcher may point Send report at a mailbox of its own (report_send.rs).
+test-mailbox = []
+
 [dependencies]
 base64 = "0.23.1"
 chd = { version = "0.4.0", default-features = false, features = ["std"] }

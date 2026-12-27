@@ -631,7 +631,7 @@ export function rangeText(min?: number, max?: number): string {
 
 /** The crash notice, when gameplay mods were on at the start that crashed (CrashNotice.svelte). */
 export const crashModsLine = (ids: string[]) =>
-  `Gameplay mods were on (${ids.join(", ")}). If it crashes again, turn off Mods under Play, and tell us which mods you had.`;
+  `Gameplay mods were on (${ids.join(", ")}). If it crashes again, turn off Mods under Play.`;
 
 /** Models and textures (AssetsPanel.svelte). */
 export const ASSETS = {

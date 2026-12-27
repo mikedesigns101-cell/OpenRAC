@@ -939,7 +939,10 @@ mod tests {
                 std::fs::create_dir(dir.path().join(sub)).unwrap();
             }
             let mut launcher = Command::new(std::env::current_exe().unwrap())
-                .args(["--exact", "jobs::tests::windows::a_launcher_that_dies_takes_its_steps_with_it_and_not_the_game"])
+                .args([
+                    "--exact",
+                    "jobs::tests::windows::a_launcher_that_dies_takes_its_steps_with_it_and_not_the_game",
+                ])
                 .env(DIR, dir.path())
                 .stdout(Stdio::null())
                 .stderr(Stdio::null())

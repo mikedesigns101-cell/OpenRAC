@@ -11,6 +11,10 @@ name = "openrac_launcher_lib"
 # (main.rs). No staticlib: that is iOS's, and a desktop build linked one too.
 crate-type = ["cdylib", "rlib"]
 
+[features]
+# Screenshots and tests only: Send report to OPENRAC_MAILBOX_URL (never in a release).
+test-mailbox = ["openrac-launcher-core/test-mailbox"]
+
 [build-dependencies]
 serde_json.workspace = true
 tauri-build = { version = "2.7.4", features = [] }
