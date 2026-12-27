@@ -379,9 +379,15 @@ gaddr func_L00_00300618__game(int reload) {
 }
 
 /* SetDeathBits's marks for the moby's save id: its kill count and both collection bytes. */
+static int death_refused; /* a mod's replacement that keeps it alive: nothing is recorded */
+
 void func_002A6C58__hooked(gaddr moby, int flags, int arg) {
     (void)flags;
     (void)arg;
+    if (death_refused) {
+        return;
+    }
+    GREF(uint8_t, moby + 0x7Fu) += 1;
     const int16_t uid = GREF(int16_t, moby + 0xB2u);
 
     GREF(uint8_t, 0x0019B4A8u + (uint32_t)(uid >> 1) + 0x400u * MAP) += 1;
@@ -862,6 +868,24 @@ static void death(void) {
     GREF(uint8_t, nibble) = 0x31u;
     /* A copy's death: the game's own (its drop, its count), its marks on the save id put back. */
     deaths = 0;
+    /* One a mod refuses with health left (+0x34's 0x20: its pvars begin with where it is): its death
+     * is still to come. */
+    const gaddr pvars = GREF(gaddr, copy + 0x68u);
+    const gaddr first = GREF(gaddr, pvars);
+    const uint16_t mode = GREF(uint16_t, copy + 0x34u);
+
+    GREF(uint16_t, copy + 0x34u) = (uint16_t)(mode | 0x20u);
+    GREF(gaddr, pvars) = pvars + 4u;
+    const float health = GREF(float, pvars + 4u);
+
+    GREF(float, pvars + 4u) = 8.0f;
+    death_refused = 1;
+    func_002A6C58(copy, 0, 0);
+    death_refused = 0;
+    CHECK(deaths == 0);
+    GREF(float, pvars + 4u) = health;
+    GREF(gaddr, pvars) = first;
+    GREF(uint16_t, copy + 0x34u) = mode;
     func_002A6C58(copy, 0, 0);
     CHECK(deaths == 1);
     /* Its death again (a class that runs it twice): nothing more. */

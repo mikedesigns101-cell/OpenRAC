@@ -123,6 +123,7 @@
 #define MOBY_STATE 0x20u /* 0x80 and over: dead or free; 0xFE a free slot */
 #define MOBY_CLASS 0x24u
 #define MOBY_PVARS 0x68u
+#define MOBY_KILLS 0x7Fu /* SetDeathBits counts its calls here */
 #define MOBY_SOUND 0x6Cu   /* its sound and voice, 0xFF each for none */
 #define MOBY_SPAWNED 0xA0u /* the frame its slot may be taken again, then its cells (empty) */
 #define MOBY_OCLASS 0xAAu
@@ -1801,6 +1802,14 @@ int rac2_copy_arena_of(gaddr m, uint8_t* dormant, uint8_t* held, int16_t keys[2]
  * game's. */
 int rac2_copy_trace;
 
+/* Whether `moby` is of a class whose pvars begin with where its health is (+0x34's 0x20), and has
+ * some left. */
+static int has_health(gaddr moby) {
+    const gaddr pvars = (GREF(uint16_t, moby + MOBY_FLAGS) & 0x20u) ? GREF(gaddr, moby + MOBY_PVARS) : 0;
+    const gaddr health = pvars != 0 ? GREF(gaddr, pvars) : 0;
+    return health != 0 && GREF(float, health) > 0.0f;
+}
+
 void func_002A6C58(gaddr moby, int flags, int arg) {
     rac2_death_trace_death(moby, flags, arg);
     const int index = copy_index(moby);
@@ -1836,7 +1845,13 @@ void func_002A6C58(gaddr moby, int flags, int arg) {
         known ? GREF(uint8_t, checkpoint) : 0,
     };
     const int32_t word_before = GREF(int32_t, RAC2_g_playerProgress + 0x1Cu);
+    const uint8_t kills = GREF(uint8_t, moby + MOBY_KILLS);
     func_002A6C58__hooked(moby, flags, arg);
+    /* A mod's replacement kept it from dying (nothing recorded, its health still over 0): its death
+     * is still to come. */
+    if (GREF(uint8_t, moby + MOBY_KILLS) == kills && has_health(moby)) {
+        made.died[index] = 0;
+    }
     if (rac2_copy_trace) {
         fprintf(
             stderr,

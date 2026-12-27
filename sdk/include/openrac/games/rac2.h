@@ -578,6 +578,25 @@ typedef void (*openrac_rac2_Moby_ItemRewardTrigger_Update)(uint32_t moby);
 #define OPENRAC_RAC2_SIG_Moby_WalkByFrame "void(u32,u32)"
 typedef void (*openrac_rac2_Moby_WalkByFrame)(uint32_t moby, uint32_t target);
 
+/* Moby_Delete: A moby deleted (moby_mark_spawned in the decompilation: its state byte to 0xFE,
+ * or 0xFD in the pool, and the tick its slot is free): every deletion of the game's comes here,
+ * a class's own update's and a script's, and the port's own. It may run in the middle of that
+ * moby's update, which goes on after it. A replacement that does not call the original leaves
+ * the moby alive and in play. */
+#define OPENRAC_RAC2_HOOK_Moby_Delete "Moby_Delete"
+#define OPENRAC_RAC2_SIG_Moby_Delete "void(u32)"
+typedef void (*openrac_rac2_Moby_Delete)(uint32_t moby);
+
+/* Moby_Wander: The walk around a spot of the classes that patrol one
+ * (moby_wander_around_home_point: Barlow's saurian 2234, Joba's Saur-Beast 3335 and others),
+ * each tick of it: moby turns to the heading of state (its spot, heading and timers, 0x30 bytes
+ * in its pvars) and steps along it by that state's speed. Its height is then the floor's below
+ * it, 0 where there is none, whatever its height was. A replacement can call the original and
+ * put moby back. */
+#define OPENRAC_RAC2_HOOK_Moby_Wander "Moby_Wander"
+#define OPENRAC_RAC2_SIG_Moby_Wander "void(u32,u32,f32,f32)"
+typedef void (*openrac_rac2_Moby_Wander)(uint32_t moby, uint32_t state, float speed, float slope);
+
 /* ---- end of the generated hook points ---- */
 
 #ifdef __cplusplus

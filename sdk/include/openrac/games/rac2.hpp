@@ -579,6 +579,22 @@ struct Moby_WalkByFrame {
     using fn = void (*)(uint32_t, uint32_t);
 };
 
+// A moby deleted (moby_mark_spawned in the decompilation: its state byte to 0xFE, or 0xFD in the pool, and the tick its slot is free): every deletion of the game's comes here, a class's own update's and a script's, and the port's own. It may run in the middle of that moby's update, which goes on after it. A replacement that does not call the original leaves the moby alive and in play.
+struct Moby_Delete {
+    static constexpr const char* id = "rac2.moby.delete";
+    static constexpr const char* name = "Moby_Delete";
+    static constexpr const char* signature = "void(u32)";
+    using fn = void (*)(uint32_t);
+};
+
+// The walk around a spot of the classes that patrol one (moby_wander_around_home_point: Barlow's saurian 2234, Joba's Saur-Beast 3335 and others), each tick of it: moby turns to the heading of state (its spot, heading and timers, 0x30 bytes in its pvars) and steps along it by that state's speed. Its height is then the floor's below it, 0 where there is none, whatever its height was. A replacement can call the original and put moby back.
+struct Moby_Wander {
+    static constexpr const char* id = "rac2.moby.wander";
+    static constexpr const char* name = "Moby_Wander";
+    static constexpr const char* signature = "void(u32,u32,f32,f32)";
+    using fn = void (*)(uint32_t, uint32_t, float, float);
+};
+
 namespace hooks {
     namespace arena {
         using prize = rac2::Arena_Prize;
@@ -648,6 +664,7 @@ namespace hooks {
         namespace charge_boots_rider {
             using update = rac2::Moby_ChargeBootsRider_Update;
         }  // namespace charge_boots_rider
+        using delete_ = rac2::Moby_Delete;
         namespace dynamo_pickup {
             using update = rac2::Moby_DynamoPickup_Update;
         }  // namespace dynamo_pickup
@@ -710,6 +727,7 @@ namespace hooks {
             using update = rac2::Moby_TractorBeamSeller_Update;
         }  // namespace tractor_beam_seller
         using walk_by_frame = rac2::Moby_WalkByFrame;
+        using wander = rac2::Moby_Wander;
     }  // namespace moby
     namespace planet {
         using unlock = rac2::Planet_Unlock;

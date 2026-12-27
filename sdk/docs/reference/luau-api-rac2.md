@@ -630,3 +630,19 @@ rac2.moby.walk_by_frame (Moby_WalkByFrame) void(u32,u32): The walk of a big enem
 ```lua
 type Moby_WalkByFrameFn = (moby: number, target: number) -> ()
 ```
+
+### `Moby_DeleteFn`
+
+rac2.moby.delete (Moby_Delete) void(u32): A moby deleted (moby_mark_spawned in the decompilation: its state byte to 0xFE, or 0xFD in the pool, and the tick its slot is free): every deletion of the game's comes here, a class's own update's and a script's, and the port's own. It may run in the middle of that moby's update, which goes on after it. A replacement that does not call the original leaves the moby alive and in play.
+
+```lua
+type Moby_DeleteFn = (moby: number) -> ()
+```
+
+### `Moby_WanderFn`
+
+rac2.moby.wander (Moby_Wander) void(u32,u32,f32,f32): The walk around a spot of the classes that patrol one (moby_wander_around_home_point: Barlow's saurian 2234, Joba's Saur-Beast 3335 and others), each tick of it: moby turns to the heading of state (its spot, heading and timers, 0x30 bytes in its pvars) and steps along it by that state's speed. Its height is then the floor's below it, 0 where there is none, whatever its height was. A replacement can call the original and put moby back.
+
+```lua
+type Moby_WanderFn = (moby: number, state: number, speed: number, slope: number) -> ()
+```
