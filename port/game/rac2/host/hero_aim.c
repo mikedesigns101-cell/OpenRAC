@@ -349,17 +349,19 @@ int rac2_collision_line(const float from[3], const float to[3], int level, int m
             break;
         }
         const gaddr hit = GREF(gaddr, COLL_RESULT + COLL_HIT_MOBY);
-        if ((hit == 0 && level) || (hit != 0 && mobys)) {
+        /* A mod's solid (bench.c) is ground it added: the level's. */
+        const int ground = hit == 0 || rac2_added_ground(hit);
+        if ((ground && level) || (!ground && mobys)) {
             for (unsigned c = 0; c < 3; ++c) {
                 point[c] = GREF(float, COLL_RESULT + COLL_HIT_POINT + 4u * c);
                 normal[c] = GREF(float, COLL_RESULT + COLL_HIT_NORMAL + 4u * c);
             }
-            *surface = hit == 0 ? func_00278E78() : -1;
-            *moby = hit;
+            *surface = ground ? func_00278E78() : -1;
+            *moby = ground ? 0 : hit;
             found = 1;
             break;
         }
-        if (hit == 0) {
+        if (ground) {
             break; /* the level, not asked for: nothing past it is seen */
         }
         skip = hit;

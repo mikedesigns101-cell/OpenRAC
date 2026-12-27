@@ -17,8 +17,11 @@
  * blob of the port's own, with no primitives, in memory of the port's (openrac_guest_static). The mod
  * gives the faces in the world's axes around an origin; each vertex within SOLID_REACH units of it
  * on every axis (the s16's range). Its bounding sphere (+0x00, 1/1024 units) holds every vertex, so
- * the cells and the distance tests find it. A level load frees it with the table; the mods' layer
- * makes it again (rac2_solid_alive).
+ * the cells and the distance tests find it; the game computes it (func_002A0F48) from the bound it
+ * keeps at +0x80 while +0x61 names the seq in play, else from the hero's class (5.8 units), so the
+ * solid's own is kept there. To a mod's queries (collision_triangles, collision_line) its faces are
+ * the level's, not a moby's (rac2_added_ground). A level load frees it with the table; the mods'
+ * layer makes it again (rac2_solid_alive).
  *
  * Mobys made anywhere (1.131, moby_create): a copy of a placed moby of the class (enemy_copies.c's,
  * which moves its pointers, pvars and parts), at the template's own place, then moved where the mod
@@ -72,6 +75,9 @@
 #define MOBY_OCLASS 0xAAu
 #define MOBY_ROWS 0xC0u
 #define MOBY_ROT 0xF0u
+/* The bound the sphere comes from (x, y, z, radius: 1/1024 of the moby's rows) and the seq it is of. */
+#define MOBY_BOUND 0x80u
+#define MOBY_BOUND_SEQ 0x61u
 
 #define FLAG_HIDDEN_BY_MOD 0x1u
 #define FLAG_KEEP_MATRIX 0x4u
@@ -309,10 +315,13 @@ int rac2_solid_set(
     }
     for (unsigned k = 0; k < 3; ++k) {
         GREF(float, m + MOBY_POS + 4u * k) = origin[k];
-        GREF(float, m + MOBY_SPHERE + 4u * k) = origin[k] * 1024.0f;
+        GREF(float, m + MOBY_BOUND + 4u * k) = 0.0f;
     }
     GREF(float, m + MOBY_POS + 12u) = 1.0f;
-    GREF(float, m + MOBY_SPHERE + 12u) = (radius + 0.5f) * 1024.0f;
+    /* func_002A0F48 writes the sphere from this bound, here and whenever the game asks again. */
+    GREF(float, m + MOBY_BOUND + 12u) = (radius + 0.5f) * 1024.0f;
+    GREF(uint8_t, m + MOBY_TARGET_SEQ) = GREF(uint8_t, m + MOBY_SEQ);
+    GREF(uint8_t, m + MOBY_BOUND_SEQ) = GREF(uint8_t, m + MOBY_SEQ);
     GREF(gaddr, m + MOBY_COLLISION) = blob;
     func_002A0F48(m);
     return id;

@@ -39,6 +39,14 @@ static inline int rac2_memory_at(gaddr a, uint32_t bytes) {
                && bytes <= GUEST_PORT_SIZE - (a - GUEST_PORT));
 }
 
+/* Whether moby `m` is a solid's carrier (bench.c): the one moby whose collision blob is in the
+ * port's own memory. Its faces are ground a mod added: the level's to a mod's queries. */
+static inline int rac2_added_ground(gaddr m) {
+    const gaddr blob = GREF(gaddr, m + 0x98u);
+
+    return blob >= GUEST_PORT && blob - GUEST_PORT < GUEST_PORT_SIZE;
+}
+
 /* Whether `m` is a slot of the moby table (g_mobyTableBase to g_mobyTableEnd, 0x100 bytes each). */
 static inline int rac2_moby_slot(gaddr m) {
     const gaddr base = GREF(gaddr, OPENRAC_DATA(RAC2_g_mobyTableBase));
