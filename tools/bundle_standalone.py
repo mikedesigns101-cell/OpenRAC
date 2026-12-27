@@ -21,15 +21,22 @@ OUT (launcher/src-tauri/resources/openrac for an installer) gets:
                              the folder tools/build_port.py built into), with
                              the libraries beside it; on macOS each game is its
                              application bundle, apps/openrac-<id>/<title>.app.
-                             A Linux program goes without its debug info
+                             A Linux or macOS program goes without its debug info
                              (its symbols stay, for a crash report's backtrace):
-                             three quarters of its size, which every installer
-                             would compress and every player download.
+                             three quarters of its size on Linux, a fifth on
+                             macOS, which every installer would compress and
+                             every player download.
                              A Windows program goes with Microsoft's C++
                              runtime beside it, which a new Windows lacks
   python/                   a Python to run the tools (--python: an unpacked
                              python-build-standalone "install_only" archive),
                              without what they never use (copy_python)
+  port/asm-part/<game>/      for a game whose code is still partly in assembly
+  tools/asm_part.py          (Up Your Arsenal), what builds that part from the
+  port/tools/hostgen/        player's disc on their computer (--asm-part-kit: a
+  tools/part-zig/            kit, tools/asm_part.py kit; --part-zig: an unpacked
+                             Zig, whose program compiles and links it), and the
+                             step that runs it, "Build the game from your disc"
 
 OpenRAC: Commando (the fork's launcher) carries one game and one mod:
 
@@ -58,6 +65,7 @@ bundled_root) and uses it when there is no checkout. Without --game-build or
 side against it (OPENRAC_ROOT=OUT); an installer needs both.
 """
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -65,7 +73,8 @@ import shutil
 import sys
 from pathlib import Path
 
-from openrac_common import files, paths, proc
+import asm_part
+from openrac_common import files, games, paths, proc
 
 ROOT = paths.repo_root()
 
@@ -104,9 +113,9 @@ KEEP += ("audio-recipe",)
 # game's, shared by its versions: each version's levels are <data>/port/<version>, which is also where
 # the program looks without --levels.
 LEVELS_ROOT = "{data}/port"
-# The programs carried when the build has them; the first is required.
-GAMES = ("openrac-rac1-pal", "openrac-rac1-ntsc", "openrac-rac1-pal1", "openrac-rac1-jp",
-         "openrac-rac2-ntsc", "openrac-rac2-pal", "openrac-rac2-ntsc2")
+# The programs carried when the build has them, every version a launcher carries on some system
+# (game.json "ship", openrac_common.games.shipped); the first is required.
+GAMES = tuple(f"openrac-{game}" for game in games.shipped())
 # The tools carried beside them when the build has them: the enhanced lighting's probe baker
 # (tools/build_port.py --probe-baker), Embree built into it, including its interior inference stage.
 TOOLS = ("openrac-enhanced-baker",)
@@ -118,6 +127,15 @@ STATES = tuple(f"{game}-states" for game in GAMES)
 # or Visual Studio installs them, and a player needs neither when they are beside the program.
 # (msvcp140_1.dll: Going Commando's program, built with MSVC 14.44, imports it too.)
 WINDOWS_RUNTIME = ("msvcp140.dll", "msvcp140_1.dll", "msvcp140_2.dll", "vcruntime140.dll", "vcruntime140_1.dll")
+# Where the copy keeps Zig, which builds a game's part from the player's disc (tools/asm_part.py
+# ZIG_FOLDER), and what of its lib/ it keeps besides the program (asm_part.ZIG_MACOS_LIB): on macOS
+# its own Mach-O linker reads them.
+PART_ZIG = "tools/part-zig"
+PART_ZIG_LIB = {"macos": ("lib/std/std.zig", "lib/libc/darwin")}
+# Zig's licenses (its own; LLVM's, for its Clang and lld) and, by system, those of the system headers
+# the kit carries from it: mingw-w64's, glibc's.
+PART_ZIG_LICENSES = {"LICENSE": "LICENSE", "lib/libcxx/LICENSE.TXT": "LLVM-LICENSE.TXT",
+                     "lib/libc/mingw/COPYING": "MINGW-W64-COPYING", "lib/libc/glibc/LICENSES": "GLIBC-LICENSES"}
 # Authored settings travel with the exporter, rather than depending on a source checkout.
 PROBE_PROFILES = "port/enhanced/lighting/profiles"
 WATER_PROFILES = "port/enhanced/water/profiles"
@@ -127,9 +145,10 @@ WATER_PROFILES = "port/enhanced/water/profiles"
 # without it the mod loads "0 Commando files" and no planet gets its Commandos.
 # assets/armas: the evolved forms' own meshes made by us (the Miniturret Assault's dome and the like);
 # without it those effects have no props. assets/bench: the Bench requests approved into the game.
+# assets/accesorios: the accessories' own props (approved into the game, 13-12).
 # Every assets/<x> of the package must be listed here or in MOD_SKIP: copy_mod refuses an unknown one.
 MOD_KEEP = ("openrac-mod.json", "README.md", "LICENSE", "LICENSE-OFL-Inter.txt", "LICENSE-OFL-Orbitron.txt",
-            "lib", "efectos", "forja", "assets/misiones", "assets/commandos", "assets/armas", "assets/bench")
+            "lib", "efectos", "forja", "assets/misiones", "assets/commandos", "assets/armas", "assets/bench", "assets/accesorios")
 MOD_SKIP = ()
 # Where the launcher's page keeps the mod's id and version (--mod checks the package against it).
 COMMANDO_TS = "launcher/src/lib/commando.ts"
@@ -160,12 +179,119 @@ def moved(value, key: str):
     return value
 
 
+def part_tag(out: Path, game: str) -> str | None:
+    """What GAME's part in the copy OUT is built from (its kit, hostgen's translation and
+    tools/asm_part.py), as a short digest; None when the copy carries no kit for it. Two copies of
+    one launcher version (dev builds) can carry different games, and a part fits only its own."""
+    kit = out / "port/asm-part" / game
+    if not (kit / "kit.json").is_file():
+        return None
+    members = sorted(p for p in kit.rglob("*") if p.is_file())
+    members += sorted((out / "port/tools/hostgen").glob("*.py")) + [out / "tools/asm_part.py"]
+    h = hashlib.sha256()
+    for path in members:
+        h.update(path.relative_to(out).as_posix().encode() + b"\0")
+        h.update(hashlib.sha256(path.read_bytes()).digest())
+    return h.hexdigest()[:16]
+
+
+def with_part(actions: list[dict], key: str, game: str, tag: str, system: str) -> list[dict]:
+    """ACTIONS of version KEY for a copy that carries GAME built without the disc and the kit that
+    builds the rest from the player's disc on SYSTEM: its step that does (port-part, the same for
+    every such game), into a folder named by what it is built from (part_tag), since a new launcher
+    carries another game it may not fit. Both Play actions wait for the same part and name it to the game."""
+    title = json.loads((ROOT / "port/game" / game / "hostgen.json").read_text(encoding="utf-8"))["title"]
+    folder = f"{{data}}/asm-part/{tag}"
+    made = f"{folder}/{asm_part.part_name(game, system)}"
+    part = {
+        "id": "port-part",
+        "label": "Build the game from your disc",
+        "description": (f"Translates the part of {title}'s code that is still in assembly from your disc and "
+                        "compiles it on this computer, into the launcher's data folder. Some minutes and a few "
+                        "GB of memory, once for each launcher update that changes the game; nothing is downloaded."),
+        "kind": "build",
+        "area": "port",
+        "state": "unverified",
+        "program": "{python}",
+        "args": ["tools/asm_part.py", "build", game, "--disc", "{disc}", "--out", folder],
+        "makes": made,
+        "cwd": ".",
+        "platforms": [system],
+        "requires": ["disc", "python"],
+        "docs": f"port/game/{game}/README.md",
+    }
+    out = []
+    for action in actions:
+        if action["id"] in ("play", "play-edited") and system in action.get("platforms", []):
+            if action["id"] == "play":
+                out.append(part)
+            action = dict(action)
+            action["args"] = action["args"] + ["--asm-part", made]
+            action["needs"] = action.get("needs", []) + [
+                {"path": made, "from": "the game built from your disc (Build the game from your disc)"}]
+        out.append(action)
+    return out
+
+
 def point_at(args: list[str], levels: str) -> list[str]:
     """ARGS with --levels naming LEVELS."""
     if "--levels" not in args:
         return list(args)
     at = args.index("--levels")
     return args[:at + 1] + [levels] + args[at + 2:]
+
+
+# OpenRAC: Commando needs the player's Up Your Arsenal and Deadlocked discs too (18-12): their
+# data is read into these folders of the data folder, and the model builder takes them with
+# --datos-rac3 and --datos-dl (the beta installer's layout: data/port/rac3/ntsc, data/port/dl/ntsc).
+RAC3_DATA = "{data}/port/rac3/ntsc"
+DL_DATA = "{data}/port/dl/ntsc"
+# What the extractor writes last for Up Your Arsenal's level 1 (the format of its levels), and what
+# Deadlocked's reader writes last.
+RAC3_STAMP = "levels-21.json"
+DL_STAMP = f"{DL_DATA}/armaduras.json"
+
+
+def armour_destinations(builder: Path) -> list[str]:
+    """The folders the builder's armour recipes (recetas/armadura_*_piezas.json) build the pieces
+    into, relative to the mod: Play does not start without them."""
+    found = []
+    for recipe in sorted((builder / "recetas").glob("armadura_*_piezas.json")):
+        found.append(json.loads(recipe.read_text(encoding="utf-8"))["destino"])
+    if not found:
+        sys.exit(f"{builder}/recetas has no armadura_*_piezas.json: the mod's armour pieces would not be checked")
+    return found
+
+
+# Deadlocked's image, which two steps read: its armours (mod-dl) and, from the model builder, the DreadZone
+# pieces of the weapon forms. Both wait for it with the same words.
+DL_IMAGE_NEED = {"path": "{disc_dl}", "from": "your Deadlocked disc image"}
+
+
+def mod_disc_actions() -> list[dict]:
+    """OpenRAC: Commando's steps that read Up Your Arsenal's and Deadlocked's discs (the player's own
+    images, which the launcher asks for: core/src/commando_discs.rs) into the data folder, before the
+    model builder, as the beta installer does (beta/installer/instalar.py step_rac3 and step_dl)."""
+    common = {"kind": "build", "area": "port", "state": "unverified", "program": "{python}", "cwd": ".",
+              "requires": ["python"], "platforms": ["linux", "macos", "windows"]}
+    return [
+        {**common, "id": "mod-rac3", "label": "Read the Up Your Arsenal disc",
+         "description": "Reads the armours of your Up Your Arsenal disc (level 1) for the mod's armour pieces. "
+                        "A few minutes, once. The disc is required.",
+         "args": ["-X", "utf8", "-B", "extractor/extract.py", "port", "{disc_rac3}", RAC3_DATA,
+                  "--level", "1", "--anywhere", "--replace"],
+         "output": RAC3_DATA,
+         "makes": f"{RAC3_DATA}/{RAC3_STAMP}",
+         "needs": [{"path": "{disc_rac3}", "from": "your Up Your Arsenal disc image"}]},
+        {**common, "id": "mod-dl", "label": "Read the Deadlocked disc",
+         "description": "Reads the armours of your Deadlocked disc for the mod's armour pieces. "
+                        "A few minutes, once. The disc is required.",
+         "args": ["-X", "utf8", "-B", "builder/extraer_dl.py", "{root}/extractor", "{disc_dl}", DL_DATA],
+         "output": DL_DATA,
+         "makes": DL_STAMP,
+         "needs": [DL_IMAGE_NEED,
+                   {"path": "builder/extraer_dl.py", "from": "the model builder, which this launcher carries"}]},
+    ]
 
 
 def mod_models_action(key: str, mod_id: str, levels_stamp: str) -> dict:
@@ -178,33 +304,60 @@ def mod_models_action(key: str, mod_id: str, levels_stamp: str) -> dict:
     return {
         "id": "mod-models",
         "label": "Build the mod's models",
-        "description": "Builds Commando Protocol's new weapon and enemy models from the game's own models on "
-                       "your disc, with the mod's recipes. A minute or two, once; a model that cannot be built "
-                       "falls back to the game's.",
+        "description": "Builds Commando Protocol's new weapon, armour and enemy models from the game's own "
+                       "models on your disc, with the mod's recipes. Around 12 minutes the first time; after an update only "
+                       "what changed is built again (under a minute when nothing did). A model that cannot be built falls "
+                       "back to the game's.",
         "kind": "build",
         "area": "port",
         "state": "unverified",
         "program": "{python}",
         "args": ["-X", "utf8", "-B", "builder/construir.py", "--datos", levels, "--extractor", "{root}/extractor",
-                 "--mod", mod, "--registro", "{data}/builder_log"],
+                 "--mod", mod, "--registro", "{data}/builder_log",
+                 "--datos-rac3", RAC3_DATA, "--datos-dl", DL_DATA, "--iso-dl", "{disc_dl}"],
         "cwd": ".",
         "requires": ["python"],
         "makes": f"{mod}/modelos_construidos.json",
         # The levels' own stamp, as Get the levels ready names it (a later game's export has a format
-        # of its own: levels-21.json for Going Commando, not LEVELS_STAMP).
+        # of its own: levels-<format>.json for Going Commando, not LEVELS_STAMP).
         "needs": [{"path": levels_stamp, "from": "the levels (Get the levels ready)"},
+                  {"path": f"{RAC3_DATA}/{RAC3_STAMP}", "from": "your Up Your Arsenal disc (Read the Up Your Arsenal disc)"},
+                  {"path": DL_STAMP, "from": "your Deadlocked disc (Read the Deadlocked disc)"},
+                  DL_IMAGE_NEED,
                   {"path": f"{mod}/openrac-mod.json", "from": "the mod, which the launcher installs"}],
         "output": "{data}/builder_log",
         "platforms": ["linux", "macos", "windows"],
     }
 
 
+def game_format(extractor: Path, game: str) -> int:
+    """The format of GAME's exported levels in EXTRACTOR (its port.py: GAME_FORMATS, else FORMAT): the
+    number in the levels-<format>.json that extract.py port writes last."""
+    text = (extractor / "port.py").read_text(encoding="utf-8")
+    own = re.search(r'GAME_FORMATS = \{[^}]*"' + game + r'": (\d+)', text)
+    return int((own or re.search(r"^FORMAT = (\d+)$", text, re.MULTILINE)).group(1))
+
+
+def restamp(actions: dict, extractor: Path) -> dict:
+    """ACTIONS with the stamps the carried EXTRACTOR writes: a copy that carries the extractor of a game
+    build (not this checkout's) writes levels-<its format>.json, and the actions wait for that name."""
+    text = json.dumps(actions)
+    text = re.sub(r"port/rac3/ntsc/levels-\d+\.json",
+                  f"port/rac3/ntsc/levels-{game_format(extractor, 'rac3')}.json", text)
+    text = re.sub(r"port/ntsc/levels-\d+\.json", f"port/ntsc/levels-{game_format(extractor, 'rac2')}.json", text)
+    return json.loads(text)
+
+
 def player_actions(android: bool = False, android_games: set[str] | None = None,
-                   only: list[str] | None = None, mod_models: str | None = None) -> dict:
+                   only: list[str] | None = None, mod_models: str | None = None,
+                   parts: dict[str, str] | None = None, pieces: list[str] | None = None) -> dict:
     """launcher/actions.json cut down to what works from a carried copy. ANDROID_GAMES: the
     games an APK carries (rac1-pal, ...); a Play for any other is not Android's there. ONLY: the
     versions kept (all when None). MOD_MODELS: a mod's id, whose model builder's step
-    (mod_models_action) each kept version gets after its levels."""
+    (mod_models_action) each kept version gets after its levels, after the steps that read the player's
+    Up Your Arsenal and Deadlocked discs (mod_disc_actions); PIECES: the armour folders (armour_destinations)
+    Play needs in the mod, with those discs' data. PARTS: by port game, what the
+    part the copy builds from the player's disc is built from (part_tag)."""
     source = json.loads((ROOT / "launcher/actions.json").read_text())
     out = {key: value for key, value in source.items() if key not in ("repository", "versions")}
     out["repository"] = []
@@ -273,10 +426,22 @@ def player_actions(android: bool = False, android_games: set[str] | None = None,
                     # The game is started in the data folder: what it writes beside itself (a
                     # screenshot) has a place there, and the copy has no folder for each version.
                     action["cwd"] = "{data}"
+                    if mod_models and action["id"] == "play":
+                        # No Play without the discs' data and the armour pieces built from it.
+                        action["needs"] = action["needs"] + [
+                            {"path": f"{RAC3_DATA}/{RAC3_STAMP}", "from": "your Up Your Arsenal disc (read)"},
+                            {"path": DL_STAMP, "from": "your Deadlocked disc (read)"},
+                        ] + [{"path": f"{{data}}/plugins/{mod_models}/{piece}",
+                              "from": f"the mod's armour pieces ({piece}: Build the mod's models)"}
+                             for piece in pieces or []]
                 action.pop("todo", None)
             kept.append(action)
             if mod_models and action["id"] == "port-levels":
+                kept.extend(mod_disc_actions())
                 kept.append(mod_models_action(key, mod_models, action["artifact"]))
+        game = key.replace("/", "-")
+        if parts and game in parts:
+            kept = with_part(kept, key, game, parts[game], "android" if android else asm_part.host_system())
         out["versions"][key] = kept
     return out
 
@@ -332,17 +497,23 @@ def extractor_file(rel: Path) -> bool:
     return not rel.name.startswith("test_") and rel.suffix in (".py", ".tsv")
 
 
+# The first bytes of the programs strip_debug takes: ELF (Linux), 64-bit and universal Mach-O (macOS).
+STRIP_MAGICS = (b"\x7fELF", b"\xcf\xfa\xed\xfe", b"\xca\xfe\xba\xbe")
+
+
 def strip_debug(path: Path) -> bool:
-    """Drops the debug info of an ELF program (Linux), keeping its symbols; whether it did. A
-    program of another system, or no strip tool on the PATH, leaves the file as it is."""
+    """Drops the debug info of a Linux or macOS program, keeping its symbols; whether it did. On
+    macOS that is the debug map (the build's object file names), about a fifth of a game. A
+    Windows program, or no strip tool on the PATH, leaves the file as it is."""
     with path.open("rb") as f:
-        if f.read(4) != b"\x7fELF":
+        if f.read(4) not in STRIP_MAGICS:
             return False
     tool = shutil.which("llvm-strip") or shutil.which("strip")
     if tool is None:
         print(f"no strip tool: {path.name} keeps its debug info", file=sys.stderr)
         return False
-    proc.run([tool, "--strip-debug", path])
+    # -S: the debug info alone, in GNU, LLVM and Apple strip alike.
+    proc.run([tool, "-S", path])
     return True
 
 
@@ -356,6 +527,8 @@ def copy_games(build: Path, dest: Path, extra: tuple[str, ...] = (), games: tupl
         apps = build / "apps" / game
         if any(apps.glob("*.app")):
             shutil.copytree(apps, dest / "apps" / game, symlinks=True, dirs_exist_ok=True)
+            for program in (dest / "apps" / game).glob("*.app/Contents/MacOS/*"):
+                strip_debug(program)
             carried.append(f"apps/{game}")
             continue
         # The program itself, not another one its name begins (openrac-rac2-ntsc2 for rac2-ntsc).
@@ -378,6 +551,29 @@ def copy_windows_runtime(system: Path, dest: Path) -> list[str]:
             sys.exit(f"{system} has no {name}: the Windows games cannot start without it on a new Windows")
         shutil.copy2(system / name, dest / name)
     return list(WINDOWS_RUNTIME)
+
+
+def copy_part_zig(zig: Path, out: Path, system: str) -> list[str]:
+    """Zig's program from the unpacked ZIG (and on macOS what of its lib/ linking reads) into the
+    copy OUT, where tools/asm_part.py finds it, with the licenses that go with it."""
+    program = zig / ("zig.exe" if system == "windows" else "zig")
+    if not program.is_file():
+        sys.exit(f"{zig} is not an unpacked Zig (no {program.name})")
+    dest = out / PART_ZIG
+    dest.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(program, dest / program.name)
+    for rel in PART_ZIG_LIB.get(system, ()):
+        if (zig / rel).is_dir():
+            shutil.copytree(zig / rel, dest / rel)
+        else:
+            (dest / rel).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(zig / rel, dest / rel)
+    notices = out / "port/build/release/licenses/zig"
+    notices.mkdir(parents=True, exist_ok=True)
+    for rel, name in PART_ZIG_LICENSES.items():
+        if (zig / rel).is_file():
+            shutil.copy2(zig / rel, notices / name)
+    return ["Zig"]
 
 
 # What no copy of Python needs: compiled caches, tests, IDLE, Tk and pip's installer.
@@ -416,13 +612,22 @@ def main() -> int:
     parser.add_argument("--android", action="store_true", help="the Android launcher's copy (tools/build_android.py)")
     parser.add_argument("--android-games", metavar="ID,...",
                         help="with --android: the games the APK carries (rac1-pal,rac1-ntsc); Play is Android's for those only")
+    parser.add_argument("--asm-part-kit", type=Path, action="append", default=[], metavar="KIT",
+                        help="a game's kit (tools/asm_part.py kit): the copy builds its part from the player's disc")
+    parser.add_argument("--part-zig", type=Path, metavar="ZIG",
+                        help="an unpacked Zig for this system, which builds the part (an APK carries its own)")
     parser.add_argument("--only", action="append", metavar="GAME/VERSION",
                         help="carry this version alone (repeatable): OpenRAC: Commando's rac2/ntsc")
     parser.add_argument("--mod", type=Path, help="a built mod package to carry in mods/<id>/ (OpenRAC: Commando)")
     parser.add_argument("--builder", type=Path, help="with --mod: the mod's model builder (tools/beta/constructor)")
+    parser.add_argument("--extractor", type=Path,
+                        help="carry this extractor folder instead of this checkout's (the one of the game build "
+                             "that goes with --mod); the actions then wait for the stamps it writes")
     args = parser.parse_args()
     if args.android and args.game_build:
         sys.exit("--android carries no game build: the games are the APK's libraries")
+    if args.asm_part_kit and not args.android and not args.part_zig:
+        sys.exit("--asm-part-kit needs --part-zig: the copy builds the part with it")
     if args.builder and not args.mod:
         sys.exit("--builder builds a mod's models: name the mod with --mod")
     only = args.only
@@ -448,13 +653,24 @@ def main() -> int:
     # The helpers they import, found from the copy's own tools/ (they find the copy's root by
     # the STANDALONE note written below).
     files.copy_tree(ROOT / "tools/openrac_common", out / "tools/openrac_common", lambda rel: rel.suffix == ".py")
-    files.copy_tree(ROOT / "extractor", out / "extractor", extractor_file)
+    files.copy_tree(args.extractor or ROOT / "extractor", out / "extractor", extractor_file)
     # Interface texture runs (docs/port/TEXTURE_PACKS.md): the tool that makes one and the routes it
     # plays (the player makes their own run; the copy carries none).
     files.copy_tree(ROOT / "port/tools/interface_runs", out / "port/tools/interface_runs",
                     lambda rel: rel.suffix == ".py" and not rel.name.startswith("test_"))
     files.copy_tree(ROOT / "port/tools/regress", out / "port/tools/regress",
                     lambda rel: rel.name in {"card.py", "routes.py", "runner.py", "routes.json", "routes_rac2.json"})
+    parts = {}
+    if args.asm_part_kit:
+        # The part of a game built from the player's disc (tools/asm_part.py): hostgen's translation
+        # from assembly, which needs no Clang, and each game's kit.
+        shutil.copy2(ROOT / "tools/asm_part.py", out / "tools/asm_part.py")
+        files.copy_tree(ROOT / "port/tools/hostgen", out / "port/tools/hostgen",
+                        lambda rel: rel.suffix == ".py" and len(rel.parts) == 1 and not rel.name.startswith("test_"))
+        for kit in args.asm_part_kit:
+            game = json.loads((kit / "kit.json").read_text())["game"]
+            shutil.copytree(kit, out / "port/asm-part" / game)
+            parts[game] = part_tag(out, game)
     # Players have no decompilation headers. Carry the same validated typed fields the
     # checkout uses, or edits such as Novalis's moveSpeed would be ignored when packed.
     # OpenRAC: Commando (--only) has no level editing (its launcher hides it), so a checkout without
@@ -466,11 +682,16 @@ def main() -> int:
         if only is None:
             raise
         print(f"no pvar_layouts.json ({e}): packing edits of mobys' fields is not carried", file=sys.stderr)
+    # With --only, the profiles of the carried versions alone (<game>/, <game>-<version>/): another game's, and its
+    # painted emission masks, would be of no use in this copy.
+    carried_profiles = None if only is None else {n for key in only for n in (key.split("/")[0], key.replace("/", "-"))}
     files.copy_tree(ROOT / PROBE_PROFILES, out / PROBE_PROFILES,
-                    lambda rel: rel.suffix == ".json"
-                    or (rel.suffix == ".png" and rel.parent.name == "emission-masks"))
+                    lambda rel: (carried_profiles is None or len(rel.parts) == 1 or rel.parts[0] in carried_profiles)
+                    and (rel.suffix == ".json"
+                         or (rel.suffix == ".png" and rel.parent.name == "emission-masks")))
     files.copy_tree(ROOT / WATER_PROFILES, out / WATER_PROFILES,
-                    lambda rel: rel.name in {"water-boundaries.json", "ocean-profile.json"})
+                    lambda rel: (carried_profiles is None or len(rel.parts) == 1 or rel.parts[0] in carried_profiles)
+                    and rel.name in {"water-boundaries.json", "ocean-profile.json"})
     # Every game.json, also with --only: the extractor reads other games' at import (its version
     # tables). OpenRAC: Commando's page lists its one version alone (src/lib/commando.ts).
     for manifest in sorted((ROOT / "games").glob("*/game.json")):
@@ -484,9 +705,11 @@ def main() -> int:
     mod_id = copy_mod(args.mod, out) if args.mod else None
     if args.builder:
         copy_builder(args.builder, out / "builder")
-    (out / "launcher/actions.json").write_text(
-        json.dumps(player_actions(args.android, android_games, only, mod_id if args.builder else None),
-                   indent=2) + "\n")
+    actions = player_actions(args.android, android_games, only, mod_id if args.builder else None, parts,
+                             armour_destinations(out / "builder") if args.builder else None)
+    if args.extractor:
+        actions = restamp(actions, args.extractor)
+    (out / "launcher/actions.json").write_text(json.dumps(actions, indent=2) + "\n")
     # The licence's text and the notices (this checkout's are COPYING and LICENSE.md).
     for name in ("LICENSE", "LICENSE.md", "COPYING", "THIRD_PARTY_NOTICES.md", "CREDITS.md"):
         if (ROOT / name).is_file():
@@ -496,8 +719,8 @@ def main() -> int:
     if args.game_build:
         dest = out / "port/build/release"
         dest.mkdir(parents=True, exist_ok=True)
-        games = GAMES if only is None else tuple(f"openrac-{key.replace('/', '-')}" for key in only)
-        carried += copy_games(args.game_build, dest, games=games)
+        programs = GAMES if only is None else tuple(f"openrac-{key.replace('/', '-')}" for key in only)
+        carried += copy_games(args.game_build, dest, games=programs)
         # The libraries the game was linked against as files of their own (SDL3 when it is not
         # built into the program).
         for pattern in ("*.dll", "*.dylib", "*.so", "*.so.*"):
@@ -510,9 +733,14 @@ def main() -> int:
         if (args.game_build / "licenses").is_dir():
             shutil.copytree(args.game_build / "licenses", dest / "licenses", dirs_exist_ok=True)
             carried.append("licenses")
-        if not any(name.split("/")[-1].startswith(games[0]) for name in carried):
-            sys.exit(f"{args.game_build} has no {games[0]}: build it first "
-                     f"(tools/build_port.py {games[0].removeprefix('openrac-')})")
+        if not any(name.split("/")[-1].startswith(programs[0]) for name in carried):
+            sys.exit(f"{args.game_build} has no {programs[0]}: build it first "
+                     f"(tools/build_port.py {programs[0].removeprefix('openrac-')})")
+        for game in parts:
+            if not any(name.split("/")[-1] in (f"openrac-{game}", f"openrac-{game}.exe") for name in carried):
+                sys.exit(f"{args.game_build} has no openrac-{game}, and the copy carries its kit")
+    if args.part_zig:
+        carried += copy_part_zig(args.part_zig, out, asm_part.host_system())
     if args.python and args.android:
         if not any(args.python.glob("lib/python3.*/os.py")):
             sys.exit(f"{args.python} is not a PYTHONHOME for Android (no lib/python3.N/os.py)")

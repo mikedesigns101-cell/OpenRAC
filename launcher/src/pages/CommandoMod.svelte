@@ -85,7 +85,6 @@
       onenable={(on) => void setOn(on)}
       onupdate={() => undefined}
       onpin={() => undefined}
-      onfolder={() => void guardShown(api.openOutput(mod.path))}
       onhomepage={() => void guardShown(api.openUrl(mod.homepage))}
       onremove={() => undefined}
     />
@@ -93,7 +92,8 @@
       {#if models?.done}
         The mod's models are built from your disc.
       {:else if models}
-        The mod's models are built from your disc before the next Play (a minute or two, once).
+        The mod's models are built from your disc before the next Play (around 12 minutes the first time;
+        after an update, only what changed).
       {:else}
         This launcher carries no model builder: the mod uses the game's own models.
       {/if}

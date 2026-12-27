@@ -10,7 +10,7 @@
   import Icon from "./Icon.svelte";
   import ReleaseNote from "./ReleaseNote.svelte";
 
-  const t = $derived(NOTES_TEXT[releaseNotes.lang]);
+  const t = NOTES_TEXT;
   const shown = $derived(
     !!releaseNotes.afterUpdate &&
       !!app.config?.setupComplete &&

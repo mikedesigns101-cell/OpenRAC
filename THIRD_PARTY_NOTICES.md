@@ -31,14 +31,20 @@ and `vcruntime140_1.dll` beside the game programs, unmodified, so a player needs
 no Visual C++ Redistributable. They are Microsoft's, redistributable under the
 Visual Studio license terms, and are not part of OpenRAC.
 
-## Zig and mingw-w64
+## Zig and the system headers it carries
 
-The Windows installers carry [Zig](https://ziglang.org)'s program (MIT; Clang and
-lld of LLVM in it, Apache-2.0 with LLVM exceptions), unmodified, and the headers of
-Clang and [mingw-w64](https://www.mingw-w64.org) from its release (the system
-headers are in the public domain), to build the part of Going Commando that comes
-from the player's disc (`tools/asm_part.py`). Their licenses are carried in
-`port/build/release/licenses/zig`.
+The Windows, Linux and macOS installers carry [Zig](https://ziglang.org) 0.14.1's
+program (MIT; Clang and lld of LLVM in it, Apache-2.0 with LLVM exceptions),
+unmodified, to build the part of Up Your Arsenal that comes from the player's disc
+(`tools/asm_part.py`). With it, each game's kit carries the headers its
+translations include, copied unmodified from Zig's release: Clang's own
+(Apache-2.0 with LLVM exceptions) and the system's, which are
+[mingw-w64](https://www.mingw-w64.org)'s on Windows (public domain),
+[glibc](https://www.gnu.org/software/libc/)'s on Linux (LGPL-2.1-or-later) and
+Apple's libc's on macOS (Apple Public Source License 2.0 and BSD licenses, as each
+file says). The macOS installer also carries what of Zig's `lib/` its linker
+reads: `std/std.zig` (MIT) and `libc/darwin` (the system library's link stub).
+Their licenses are carried in `port/build/release/licenses/zig`.
 
 ## Embree
 
@@ -66,6 +72,10 @@ MIT license; they are rac3-decomp's `tools/decomp-permuter-asm-passes.patch` and
 `tools/decomp-permuter-aligned-scorer.patch`, rebased on the pin. `tools/permuter/engine.py` and
 `tools/permuter/score.py` are adapted from rac3-decomp's `tools/permuter_engine.py` and
 `tools/permuter_scorer.py` (GPL-3.0, like `games/rac3/decomp`).
+
+The `rac5/ntsc` profile calls the external [rac5-sm-decomp](https://github.com/OpenRAC/rac5-sm-decomp)
+backend (`tools/rac5_permuter_backend.py`, GPL-3.0) for its measured compiler route and placement
+checks. That backend and the proprietary build tools are not copied into OpenRAC.
 
 ## ReRAC
 
@@ -185,13 +195,16 @@ each at a pinned version ([port/cmake/Dependencies.cmake](port/cmake/Dependencie
 | [stb_image](https://github.com/nothings/stb) | commit 2c980bb | MIT or public domain | the level viewer: reading textures (PNG) |
 | [xxHash](https://github.com/Cyan4973/xxHash) | 0.8.2 | BSD-2-Clause | PCSX2 texture replacement keys |
 | [Dear ImGui](https://github.com/ocornut/imgui) | 1.91.9b | MIT | the games' debug overlay ([docs/port/DEBUGGING.md](docs/port/DEBUGGING.md)) |
-| [nanosvg](https://github.com/memononen/nanosvg) | commit 239e102 | zlib | the on-screen pad's action icons and texture packs' SVG pictures: reading and drawing them ([port/renderer/ui/touch_icons.h](port/renderer/ui/touch_icons.h), [port/renderer/textures/pack_pictures.h](port/renderer/textures/pack_pictures.h)) |
+| [nanosvg](https://github.com/memononen/nanosvg) | commit 239e102 | zlib | the on-screen pad's action icons: reading and drawing them ([port/renderer/ui/touch_icons.h](port/renderer/ui/touch_icons.h)) |
+| [ThorVG](https://github.com/thorvg/thorvg) | 1.1.4 | MIT | texture packs' SVG pictures: reading and drawing them, with blur, text and embedded pictures ([port/renderer/textures/pack_pictures.h](port/renderer/textures/pack_pictures.h)) |
 | [Basis Universal](https://github.com/BinomialLLC/basis_universal) | 2.50 (commit 9bebe16) | Apache-2.0; its Zstandard decoder BSD-3-Clause | texture packs' KTX2 pictures: the transcoder and Zstandard decoder ([port/renderer/textures/pack_pictures.h](port/renderer/textures/pack_pictures.h)) |
 | [Luau](https://github.com/luau-lang/luau) | 0.741 (commit 2d88f9b) | MIT | script mods: its virtual machine and compiler ([docs/port/MODS.md](docs/port/MODS.md), section 11; [port/cmake/Luau.cmake](port/cmake/Luau.cmake)) |
 | [Vulkan-Headers](https://github.com/KhronosGroup/Vulkan-Headers) | vulkan-sdk-1.4.350.1 | Apache-2.0 or MIT | the Vulkan renderer |
 | [volk](https://github.com/zeux/volk) | vulkan-sdk-1.4.350.1 | MIT | the Vulkan renderer: the Vulkan loader, opened at run time |
 | [Vulkan Memory Allocator](https://github.com/GPUOpen-LibrariesAndSDKs/VulkanMemoryAllocator) | 3.3.0 | MIT | the Vulkan renderer: its memory |
 | [glslang](https://github.com/KhronosGroup/glslang) | vulkan-sdk-1.4.350.1 | BSD-3-Clause and others (its LICENSE.txt) | the Vulkan renderer: compiling its shaders |
+| [SPIRV-Tools](https://github.com/KhronosGroup/SPIRV-Tools) | commit 2ec8457a (glslang's known_good.json) | Apache-2.0 | Vulkan shader performance optimization and validation |
+| [SPIRV-Headers](https://github.com/KhronosGroup/SPIRV-Headers) | commit 1a22b167 (glslang's known_good.json) | MIT and other licenses (its LICENSE) | SPIR-V grammar and headers for the optimizer |
 | [AMD FidelityFX SDK](https://github.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK/tree/c6efa6bf7f2027b3ec94f28578bb5965eabb9e55) | 1.1.4, FSR 3.1.4 | MIT | enhanced Vulkan temporal upscaling; original GLSL, upscaler host code and Vulkan backend, prepared by `port/enhanced/fsr3/prepare_sdk.py` |
 | [Arm Accuracy Super Resolution](https://github.com/arm/accuracy-super-resolution-generic-library/tree/0501f490bd9946a2e1806b5363d7ab8a9a6a5e0a) | 25.06 | MIT | enhanced Vulkan temporal upscaling on tile-based GPUs; its host code, Vulkan backend and prebuilt SPIR-V shaders, built by `port/cmake/ArmAsr.cmake` (off with `OPENRAC_ARM_ASR=OFF`) |
 | [MoltenVK](https://github.com/KhronosGroup/MoltenVK) | 1.4.2 (Homebrew's `molten-vk`, or the Vulkan SDK's) | Apache-2.0 | the Vulkan renderer on macOS: Vulkan on Metal. Not fetched: its library is taken from the build machine and carried in each game's application bundle (`Contents/Frameworks/libMoltenVK.dylib`, its license in `Contents/Resources/MoltenVK-LICENSE.txt`; [port/cmake/MacApp.cmake](port/cmake/MacApp.cmake)) |

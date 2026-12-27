@@ -33,6 +33,7 @@
 /* The boot program's; a level's copy through OPENRAC_DATA. */
 #define RAC2_g_nLevelExitRequested 0x001A8C34u   /* the loop ends and the next program loads */
 #define RAC2_g_nGameState 0x001A8C60u            /* 0 play, 2 a scene, 6 a program loading */
+#define RAC2_g_vendorUi 0x0021F240u              /* the vendor menu's state */
 #define RAC2_g_nLevelExitDestination 0x001B1680u /* the level that loads then */
 #define RAC2_g_cameraPos 0x001B5340u             /* the eye, 3 floats */
 #define RAC2_g_cameraMatrix 0x001B5570u          /* rows of 4 floats: forward, left, up */

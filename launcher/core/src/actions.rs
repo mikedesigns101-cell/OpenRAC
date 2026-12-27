@@ -26,6 +26,8 @@ pub const PLACEHOLDERS: &[&str] = &[
     "python",
     "docker",
     "disc",
+    "disc_rac3",
+    "disc_dl",
     "boot",
     "artifact",
     "serial",
@@ -293,6 +295,10 @@ pub struct Plan {
     pub env: Vec<(String, String)>,
     /// The action's `output`, filled in and absolute.
     pub output: Option<PathBuf>,
+    /// The game: it goes on when the launcher closes. Every other job ends with the launcher.
+    pub outlives_launcher: bool,
+    /// The lock of the game's data folder, for a step that works in it (job_lock.rs).
+    pub lock: Option<PathBuf>,
 }
 
 /// Everything an action's placeholders and requirements are filled from.
@@ -441,10 +447,6 @@ fn placeholders(text: &str) -> Vec<String> {
     names
 }
 
-/// Why every rac3 action is blocked while the Up Your Arsenal switch (Settings, Developer) is off.
-/// The words after "needs" are what the UI shows ("Needs the Up Your Arsenal switch ...").
-pub const RAC3_GATE: &str = "needs the Up Your Arsenal switch in Settings, under Developer";
-
 impl Action {
     /// Whether the action can run in `ctx`, and if not, why.
     pub fn view(&self, ctx: &Context) -> ActionView {
@@ -497,10 +499,6 @@ impl Action {
         let mut out = Vec::new();
         if !self.shown(ctx.config) {
             out.push("for developers only: turn on Developer tools in Settings".to_string());
-            return out;
-        }
-        if ctx.version.is_some_and(|v| v.game == "rac3") && !ctx.config.rac3_dev {
-            out.push(RAC3_GATE.to_string());
             return out;
         }
         if self.state == State::Planned {
@@ -709,7 +707,8 @@ impl Action {
                         env.push(pair);
                     }
                 }
-                if let Some(path) = crate::texture_packs::pcsx2::selected(&crate::saves::data_home(), &v.game, &v.name)?
+                if let Some(path) =
+                    crate::texture_packs::pcsx2::selected_for(&crate::saves::data_home(), &v.game, &v.name, &v.serial)?
                 {
                     let key = crate::texture_packs::pcsx2::ENV;
                     env.retain(|(name, _)| name != key);
@@ -721,7 +720,13 @@ impl Action {
             Some(output) => Some(abs(ctx.root, &fill(output)?)),
             None => None,
         };
-        Ok(Plan { title, program, args, cwd, detached: self.detached, env, output })
+        let outlives_launcher = self.kind == Kind::Play;
+        // A step that names the game's data folder reads or writes it: one of those at a time.
+        let lock = fill("{data}")
+            .ok()
+            .filter(|data| !outlives_launcher && !self.detached && args.iter().any(|a| a.starts_with(data.as_str())))
+            .map(|data| crate::job_lock::beside(Path::new(&data)));
+        Ok(Plan { title, program, args, cwd, detached: self.detached, env, output, outlives_launcher, lock })
     }
 }
 
@@ -837,6 +842,14 @@ fn value(name: &str, ctx: &Context) -> Result<String, String> {
         "disc" => {
             let status = ctx.status.ok_or("no disc status")?;
             status.disc.path.as_ref().map(|p| p.display().to_string()).ok_or("the disc image was not found")?
+        }
+        // OpenRAC: Commando's other two discs (commando_discs.rs): the image the settings remember,
+        // when it is there and is that disc.
+        "disc_rac3" | "disc_dl" => {
+            let key = if name == "disc_rac3" { "rac3/ntsc" } else { "rac4/ntsc" };
+            crate::commando_discs::image(ctx.config, key)
+                .map(|p| crate::detect::plain(&p).display().to_string())
+                .ok_or("the disc image was not found")?
         }
         "boot" => {
             let boot = ctx.status.and_then(|s| s.boot.as_ref()).ok_or("this version places no boot executable")?;
@@ -1081,10 +1094,10 @@ mod tests {
         assert!(view.runnable && !view.developer && view.warning.is_none());
     }
 
-    /// Up Your Arsenal's actions (rac3/pal and rac3/ntsc) are blocked, with a note, until the
-    /// Developer switch is on; the other games are not asked.
+    /// Up Your Arsenal's actions (rac3/pal and rac3/ntsc) run with the launcher's default settings,
+    /// as the other games' do: no switch stands before them.
     #[test]
-    fn rac3_actions_wait_for_the_switch() {
+    fn rac3_actions_need_no_switch() {
         let action: Action = serde_json::from_str(
             r#"{"id": "p", "label": "Play", "kind": "play", "state": "unverified", "program": "make"}"#,
         )
@@ -1093,19 +1106,18 @@ mod tests {
         let catalog = crate::catalog::load(&root).unwrap();
         let base = catalog.version("rac1/pal").unwrap();
         let status = crate::status::version_status(&root, base);
-        let off = Config::default();
-        let on = Config { rac3_dev: true, ..Config::default() };
-        for (key, game, blocked) in [
-            ("rac3/pal", "rac3", true),
-            ("rac3/ntsc", "rac3", true),
-            ("rac1/pal", "rac1", false),
-            ("rac2/pal", "rac2", false),
-            ("rac4/pal", "rac4", false),
+        let config = Config::default();
+        for (key, game) in [
+            ("rac3/pal", "rac3"),
+            ("rac3/ntsc", "rac3"),
+            ("rac1/pal", "rac1"),
+            ("rac2/pal", "rac2"),
+            ("rac4/pal", "rac4"),
         ] {
             let version = Version { key: key.into(), game: game.into(), ..base.clone() };
-            let ctx = |config| Context {
+            let ctx = Context {
                 root: &root,
-                config,
+                config: &config,
                 version: Some(&version),
                 status: Some(&status),
                 toolchains: false,
@@ -1114,13 +1126,10 @@ mod tests {
                 path: None,
                 option: None,
             };
-            let view = action.view(&ctx(&off));
-            assert_eq!(!view.runnable, blocked, "{key}");
-            if blocked {
-                assert_eq!(view.blockers, [RAC3_GATE], "{key}");
-                assert!(action.plan(&ctx(&off)).is_err(), "{key}");
-            }
-            assert!(action.view(&ctx(&on)).runnable, "{key} with the switch on");
+            let view = action.view(&ctx);
+            assert!(view.runnable, "{key}: {:?}", view.blockers);
+            assert!(view.blockers.is_empty(), "{key}");
+            assert!(action.plan(&ctx).is_ok(), "{key}");
         }
     }
 

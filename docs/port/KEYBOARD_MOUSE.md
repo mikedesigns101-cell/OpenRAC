@@ -73,11 +73,14 @@ follow camera.
 | Wrench | F, middle click | Square |
 | Crouch | Left Ctrl, C | R1 |
 | Strafe (hold) | Left Shift | L2 (R&C: only with the lock-strafe mod) |
+| Aim (hold; GC: or press, with *Aim toggles*) | none (Modern preset: right click) | L1: first person, the shots go where you look; GC: the edges darken |
 | First person | V, back side button | L1 |
 | R2 | R, front side button | R2 |
 | Map, pause | Tab or M, Escape or P | Select, Start |
-| R&C: camera behind Ratchet | Q | none |
-| R&C: weapon 1 to 8, next, previous | 1 to 8, wheel | none |
+| Camera behind Ratchet | Q | none |
+| Weapon 1 to 8, next, previous (on foot) | 1 to 8, wheel | none |
+| GC: Last weapon (on foot) | none (Modern preset: X) | none: takes the item held before the one in hand |
+| GC: Dodge (on foot) | none (Modern preset: Left Shift) | L2 with the stick and Cross: a flip the way you move, back when you stand still |
 
 In menus: arrows, WASD or the wheel move; Enter or left click confirm;
 Escape, Backspace or right click go back; E is Circle. Space, Enter or Escape
@@ -92,7 +95,11 @@ and the map (drag to move, wheel to zoom). *Mouse in menus* turns it off.
 ## Key icons
 
 While you use the keyboard and mouse, the game's button icons show your keys
-instead, drawn in the game's own style and sharp at 4K. On the pad the PS2
+instead, drawn in the game's own style and sharp at 4K. Letters and digits
+come from the game's own font (the one without a gradient), and so do the signs
+it has (`- = + / \ ; , . '`); other signs, arrows and the mouse are drawn by the
+port in the same style. Every icon is centred on its
+key, and all key names (SPACE, SHIFT, ESC) are one size. On the pad the PS2
 icons come back. Only the font picture changes. *Key icons on screen* turns it
 off.
 
@@ -102,10 +109,19 @@ keyboard the movement keys show as ZQSD.
 
 ## Changing the controls
 
-In the game (F1, Controls, *Keyboard and mouse* tab) or in the launcher (Mods,
-Built in). Gyro settings sit on the game's *Gamepad* tab and the launcher's *Gyro*
-tab. The Controls tab opens on the device you used last. Changes apply at once. They are saved as
+In the game (the port's menu, on the key under Escape: Controls, *Keyboard and
+mouse* tab) or in the launcher (Mods, Built in). In Going Commando the pause menu
+has them too (Options, *Keyboard and mouse*: the device, the mouse, the key
+icons, a preset, an *Aim and combat* page, every key and a reset; choose an
+action, then press its new key, Escape keeps the old one).
+Gyro settings sit on the game's *Gamepad* tab and the launcher's *Gyro* tab. The
+Controls tab opens on the device you used last. Changes apply at once. They are
+saved as
 `kbm_<key> = <value>` in `<data>/settings/<game>-<version>.ini`.
+
+Presets set the keys at once: *Left-handed*, *Arrow keys*, and *Modern*: right click
+aims, middle click holds the Quick Select, F swings the wrench, and in GC Left Shift dodges (the
+strafe keeps no key: Ratchet strafes while you fire), X takes the last weapon.
 
 | Setting | Default | What it does |
 |---|---|---|
@@ -121,6 +137,10 @@ tab. The Controls tab opens on the device you used last. Changes apply at once. 
 | Walk speed | 0.5 | Speed of the walk key |
 | Ramp-up time (ms) | 60 | Time for the move keys to reach full speed |
 | Quick Select dead zone | 30 | Pixels before the ring picks a slot |
+| GC: Aim toggles | off | A press of Aim aims and another stops |
+| GC: Aim sensitivity | 1.0 | The mouse's sensitivity while you aim, a share of its own |
+| GC: Vignette while aiming | on | The screen's edges darken while you aim |
+| GC: Strafe while firing | Off | *While firing*: Ratchet faces where the camera looks and strafes while you fire, and half a second after; *Always*: on foot all the time |
 | Key icons on screen | on | Icons show your keys |
 | Button icons | Last used | Or always keys, or always the gamepad |
 | Mouse in menus | on | Point and click in menus |

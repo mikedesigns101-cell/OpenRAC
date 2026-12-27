@@ -160,6 +160,27 @@ class ExtractTests(unittest.TestCase):
         self.run_extract()
         self.assertFalse((self.proj / "iso_data" / "rac9" / "stale").exists())
 
+    def test_a_run_cut_short_in_the_swap_leaves_a_whole_set_up(self):
+        self.run_extract()
+        out, old = self.proj / "iso_data" / "rac9", self.proj / "iso_data" / "_old"
+        (out / "earlier").write_text("x")
+        # While the earlier set-up is being removed: the new one is in place, whole.
+        with mock.patch.object(extractor.shutil, "rmtree", side_effect=KeyboardInterrupt), \
+                self.assertRaises(KeyboardInterrupt):
+            self.run_extract()
+        self.assertTrue((out / disc_files.MAP_NAME).is_file())
+        self.assertFalse((out / "earlier").exists())
+        self.assertTrue((old / "earlier").is_file())
+        # Between the two renames: the next run puts the earlier one back before it starts.
+        self.run_extract()
+        self.assertFalse(old.exists())
+        (out / "earlier").write_text("x")
+        out.rename(old)
+        with self.assertRaises(extractor.ExtractError):
+            self.run_extract(sha1="0" * 40)
+        self.assertTrue((out / "earlier").is_file())
+        self.assertFalse(old.exists())
+
     def test_refuses_an_unknown_revision_and_keeps_nothing(self):
         with self.assertRaises(extractor.ExtractError) as caught:
             self.run_extract(sha1="0" * 40)
@@ -271,6 +292,23 @@ class ExtractTests(unittest.TestCase):
                 self.assertEqual(len(version["boot"]["sha1"]), 40)
         # Size Matters' project pins its boot by SHA-256 only.
         self.assertEqual(len(serials["SCUS_976.15"][0][2]["boot"]["sha256"]), 64)
+
+    def test_rejects_python_older_than_3_10(self):
+        import os
+        import subprocess
+        import sys
+        probe = (
+            "import sys; "
+            "sys.version_info = (3, 9, 0, 'final', 0); "
+            "import extractor"
+        )
+        env = {**os.environ, "PYTHONPATH": str(Path(__file__).resolve().parent)}
+        result = subprocess.run([sys.executable, "-c", probe], env=env,
+                                capture_output=True, text=True)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("Python 3.10 or newer", result.stderr)
+        self.assertIn("3.9", result.stderr)
+        self.assertNotIn("Traceback", result.stderr)
 
 
 if __name__ == "__main__":

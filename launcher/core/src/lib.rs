@@ -23,6 +23,7 @@
 //! - [`appimage`]: the environment an AppImage hands over, and what the launcher takes back.
 //! - [`webkit`]: the webview's own environment, on the systems that need it changed.
 //! - [`window`]: the window's size on a screen too small for it.
+//! - [`title_bar`]: the system's title bar or the launcher's, and where its buttons go.
 //! - [`overrides`]: a game's overrides packs (replacement textures and models): list, order, on/off.
 //! - [`plugins`]: a game's native mods (docs/port/MODS.md): install, list, order, on/off, settings.
 //! - [`modset`]: mod codes, a host's mods at exact versions as a short or long code: review, apply.
@@ -43,6 +44,7 @@ pub mod actions;
 pub mod android;
 pub mod appimage;
 pub mod catalog;
+pub mod commando_discs;
 pub mod chd;
 pub mod config;
 pub mod controls;
@@ -56,15 +58,22 @@ pub mod discs;
 pub mod editor_install;
 pub mod editor_state;
 pub mod enhanced;
+pub mod files;
+pub mod hdr;
 pub mod hook_ids;
 pub mod index;
 pub mod index_apply;
 pub mod install;
 pub mod interface_runs;
+pub mod job_lock;
+#[cfg(windows)]
+mod job_object;
 pub mod jobs;
+pub mod key_shortcuts;
 pub mod keyboard_mouse;
 pub mod launcher_log;
 pub mod library;
+pub mod maps;
 pub mod mod_error;
 pub mod mod_save_data;
 pub mod mod_summary;
@@ -94,7 +103,9 @@ pub mod status;
 pub mod steam;
 pub mod texture_packs;
 pub mod theme;
+pub mod title_bar;
 pub mod update;
+pub mod wad;
 pub mod webkit;
 pub mod window;
 

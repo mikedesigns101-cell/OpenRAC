@@ -22,8 +22,9 @@
 #define RAC2_g_weaponAmmo 0x00139688u       /* the ammunition by item number, s32 */
 #define RAC2_g_inventoryOwned 0x001A7AF8u   /* whether he has the item, a byte by item number */
 #define RAC2_g_inventoryNewFlag 0x001A7B30u /* the same, shown as new */
-#define RAC2_g_inventoryOrder 0x001A7B68u  /* the 32 slots of the weapon lists: item | flag, 0xFF */
-#define RAC2_g_equippedItemSlots 0x001A73B8u /* the eight slots, item numbers, 0 up then clockwise */
+#define RAC2_g_inventoryOrder 0x001A7B68u /* the 32 slots of the weapon lists: item | flag, 0xFF */
+#define RAC2_g_equippedItemSlots                                                                   \
+    0x001A73B8u /* the eight slots, item numbers, 0 up then clockwise */
 #define RAC2_g_levelStagingState 0x001A7280u /* the level archives' load: +0 its stage, 2 on read */
 #define RAC2_g_exitSceneMode 0x00152C20u /* a short: how a program's load is drawn, 2 the flight */
 #define RAC2_g_loadingSceneVariant                                                                 \
@@ -32,6 +33,7 @@
 /* The boot program's; a level's copy through OPENRAC_DATA. */
 #define RAC2_g_nLevelExitRequested 0x001A8B84u   /* the loop ends and the next program loads */
 #define RAC2_g_nGameState 0x001A8BB0u            /* 0 play, 2 a scene, 6 a program loading */
+#define RAC2_g_vendorUi 0x0021F240u              /* the vendor menu's state */
 #define RAC2_g_nLevelExitDestination 0x001B1680u /* the level that loads then */
 #define RAC2_g_cameraPos 0x001B5340u             /* the eye, 3 floats */
 #define RAC2_g_cameraMatrix 0x001B5570u          /* rows of 4 floats: forward, left, up */

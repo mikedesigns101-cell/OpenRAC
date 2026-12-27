@@ -1,0 +1,1 @@
+A hit that takes the hero's health and blinks him without knocking him about (openrac_api.hero_stagger_guard), and the Glider's lift and speed tuned (openrac_api.glider_tuning): two armour set bonuses. OpenRAC Commando only.

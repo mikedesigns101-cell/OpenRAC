@@ -108,9 +108,20 @@ struct Inner {
     jobs: Mutex<State>,
 }
 
+/// A job's program and everything it started.
+struct Tree {
+    child: Child,
+    /// The game: not stopped with the launcher ([`Plan::outlives_launcher`]).
+    outlives_launcher: bool,
+    /// What holds it all, and ends it when the launcher goes (None: the game, or a system that
+    /// refused one).
+    #[cfg(windows)]
+    object: Option<crate::job_object::JobObject>,
+}
+
 #[derive(Default)]
 struct State {
-    running: HashMap<u32, Arc<Mutex<Child>>>,
+    running: HashMap<u32, Arc<Mutex<Tree>>>,
     cancelled: HashSet<u32>,
 }
 
@@ -148,12 +159,31 @@ impl Jobs {
         if plan.detached {
             return launch(plan, root);
         }
+        // Before anything is started: refused while a step left from before still works there.
+        let lock = plan.lock.as_deref().map(crate::job_lock::take).transpose()?.flatten();
+        let leftovers = match (&lock, &plan.output) {
+            (Some(_), Some(output)) => crate::job_lock::leftovers(output),
+            _ => Vec::new(),
+        };
         let mut cmd = crate::detect::quiet(&plan.program);
-        cmd.args(&plan.args).current_dir(&plan.cwd).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
+        cmd.args(&plan.args).current_dir(&plan.cwd).stdout(Stdio::piped()).stderr(Stdio::piped());
+        // The lock is an empty file: to the program, no input, as null is.
+        cmd.stdin(lock.map_or_else(Stdio::null, Stdio::from));
         environment(&mut cmd, root);
         cmd.envs(plan.env.iter().map(|(k, v)| (k, v)));
         own_group(&mut cmd);
-        let mut child = cmd.spawn().map_err(|e| format!("cannot start {}: {e}", plan.program.display()))?;
+        let mut tree = spawn_tree(&mut cmd, plan.outlives_launcher)
+            .map_err(|e| format!("cannot start {}: {e}", plan.program.display()))?;
+        // The program holds the lock now; the launcher's own copy would keep it past its end.
+        drop(cmd);
+        if !leftovers.is_empty() {
+            std::thread::spawn(move || {
+                for dir in leftovers {
+                    let done = std::fs::remove_dir_all(&dir).map_or_else(|e| e.to_string(), |()| "removed".into());
+                    crate::launcher_log::line(&format!("left by a step that was cut short: {}: {done}", dir.display()));
+                }
+            });
+        }
 
         let id = self.inner.next.fetch_add(1, Ordering::Relaxed) + 1;
         let named: Arc<Mutex<Vec<String>>> = Arc::default();
@@ -172,21 +202,21 @@ impl Jobs {
             })
         };
         let mut pumps = Vec::new();
-        if let Some(out) = child.stdout.take() {
+        if let Some(out) = tree.child.stdout.take() {
             pumps.push(pump(id, Stream::Stdout, out, sink.clone()));
         }
-        if let Some(err) = child.stderr.take() {
+        if let Some(err) = tree.child.stderr.take() {
             pumps.push(pump(id, Stream::Stderr, err, sink.clone()));
         }
         let declared = plan.output.as_ref().map(|p| p.display().to_string());
-        let child = Arc::new(Mutex::new(child));
-        self.inner.jobs.lock().unwrap().running.insert(id, child.clone());
+        let tree = Arc::new(Mutex::new(tree));
+        self.inner.jobs.lock().unwrap().running.insert(id, tree.clone());
 
         let inner = self.inner.clone();
         std::thread::spawn(move || {
             // Poll rather than wait(), so cancel() can take the lock and kill.
             let status = loop {
-                match child.lock().unwrap().try_wait() {
+                match tree.lock().unwrap().child.try_wait() {
                     Ok(Some(status)) => break Some(status),
                     Ok(None) => {}
                     Err(_) => break None,
@@ -239,19 +269,37 @@ impl Jobs {
         // arrives as the job ends is either the one that stopped it (the exit says so) or
         // nothing at all (the job had already ended). They cannot come apart, and one
         // cannot leave the other behind.
-        let child = {
+        let tree = {
             let mut jobs = self.inner.jobs.lock().unwrap();
             match jobs.running.get(&id).cloned() {
-                Some(child) => {
+                Some(tree) => {
                     jobs.cancelled.insert(id);
-                    Some(child)
+                    Some(tree)
                 }
                 None => None,
             }
         };
-        let Some(child) = child else { return Ok(()) };
-        let mut child = child.lock().unwrap();
-        kill_tree(&mut child)
+        let Some(tree) = tree else { return Ok(()) };
+        let mut tree = tree.lock().unwrap();
+        kill_tree(&mut tree)
+    }
+
+    /// Stops every job but the game, as the launcher closes: what they were making would go on
+    /// with nobody to see it end. Waits, a few seconds at most, for them to be gone. Returns the
+    /// jobs it stopped.
+    pub fn stop_for_exit(&self) -> Vec<u32> {
+        let mut stopped = Vec::new();
+        for id in self.running() {
+            let tree = self.inner.jobs.lock().unwrap().running.get(&id).cloned();
+            if tree.is_some_and(|t| !t.lock().unwrap().outlives_launcher) && self.cancel(id).is_ok() {
+                stopped.push(id);
+            }
+        }
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while Instant::now() < deadline && self.running().iter().any(|id| stopped.contains(id)) {
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        stopped
     }
 
     pub fn running(&self) -> Vec<u32> {
@@ -431,25 +479,48 @@ fn own_group(cmd: &mut Command) {
 #[cfg(not(unix))]
 fn own_group(_: &mut Command) {}
 
+/// Starts a job's program: in a job object of its own on Windows, unless it is the game.
+fn spawn_tree(cmd: &mut Command, outlives_launcher: bool) -> std::io::Result<Tree> {
+    #[cfg(windows)]
+    if !outlives_launcher {
+        // A system that refuses the object still runs the job, stopped then by its process tree.
+        if let Ok((child, object)) = crate::job_object::JobObject::spawn(cmd) {
+            return Ok(Tree { child, outlives_launcher, object: Some(object) });
+        }
+        use std::os::windows::process::CommandExt;
+        cmd.creation_flags(crate::detect::CREATE_NO_WINDOW);
+    }
+    let child = cmd.spawn()?;
+    Ok(Tree {
+        child,
+        outlives_launcher,
+        #[cfg(windows)]
+        object: None,
+    })
+}
+
 #[cfg(unix)]
-fn kill_tree(child: &mut Child) -> Result<(), String> {
+fn kill_tree(tree: &mut Tree) -> Result<(), String> {
     // The job leads its own process group (own_group): signal all of it.
-    let group = format!("-{}", child.id());
+    let group = format!("-{}", tree.child.id());
     let killed = Command::new("kill").args(["-TERM", "--", &group]).status().is_ok_and(|s| s.success());
     if killed {
         return Ok(());
     }
-    child.kill().map_err(|e| e.to_string())
+    tree.child.kill().map_err(|e| e.to_string())
 }
 
 #[cfg(windows)]
-fn kill_tree(child: &mut Child) -> Result<(), String> {
+fn kill_tree(tree: &mut Tree) -> Result<(), String> {
+    if tree.object.as_ref().is_some_and(|object| object.end().is_ok()) {
+        return Ok(());
+    }
     let mut kill = crate::detect::quiet(std::path::Path::new("taskkill"));
-    kill.args(["/T", "/F", "/PID", &child.id().to_string()]);
+    kill.args(["/T", "/F", "/PID", &tree.child.id().to_string()]);
     if crate::detect::run(kill, Duration::from_secs(10)).is_ok() {
         return Ok(());
     }
-    child.kill().map_err(|e| e.to_string())
+    tree.child.kill().map_err(|e| e.to_string())
 }
 
 /// Sends each line of `stream` to `sink`. Tools redraw progress with `\r`,
@@ -545,6 +616,8 @@ mod tests {
             detached: false,
             env: Vec::new(),
             output: None,
+            outlives_launcher: false,
+            lock: None,
         };
         assert_eq!(command_line(&plan), "python3 tools/openrac.py \"my disc.iso\" \"\"");
     }
@@ -559,6 +632,8 @@ mod tests {
             detached: false,
             env: Vec::new(),
             output: None,
+            outlives_launcher: false,
+            lock: None,
         }
     }
 
@@ -765,5 +840,139 @@ mod tests {
         let envs: HashMap<_, _> = cmd.get_envs().collect();
         assert_eq!(envs.get(std::ffi::OsStr::new("PYTHONHOME")), Some(&None));
         assert_eq!(envs.get(std::ffi::OsStr::new("PYTHONPATH")), Some(&None));
+    }
+
+    /// Windows' own tests of the above, with the system's shell and `ping` as the slow program.
+    #[cfg(windows)]
+    mod windows {
+        use super::*;
+        use std::path::{Path, PathBuf};
+        use std::sync::mpsc;
+
+        /// A shell that starts a slow program of its own, which then writes `late` (what a step
+        /// that was not stopped would do).
+        fn slow(late: &Path, lock: Option<PathBuf>, outlives_launcher: bool) -> Plan {
+            Plan {
+                title: "slow".into(),
+                program: "cmd".into(),
+                args: ["/c", "echo", "started&", "ping", "-n", "4", "127.0.0.1", ">nul&", "echo", "late>late.txt"]
+                    .map(String::from)
+                    .to_vec(),
+                cwd: late.to_path_buf(),
+                detached: false,
+                env: Vec::new(),
+                output: None,
+                outlives_launcher,
+                lock,
+            }
+        }
+
+        /// Starts `plan` and waits for its first line.
+        fn start(jobs: &Jobs, plan: &Plan) -> (u32, mpsc::Receiver<Event>) {
+            let (tx, rx) = mpsc::channel();
+            let tx = Mutex::new(tx);
+            let started = jobs.start(plan, None, move |e| {
+                let _ = tx.lock().unwrap().send(e);
+            });
+            let id = started.unwrap().id;
+            assert!(matches!(rx.recv_timeout(Duration::from_secs(20)).unwrap(), Event::Output { .. }));
+            (id, rx)
+        }
+
+        fn late_after(dir: &Path, wait: Duration) -> bool {
+            let until = Instant::now() + wait;
+            while Instant::now() < until && !dir.join("late.txt").exists() {
+                std::thread::sleep(Duration::from_millis(50));
+            }
+            dir.join("late.txt").exists()
+        }
+
+        #[test]
+        fn closing_stops_what_is_being_made_and_not_the_game() {
+            let (steps, game) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+            let jobs = Jobs::default();
+            let (step, rx) = start(&jobs, &slow(steps.path(), Some(steps.path().join("preparing.lock")), false));
+            let (play, _game) = start(&jobs, &slow(game.path(), None, true));
+            assert_eq!(jobs.stop_for_exit(), [step]);
+            assert_eq!(jobs.running(), [play]);
+            let exit = rx.iter().find(|e| matches!(e, Event::Exit { .. })).unwrap();
+            assert!(matches!(exit, Event::Exit { cancelled: true, .. }), "{exit:?}");
+            // The game went on to its end, and the step's own program did not.
+            assert!(late_after(game.path(), Duration::from_secs(20)));
+            assert!(!late_after(steps.path(), Duration::from_secs(2)));
+        }
+
+        #[test]
+        fn a_second_step_is_refused_while_the_first_runs() {
+            let dir = tempfile::tempdir().unwrap();
+            let lock = Some(dir.path().join("preparing.lock"));
+            let (first, second) = (Jobs::default(), Jobs::default());
+            // Longer than a new step waits.
+            let mut plan = slow(dir.path(), lock.clone(), false);
+            plan.args[5] = "30".into();
+            let (id, _rx) = start(&first, &plan);
+            // Another launcher's: it knows nothing of the first one's jobs.
+            let refused = second.start(&slow(dir.path(), lock.clone(), false), None, |_| {});
+            assert_eq!(refused.unwrap_err(), crate::job_lock::BUSY);
+            assert!(second.running().is_empty());
+            // Stopped, it lets go by itself.
+            first.cancel(id).unwrap();
+            let (id, _rx) = start(&second, &slow(dir.path(), lock, false));
+            second.cancel(id).unwrap();
+        }
+
+        /// The launcher killed outright: this test starts itself as that launcher and kills it.
+        #[test]
+        fn a_launcher_that_dies_takes_its_steps_with_it_and_not_the_game() {
+            const DIR: &str = "OPENRAC_TEST_DYING_LAUNCHER";
+            if let Some(dir) = std::env::var_os(DIR).map(PathBuf::from) {
+                let jobs = Jobs::default();
+                let lock = dir.join("preparing.lock");
+                let _step = start(&jobs, &slow(&dir.join("step"), Some(lock), false));
+                let _game = start(&jobs, &slow(&dir.join("game"), None, true));
+                std::fs::write(dir.join("ready"), "").unwrap();
+                std::thread::sleep(Duration::from_secs(60));
+                return;
+            }
+            let dir = tempfile::tempdir().unwrap();
+            for sub in ["step", "game"] {
+                std::fs::create_dir(dir.path().join(sub)).unwrap();
+            }
+            let mut launcher = Command::new(std::env::current_exe().unwrap())
+                .args(["--exact", "jobs::tests::windows::a_launcher_that_dies_takes_its_steps_with_it_and_not_the_game"])
+                .env(DIR, dir.path())
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .spawn()
+                .unwrap();
+            let until = Instant::now() + Duration::from_secs(30);
+            while !dir.path().join("ready").exists() {
+                assert!(Instant::now() < until, "the launcher did not start its jobs");
+                std::thread::sleep(Duration::from_millis(20));
+            }
+            launcher.kill().unwrap();
+            launcher.wait().unwrap();
+            // The step let go of its folder: its program is gone.
+            assert!(crate::job_lock::take(&dir.path().join("preparing.lock")).unwrap().is_some());
+            assert!(late_after(&dir.path().join("game"), Duration::from_secs(20)));
+            assert!(!late_after(&dir.path().join("step"), Duration::from_secs(2)));
+        }
+
+        #[test]
+        fn a_step_removes_what_one_cut_short_left() {
+            let dir = tempfile::tempdir().unwrap();
+            let left = dir.path().join("port/.ntsc-a1b2c3d4");
+            std::fs::create_dir_all(left.join("level_00")).unwrap();
+            let mut plan = slow(dir.path(), Some(dir.path().join("preparing.lock")), false);
+            plan.output = Some(dir.path().join("port/ntsc"));
+            let jobs = Jobs::default();
+            let (id, _rx) = start(&jobs, &plan);
+            let until = Instant::now() + Duration::from_secs(10);
+            while left.exists() && Instant::now() < until {
+                std::thread::sleep(Duration::from_millis(20));
+            }
+            assert!(!left.exists());
+            jobs.cancel(id).unwrap();
+        }
     }
 }

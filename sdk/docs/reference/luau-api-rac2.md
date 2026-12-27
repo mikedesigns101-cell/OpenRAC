@@ -40,6 +40,7 @@ language server at the SDK's `types/rac2.d.luau` for autocomplete. How to use it
 | `openrac.button_label` | `(button: number) -> (string?, ("playstation" \| "letters" \| "keys")?)` |
 | `openrac.set_motors` | `(port: number, small_motor: boolean, large_motor: number) -> boolean` |
 | `openrac.menu_option_set` | `(option: string, state: "on" \| "off" \| "default") -> boolean` |
+| `openrac.mod_loaded` | `(id: string) -> string?` |
 
 ## Types
 
@@ -200,7 +201,7 @@ type Item_VersionColorFn = (kind: number) -> number
 
 ### `Text_ByIdFn`
 
-rac2.text.by_id (Text_ById) i32(i32): The game's text of an id: the address of its string in game memory, which every label, name and description the game prints asks (the vendor's list its upgrade entries' label, 0x325F, "Mega"; its dialog the item's name). Under the port's own texts (host/options.c). For a text of its own a replacement writes into one of the port's eight slots, 96 bytes each with the ending 0, which this lookup gives for ids 0x7F10 to 0x7F17 (call the game function by name, not the original), and returns that address. A replacement that calls the original gets the game's.
+rac2.text.by_id (Text_ById) i32(i32): The game's text of an id: the address of its string in game memory, which every label, name and description the game prints asks (the vendor's list its upgrade entries' label, 0x325F, "Mega"; its dialog the item's name). Under the port's own texts (host/options.c). For a text of its own a replacement writes into one of the port's 32 slots (eight before 1.124), 96 bytes each with the ending 0, which this lookup gives for ids 0x7F10 to 0x7F2F (call the game function by name, not the original), and returns that address. A replacement that calls the original gets the game's.
 
 ```lua
 type Text_ByIdFn = (id: number) -> number
@@ -596,4 +597,28 @@ rac2.menu.extras (Menu_Extras) i32(): Processes the extras menu and returns its 
 
 ```lua
 type Menu_ExtrasFn = () -> number
+```
+
+### `FollowCamera_ReadStickFn`
+
+rac2.camera.follow.read_stick (FollowCamera_ReadStick) void(u32,u32,u32): The follow camera's read of the right stick, each tick: camera (its data at +0x70), and the guest addresses of the floats it then turns and tilts by. By then the tick's goals are set: the eye's distance and height goals (data +0x1A0 and +0x1AC), which the camera eases its distance and height (+0x18C, +0x190) towards, and the eye it wants from Ratchet (+0x160); after it the camera turns, eases and builds its view, so a mod that calls the original and then changes those moves the camera this very tick. Rac1's FollowCamera_ReadStickInput.
+
+```lua
+type FollowCamera_ReadStickFn = (camera: number, turn: number, tilt: number) -> ()
+```
+
+### `Moby_BoldanClock_UpdateFn`
+
+rac2.moby.boldan_clock.update (Moby_BoldanClock_Update) void(u32): Updates Boldan's clock tower: sets its hands from the console's clock and, once a second of its time, shows the Nanotech Upgrade (the moby at its pvars +0x28, class 0x11C4) on an even hour of the twelve-hour dial and hides it on an odd one.
+
+```lua
+type Moby_BoldanClock_UpdateFn = (moby: number) -> ()
+```
+
+### `Moby_ItemRewardTrigger_UpdateFn`
+
+rac2.moby.item_reward_trigger.update (Moby_ItemRewardTrigger_Update) void(u32): Updates a reward trigger (item_reward_trigger_update): the scene of a story or reward spot on any level. It waits for the hero in its region, plays its scenes, then puts its planet on the ship's map (Planet_Unlock) and marks its moby group done. At its first update it deletes itself, unplayed, when its planet is on the map already (the byte at 0x1A7BC8 + planet, NTSC-U v1.01) or its group is done, so a replacement can show it another state of the map around the original.
+
+```lua
+type Moby_ItemRewardTrigger_UpdateFn = (moby: number) -> ()
 ```

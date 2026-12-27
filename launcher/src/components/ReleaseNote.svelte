@@ -3,14 +3,7 @@
   // and the rest of the download page's text folded under "Full notes" (lib/markdown.ts splitNotes).
   import { api } from "$lib/api";
   import { parseMarkdown, splitNotes } from "$lib/markdown";
-  import {
-    bodyIn,
-    NOTES_TEXT,
-    type NoteState,
-    type ReleaseNote,
-    shortDate,
-  } from "$lib/releaseNotes";
-  import { releaseNotes } from "$lib/releaseNotes.svelte";
+  import { NOTES_TEXT, type NoteState, type ReleaseNote, shortDate } from "$lib/releaseNotes";
 
   import Markdown from "./Markdown.svelte";
 
@@ -20,9 +13,8 @@
     compact = false,
   }: { note: ReleaseNote; state?: NoteState; compact?: boolean } = $props();
 
-  const t = $derived(NOTES_TEXT[releaseNotes.lang]);
-  const body = $derived(bodyIn(note, releaseNotes.lang));
-  const parts = $derived(splitNotes(parseMarkdown(body.text)));
+  const t = NOTES_TEXT;
+  const parts = $derived(splitNotes(parseMarkdown(note.body)));
 </script>
 
 <article
@@ -37,14 +29,12 @@
     {#if state === "available"}<span class="chip available">{t.available}</span>{/if}
     {#if state === "newer"}<span class="chip">{t.newer}</span>{/if}
     {#if note.prerelease}<span class="chip quiet">{t.prerelease}</span>{/if}
-    <span class="date">{note.date ? shortDate(note.date, releaseNotes.lang) : t.noDate}</span>
+    {#if note.date}<span class="date">{shortDate(note.date)}</span>{/if}
     {#if note.url && !compact}
       {@const url = note.url}
       <button class="link gh" onclick={() => void api.openUrl(url)}>{t.onGitHub}</button>
     {/if}
   </header>
-
-  {#if !body.translated && releaseNotes.lang === "es"}<p class="lang-note">{t.inEnglish}</p>{/if}
 
   {#each parts.main as part, i (i)}
     <Markdown
@@ -158,13 +148,6 @@
 
   .gh {
     margin-left: auto;
-  }
-
-  .lang-note {
-    margin: 0;
-    font-size: 0.75rem;
-    color: var(--dim);
-    font-style: italic;
   }
 
   .rest-parts {

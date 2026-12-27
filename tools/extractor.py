@@ -40,6 +40,12 @@ import shutil
 import sys
 from pathlib import Path
 
+if sys.version_info < (3, 10):
+    sys.exit(
+        "OpenRAC's tools need Python 3.10 or newer "
+        "(this is Python %d.%d)." % sys.version_info[:2]
+    )
+
 from openrac_common import digest, disc_files, files, games, iso9660, paths
 
 SECTOR = iso9660.SECTOR
@@ -163,7 +169,12 @@ def extract(image: Path, game: str, proj: Path, minimum: int = MIN_IMAGE_SIZE, b
     print(f"{image.name}: {len(entries)} files on the disc, boot executable {serial}")
 
     iso_data = proj / "iso_data"
-    temp, final = iso_data / "_temp", iso_data / game
+    temp, final, old = iso_data / "_temp", iso_data / game, iso_data / "_old"
+    if old.exists():  # a run cut short in the swap at the end
+        if final.exists():
+            shutil.rmtree(old)
+        else:
+            old.rename(final)
     if temp.exists():
         shutil.rmtree(temp)
     temp.mkdir(parents=True)
@@ -241,9 +252,13 @@ def extract(image: Path, game: str, proj: Path, minimum: int = MIN_IMAGE_SIZE, b
     (temp / "buildinfo.json").write_text(json.dumps(info, indent=2) + "\n")
     if inside:
         files.replace(image.resolve(), temp / "disc.iso")
+    # The earlier set-up is moved away whole and only then removed: a run cut short meanwhile must
+    # not leave half of it in place, with the sector map that says it is ready.
     if final.exists():
-        shutil.rmtree(final)
+        final.rename(old)
     temp.rename(final)
+    if old.exists():
+        shutil.rmtree(old)
     print(f"extracted to {final}")
     return info[0]
 

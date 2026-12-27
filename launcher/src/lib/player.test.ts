@@ -1,8 +1,22 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { ActionView, GameView, VersionView } from "./api";
-import { acceptWarning, extractorError, forgetWarning, jobs } from "./app.svelte";
-import { isBuilt, isPlaying, playerState, rebuildSteps, updateStep } from "./player.svelte";
+import { acceptWarning, app, extractorError, forgetWarning, jobs } from "./app.svelte";
+import {
+  discSlots,
+  GO_BACK_URL,
+  missingMessage,
+  refusedMessage,
+  showUpdaterNote,
+} from "./commandoDiscs.svelte";
+import {
+  commandoMissingDiscs,
+  isBuilt,
+  isPlaying,
+  playerState,
+  rebuildSteps,
+  updateStep,
+} from "./player.svelte";
 import type { Job } from "./queue";
 
 const version = { key: "rac1/pal", game: "rac1" } as VersionView;
@@ -172,7 +186,9 @@ describe("a game this launcher can neither find nor build", () => {
 
     expect(state.kind).toBe("blocked");
     expect(state.disabled).toBe(true);
-    expect(state.status).toBe("Needs a newer launcher");
+    expect(state.status).toBe("Not ready");
+    expect(state.label).toBe("Not ready");
+    expect(state.hint).toContain("on purpose");
   });
 
   it("is offered its build once the launcher has one", () => {
@@ -276,5 +292,83 @@ describe("updateStep", () => {
     ).toBeNull();
     expect(updateStep(versionWith([step("port-rebuild")]), true)?.action.id).toBe("port-rebuild");
     expect(updateStep(versionWith([]), true)).toBeNull();
+  });
+});
+
+describe("commandoMissingDiscs", () => {
+  // Both extra discs were read once and their images are gone from where they were.
+  const commando = (modelsDone: boolean): VersionView => ({
+    ...versionWith([
+      step("mod-rac3", { done: true }),
+      step("mod-dl", { done: true }),
+      step("mod-models", { done: modelsDone, runnable: false }),
+    ]),
+    key: "rac2/ntsc",
+    game: "rac2",
+  });
+
+  it("names Deadlocked's disc while the models are still to build: the builder reads its image", () => {
+    const v = commando(false);
+    const message = commandoMissingDiscs(gameOf(v), v);
+
+    expect(message).toContain("Deadlocked (NTSC-U) disc is missing");
+    expect(message).not.toContain("the Ratchet & Clank: Up Your Arsenal (NTSC-U) disc");
+  });
+
+  it("asks for neither once the models are built", () => {
+    const v = commando(true);
+
+    expect(commandoMissingDiscs(gameOf(v), v)).toBeNull();
+  });
+
+  it("is not ready with the models half built, though Play has its pieces", () => {
+    // Closed or stopped after the armour pieces Play waits for: the rest is still to build.
+    const withPlay = (done: boolean): VersionView => ({
+      ...commando(done),
+      actions: [
+        step("play", { done: true, runnable: true }),
+        step("mod-models", { done, runnable: true }),
+      ],
+    });
+    const half = withPlay(false);
+    const whole = withPlay(true);
+    const disc = { title: "", serial: "", path: "/discs/one.iso" };
+
+    app.extraDiscs = [
+      { ...disc, key: "rac3/ntsc" },
+      { ...disc, key: "rac4/ntsc" },
+    ];
+    expect(playerState(gameOf(half), half).label).toBe("Get ready and play");
+    expect(playerState(gameOf(whole), whole).label).toBe("Play");
+    app.extraDiscs = [];
+  });
+
+  it("speaks of two discs in the plural, in both languages", () => {
+    const slots = discSlots("set up", []);
+
+    expect(missingMessage(slots, "en")).toContain("Deadlocked (NTSC-U) discs are missing");
+    expect(missingMessage(slots, "es")).toContain("faltan los discos de");
+  });
+
+  it("tells a player who had an earlier version why Play is now blocked", () => {
+    expect(showUpdaterNote(true, discSlots("set up", []))).toBe(true);
+    expect(showUpdaterNote(false, discSlots(null, []))).toBe(false);
+  });
+});
+
+describe("a refused disc and the way back", () => {
+  it("says a wrong disc plainly, with the one needed", () => {
+    const [, slot] = discSlots("set up", []);
+
+    if (!slot) throw new Error("no second disc");
+
+    expect(refusedMessage("wrong:SCES_524.56", slot, "es")).toContain("otra región (SCES_524.56)");
+    expect(refusedMessage("wrong:SCES_524.56", slot, "en")).toContain("SCUS_973.53, is needed");
+  });
+
+  it("points at 0.2.16's release page", () => {
+    expect(GO_BACK_URL).toBe(
+      "https://github.com/mikedesigns101-cell/OpenRAC-Commando/releases/tag/v0.2.16",
+    );
   });
 });

@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { parseInline, parseMarkdown, safeHref, splitNotes } from "./markdown";
 import {
   afterUpdate,
-  bodyIn,
+  englishOnly,
   fetchReleases,
   fromBundled,
   fromGitHub,
@@ -19,7 +19,6 @@ const note = (version: string, extra: Partial<ReleaseNote> = {}): ReleaseNote =>
   name: `OpenRAC: Commando ${version}`,
   date: null,
   body: `notes of ${version}`,
-  bodyEs: null,
   prerelease: version.includes("-"),
   published: true,
   url: null,
@@ -109,7 +108,7 @@ describe("release notes", () => {
     expect(list[1]?.prerelease).toBe(true);
   });
 
-  it("reads the installer's copy, Spanish beside English", () => {
+  it("reads the installer's copy, its English notes only", () => {
     const list = fromBundled({
       "../assets/commando-notes/release-v0.2.4.md": "en",
       "../assets/commando-notes/release-v0.2.4.es.md": "es",
@@ -118,15 +117,12 @@ describe("release notes", () => {
     });
 
     expect(list).toHaveLength(2);
-    expect(list.find((n) => n.version === "0.2.4")).toMatchObject({ body: "en", bodyEs: "es" });
+    expect(list.find((n) => n.version === "0.2.4")?.body).toBe("en");
     expect(list.find((n) => n.version === "0.1.0-beta")?.prerelease).toBe(true);
   });
 
   it("merges by version, newest first, GitHub over the copy", () => {
-    const bundled = [
-      note("0.2.4", { published: false, bodyEs: "es" }),
-      note("0.2.3", { published: false }),
-    ];
+    const bundled = [note("0.2.4", { published: false }), note("0.2.3", { published: false })];
     const github = [
       note("0.2.3", { body: "from GitHub", date: "2026-11-28T16:50:11Z" }),
       note("0.1.0-beta"),
@@ -147,7 +143,6 @@ describe("release notes", () => {
       published: true,
       date: "2026-11-28T16:50:11Z",
     });
-    expect(merged[0]?.bodyEs).toBe("es");
   });
 
   it("marks the installed version and the updates on offer", () => {
@@ -178,12 +173,13 @@ describe("release notes", () => {
     expect(afterUpdate(null, "0.2.4", false)).toBeNull();
   });
 
-  it("falls back to English when there is no Spanish text", () => {
-    expect(bodyIn(note("1.0.0", { bodyEs: "hola" }), "es")).toEqual({
-      text: "hola",
-      translated: true,
-    });
-    expect(bodyIn(note("1.0.0"), "es")).toEqual({ text: "notes of 1.0.0", translated: false });
+  it("drops the Spanish copy a release's page carries", () => {
+    const body =
+      "## New in this build\r\n- Fixed.\r\n\r\n---\r\n\r\n# En español\r\n\r\n## Novedades\r\n- Arreglado.";
+
+    expect(englishOnly(body).trim()).toBe("## New in this build\r\n- Fixed.");
+    expect(mergeNotes([note("0.2.10", { body })])[0]?.body).not.toContain("Arreglado");
+    expect(englishOnly("## New\n- En español too.")).toBe("## New\n- En español too.");
   });
 
   it("reads a kept copy, and nothing from a broken one", () => {

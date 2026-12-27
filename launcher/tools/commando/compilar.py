@@ -51,12 +51,17 @@ def main() -> int:
         env["CARGO_ENCODED_RUSTFLAGS"] = "\x1f".join(f"--remap-path-prefix={src}={dst}" for src, dst in remaps)
         env["TAURI_SIGNING_PRIVATE_KEY"] = str(a.clave.resolve())
         env.setdefault("TAURI_SIGNING_PRIVATE_KEY_PASSWORD", "")
+        env.setdefault("CARGO_BUILD_JOBS", "6")
         corepack = shutil.which("corepack") or sys.exit("corepack is not on the PATH")
+        # A new checkout has no node_modules yet; with them, this only checks them.
+        r = subprocess.run([corepack, "yarn", "install", "--immutable"], cwd=LAUNCHER, env=env)
+        if r.returncode:
+            return r.returncode
         r = subprocess.run([corepack, "yarn", "tauri", "build", "--bundles", "nsis"], cwd=LAUNCHER, env=env)
         if r.returncode:
             return r.returncode
 
-    nsis = LAUNCHER / "target" / "release" / "bundle" / "nsis"
+    nsis = Path(os.environ.get("CARGO_TARGET_DIR") or LAUNCHER / "target") / "release" / "bundle" / "nsis"
     setup = nsis / f"{product}_{version}_x64-setup.exe"
     sig = setup.with_name(setup.name + ".sig")
     for f in (setup, sig):

@@ -13,7 +13,7 @@
   import { modal } from "$lib/portal";
   import { NOTES_TEXT, notesBetween, noteState, type ReleaseNote as Note } from "$lib/releaseNotes";
   import { loadReleaseNotes, releaseNotes } from "$lib/releaseNotes.svelte";
-  import { channelName, installUpdate, putOffUpdate } from "$lib/updates";
+  import { channelName, installUpdate, putOffUpdate, versionLabel } from "$lib/updates";
 
   import Icon from "./Icon.svelte";
   import ReleaseNote from "./ReleaseNote.svelte";
@@ -39,7 +39,6 @@
         name: update.name,
         date: update.publishedAt || null,
         body: update.body,
-        bodyEs: null,
         prerelease: false,
         published: true,
         url: null,
@@ -174,7 +173,7 @@
         <div class="version-banner">
           <span class="from">{app.info?.version ?? "this version"}</span>
           <span class="arrow" aria-hidden="true">→</span>
-          <span class="tag">{update.version}</span>
+          <span class="tag">{versionLabel(update.version, update.commit)}</span>
           {#if update.publishedAt}
             <span class="date">released {new Date(update.publishedAt).toLocaleDateString()}</span>
           {/if}
@@ -185,10 +184,8 @@
                (lib/releaseNotes.ts), before anything is installed. -->
           <div class="notes-box">
             <div class="notes-head">
-              <h3>{NOTES_TEXT[releaseNotes.lang].title}</h3>
-              <button class="link" onclick={allNotes}
-                >{NOTES_TEXT[releaseNotes.lang].allNotes}</button
-              >
+              <h3>{NOTES_TEXT.title}</h3>
+              <button class="link" onclick={allNotes}>{NOTES_TEXT.allNotes}</button>
             </div>
             <div class="notes rich">
               {#each coming as note (note.version)}
@@ -207,9 +204,10 @@
           <div class="notice" role="status">
             <Icon name="info" size={16} />
             <span
-              >Version {update.version} is not available for {systemName} yet, because its build did not
-              complete. Nothing is wrong on your side and this launcher keeps working as it is. The update
-              will be offered here as soon as a fixed build or the next release is out.</span
+              >Version {versionLabel(update.version, update.commit)} is not available for {systemName}
+              yet, because its build did not complete. Nothing is wrong on your side and this launcher
+              keeps working as it is. The update will be offered here as soon as a fixed build or the
+              next release is out.</span
             >
           </div>
         {:else}

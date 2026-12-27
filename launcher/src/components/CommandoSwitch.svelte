@@ -70,8 +70,11 @@
   /* ModsSwitch's quiet pill: the switch, then the way to the mod's settings. */
   .with-mods {
     display: inline-flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 10px;
+    gap: 6px 14px;
+    max-width: 100%;
+    box-sizing: border-box;
     margin-top: 12px;
     padding: 6px 14px;
     border-radius: var(--radius-sm);
@@ -80,10 +83,13 @@
     color: var(--soft);
   }
 
+  /* The name stays whole (one line, the switch after it); when the pill is too narrow for the name and
+     the link together, the link goes under it rather than the name breaking into three lines. */
   label {
     display: inline-flex;
     align-items: center;
-    gap: 10px;
+    gap: 12px;
+    white-space: nowrap;
     cursor: pointer;
   }
 

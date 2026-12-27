@@ -4,10 +4,10 @@
   // most once an hour, or on Refresh), from the kept copy and the installer's own copy offline.
   import ReleaseNote from "$components/ReleaseNote.svelte";
   import { app } from "$lib/app.svelte";
-  import { ago, type Lang, NOTES_TEXT, noteState } from "$lib/releaseNotes";
-  import { loadReleaseNotes, releaseNotes, setNotesLang } from "$lib/releaseNotes.svelte";
+  import { ago, NOTES_TEXT, noteState } from "$lib/releaseNotes";
+  import { loadReleaseNotes, releaseNotes } from "$lib/releaseNotes.svelte";
 
-  const t = $derived(NOTES_TEXT[releaseNotes.lang]);
+  const t = NOTES_TEXT;
   const installed = $derived(app.info?.version ?? null);
   let now = $state(Date.now());
 
@@ -18,22 +18,16 @@
   const status = $derived.by(() => {
     if (releaseNotes.loading) return t.checking;
     const saved = releaseNotes.fetchedAt
-      ? ` ${t.savedAt(ago(releaseNotes.fetchedAt, now, releaseNotes.lang))}`
+      ? ` ${t.savedAt(ago(releaseNotes.fetchedAt, now))}`
       : ` ${t.bundledOnly}`;
 
     if (releaseNotes.error === "offline") return t.offline + saved;
     if (releaseNotes.error === "limit") return t.limit + saved;
     if (releaseNotes.error) return t.failed(releaseNotes.error) + saved;
-    if (releaseNotes.fetchedAt)
-      return t.fromGitHub(ago(releaseNotes.fetchedAt, now, releaseNotes.lang));
+    if (releaseNotes.fetchedAt) return t.fromGitHub(ago(releaseNotes.fetchedAt, now));
 
     return "";
   });
-
-  const LANGS: { id: Lang; label: string }[] = [
-    { id: "en", label: "English" },
-    { id: "es", label: "Español" },
-  ];
 </script>
 
 <div class="whats-new">
@@ -43,17 +37,6 @@
       <p class="lead">{t.lead}</p>
     </div>
     <div class="tools">
-      <div class="segmented" role="radiogroup" aria-label="Language / Idioma">
-        {#each LANGS as l (l.id)}
-          <button
-            role="radio"
-            aria-checked={releaseNotes.lang === l.id}
-            onclick={() => {
-              setNotesLang(l.id);
-            }}>{l.label}</button
-          >
-        {/each}
-      </div>
       <button
         class="refresh"
         disabled={releaseNotes.loading}

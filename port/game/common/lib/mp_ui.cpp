@@ -29,6 +29,7 @@ struct openrac_mp_ui {
     openrac::mpui::Rect modal_area;                  // Where modal screens are drawn.
     std::string table;                               // The table being filled.
     std::vector<openrac::mpui::Row> rows;            // Its rows so far.
+    std::size_t capacity = 0;                        // Its capacity, 0 when unknown.
     std::string target;                              // The last outcome's target, kept for C.
 };
 
@@ -120,27 +121,65 @@ extern "C" void openrac_mp_ui_destroy(openrac_mp_ui* ui) {
     const std::unique_ptr<openrac_mp_ui> owned(ui);
 }
 
-extern "C" int openrac_mp_ui_describe(openrac_mp_ui* ui, const char* json, size_t size) {
-    return call("mp_ui", 0, [&] {
-        openrac::Result<mpui::Description> description =
-            mpui::parse_description(std::string_view(json, size));
+namespace {
 
-        // A refused description leaves the one in force, so the screens never go half drawn.
-        if (!description) {
-            openrac::log::warn("multiplayer screens: {}", description.error().message);
-            return 0;
+// Parses a description and puts it in force: in place of the one in force, or over it (over), where
+// the screens the new one leaves out stay the binding's own, after the server's. A refused
+// description leaves the one in force, so the screens never go half drawn.
+int put_description(openrac_mp_ui* ui, const char* json, size_t size, bool over) {
+    openrac::Result<mpui::Description> description =
+        mpui::parse_description(std::string_view(json, size));
+
+    if (!description) {
+        openrac::log::warn("multiplayer screens: {}", description.error().message);
+        return 0;
+    }
+
+    mpui::Description next = std::move(description.value());
+    std::size_t kept = 0;
+
+    if (over) {
+        for (const mpui::ScreenSpec& screen : ui->description.screens) {
+            // A screen the new one describes is the new one's.
+            if (next.screen(screen.id) == nullptr) {
+                next.screens.push_back(screen);
+                ++kept;
+            }
         }
+    }
 
-        ui->description = std::move(description.value());
-        ui->view.reset();
-        openrac::log::info(
-            "multiplayer screens: description {} revision {}, {} screens",
-            ui->description.name,
-            ui->description.revision,
-            ui->description.screens.size()
-        );
-        return 1;
-    });
+    ui->description = std::move(next);
+    ui->view.reset();
+    openrac::log::info(
+        "multiplayer screens: description {} revision {}, {} screens ({} kept)",
+        ui->description.name,
+        ui->description.revision,
+        ui->description.screens.size(),
+        kept
+    );
+    return 1;
+}
+
+}  // namespace
+
+extern "C" int openrac_mp_ui_describe(openrac_mp_ui* ui, const char* json, size_t size) {
+    return call("mp_ui", 0, [&] { return put_description(ui, json, size, false); });
+}
+
+extern "C" int openrac_mp_ui_describe_over(openrac_mp_ui* ui, const char* json, size_t size) {
+    return call("mp_ui", 0, [&] { return put_description(ui, json, size, true); });
+}
+
+extern "C" const char* openrac_mp_ui_text(openrac_mp_ui* ui, int n) {
+    // The message of the day first, then the announcements; nothing past them.
+    if (n == 0) {
+        return ui->description.motd.c_str();
+    }
+
+    const std::vector<std::string>& lines = ui->description.announcements;
+    return n > 0 && static_cast<std::size_t>(n) <= lines.size()
+               ? lines[static_cast<std::size_t>(n) - 1].c_str()
+               : nullptr;
 }
 
 extern "C" int openrac_mp_ui_max_players(openrac_mp_ui* ui, int fallback) {
@@ -178,6 +217,7 @@ extern "C" void openrac_mp_ui_table_begin(openrac_mp_ui* ui, const char* name) {
     call("mp_ui", [&] {
         ui->table = name;
         ui->rows.clear();
+        ui->capacity = 0;
     });
 }
 
@@ -195,7 +235,15 @@ extern "C" void openrac_mp_ui_table_cell(openrac_mp_ui* ui, const char* field, c
 }
 
 extern "C" void openrac_mp_ui_table_end(openrac_mp_ui* ui) {
-    call("mp_ui", [&] { ui->model.table(ui->table).set_rows(std::move(ui->rows)); });
+    call("mp_ui", [&] {
+        mpui::Table& table = ui->model.table(ui->table);
+        table.set_rows(std::move(ui->rows));
+        table.set_capacity(ui->capacity);
+    });
+}
+
+extern "C" void openrac_mp_ui_table_capacity(openrac_mp_ui* ui, int capacity) {
+    call("mp_ui", [&] { ui->capacity = capacity > 0 ? static_cast<std::size_t>(capacity) : 0; });
 }
 
 extern "C" void openrac_mp_ui_event(
@@ -253,6 +301,42 @@ extern "C" void openrac_mp_ui_notice(openrac_mp_ui* ui, const char* text) {
 
 extern "C" int openrac_mp_ui_modal(openrac_mp_ui* ui) {
     return ui->modal ? 1 : 0;
+}
+
+extern "C" int openrac_mp_ui_open_modal(openrac_mp_ui* ui, const char* id) {
+    return call("mp_ui", 0, [&] {
+        // A screen the description leaves out opens nothing.
+        if (ui->description.screen(id) == nullptr) {
+            return 0;
+        }
+
+        open_modal(*ui, id);
+        return 1;
+    });
+}
+
+extern "C" void openrac_mp_ui_set_value(openrac_mp_ui* ui, const char* key, int value) {
+    call("mp_ui", [&] {
+        // Both screens may carry it.
+        for (std::optional<mpui::ScreenView>* view : {&ui->view, &ui->modal}) {
+            // A screen that is not open has nothing to set.
+            if (*view) {
+                (*view)->set_value(key, value);
+            }
+        }
+    });
+}
+
+extern "C" void openrac_mp_ui_set_text(openrac_mp_ui* ui, const char* key, const char* text) {
+    call("mp_ui", [&] {
+        // Both screens may carry it.
+        for (std::optional<mpui::ScreenView>* view : {&ui->view, &ui->modal}) {
+            // A screen that is not open has nothing to set.
+            if (*view) {
+                (*view)->set_text(key, text);
+            }
+        }
+    });
 }
 
 extern "C" void openrac_mp_ui_set_active(openrac_mp_ui* ui, int active) {

@@ -11,8 +11,6 @@ import {
   fromBundled,
   KEPT_KEY,
   type KeptNotes,
-  type Lang,
-  LANG_KEY,
   mergeNotes,
   readKept,
   SEEN_KEY,
@@ -36,14 +34,6 @@ function storage(): Storage | null {
 
 const kept = readKept(storage());
 
-function keptLang(): Lang {
-  try {
-    return storage()?.getItem(LANG_KEY) === "es" ? "es" : "en";
-  } catch {
-    return "en";
-  }
-}
-
 export const releaseNotes = $state({
   list: mergeNotes(BUNDLED, kept?.notes ?? []),
   /** When GitHub last answered (this start or a kept answer); 0: never. */
@@ -51,20 +41,9 @@ export const releaseNotes = $state({
   loading: false,
   /** Why the last look at GitHub failed: "offline", "limit" or GitHub's answer; null: it did not. */
   error: null as string | null,
-  lang: keptLang(),
   /** The notes to show once, after an update (afterUpdate), until they are put away. */
   afterUpdate: null as { since: string | null; version: string } | null,
 });
-
-export function setNotesLang(lang: Lang) {
-  releaseNotes.lang = lang;
-
-  try {
-    storage()?.setItem(LANG_KEY, lang);
-  } catch {
-    // Not kept: English again at the next start.
-  }
-}
 
 let looking: Promise<void> | null = null;
 

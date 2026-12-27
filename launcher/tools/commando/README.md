@@ -37,7 +37,8 @@ beside one as `release-v<version>.es.md`). So, for each release:
 
 1. Write `beta/github/release-v<version>.md` in the mod project, on main, before building. Keep the
    `## New in this build (...)` and `## Known issues` headings: the tab shows those parts and folds
-   the rest (install steps, reporting a bug) under "Full notes".
+   the rest (install steps, reporting a bug) under "Full notes". Keep the installer's hash on a line of
+   its own starting with `SHA-256`: the published notes show it, the installer's copy leaves it out.
 2. `release_commando.py` copies them all into `launcher/src/assets/commando-notes/` (ignored by git)
    and stops if this version's file is missing; built by hand, run
    `python -X utf8 launcher/tools/commando/copiar_notas.py --origen <mod project>/beta/github --version <version>`
@@ -47,18 +48,25 @@ beside one as `release-v<version>.es.md`). So, for each release:
 
 ## One command (steps 2 to 5)
 
-With the versions raised and committed (step 1, and the mod's `version` on the project's main):
+With the versions raised (step 1, and the mod's `version` on the mod project's `sub/union`) and the notes written:
 
-    python -X utf8 launcher/tools/commando/release_commando.py --main <commit of the mod project's main> --clave <updater private key> --notas "<what changed>"
+    python -X utf8 launcher/tools/commando/release_commando.py --clave <updater private key>
 
-It makes a worktree of the project at that commit, compiles the mod against the SDK of the game build's own
-commit, builds the beta download, the launcher's copy and the signed installer, and checks them (nothing from the
-disc, no user name or `C:\Users` path). The files land in `<project>/build/launcher-commando/<version>/` with a
-`RELEASE.txt` that says which main and which game build went in. `--exe-dir` picks the game build
-(default: the Deadlocked aiming engine, `build/commando-port/apuntado2-95196410a`, commit 95196410a, branch
-`commando/apuntado2`, interface 1.141, with `--port-repo` `openrac-cmd-apuntado`; the one of 0.2.6 was
-`app-9c64e78e8` of `openrac-cmd-app` (interface 1.135), and the one of 0.2.1 to 0.2.5 `arreglos-78195faa3` of
-`openrac-cmd-gadgets`: pass them with `--exe-dir` and `--port-repo` to build those again). Then step 6.
+By itself it takes the mod of `sub/union` (`--mod-ref`) and the newest whole game build of
+`<project>/build/commando-port/entero-<commit>/` whose engine sources are this checkout's (`--exe-dir`). Before
+building it stops if the versions differ, the version is not higher than the published one, the notes are missing
+or still say TO FILL, or this checkout has uncommitted changes (`--ensayo` lets a rehearsal through the last two).
+Then: the mod, the beta download, the launcher's copy, the signed installer, and a look inside the installer
+(the game build byte for byte, every model recipe, nothing from any disc, no user name or project path). The
+files land in `<project>/build/launcher-commando/<version>/`: the three to upload, `notes-github.md` (the
+release's notes with the SHA-256) and `RELEASE.txt` (which port commit, mod commit and game build went in).
+Run it again after any change to `sub/union`: it starts over from that commit. Then step 6.
+
+## Publishing what it built
+
+The source must be public before the installer is: push the port's commit of `RELEASE.txt` to the fork's
+`commando/launcher` branch (the link the app and the notes give), and the game build's commit too when it is not
+an ancestor of it. Then steps 6 and 7.
 
 ## Steps
 

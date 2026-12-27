@@ -10,6 +10,7 @@
 import { api } from "./api";
 import type { Config } from "./generated/Config";
 import type { Library } from "./generated/Library";
+import type { PluginSetting } from "./generated/PluginSetting";
 import type { PluginView } from "./generated/PluginView";
 
 export const COMMANDO = {
@@ -23,7 +24,7 @@ export const COMMANDO = {
   mod: {
     id: "commando-protocol",
     name: "RAC 2: Commando Protocol",
-    modVersion: "0.3.4",
+    modVersion: "0.4.0",
   },
   /** The fork this launcher and its game are built from (GPL-3.0-or-later: its source). */
   sourceUrl: "https://github.com/mikedesigns101-cell/OpenRAC",
@@ -55,6 +56,13 @@ export function accentFor(game: string | null, colors: boolean): [string | null,
 
 /** The step after the levels that builds the mod's models (bundle_standalone.py mod_models_action). */
 export const MOD_MODELS = "mod-models";
+
+/** The steps before it that read Up Your Arsenal's and Deadlocked's discs (bundle_standalone.py
+ *  mod_disc_actions): each with the disc key it reads. */
+export const MOD_DISC_STEPS = [
+  { id: "mod-rac3", key: "rac3/ntsc" },
+  { id: "mod-dl", key: "rac4/ntsc" },
+] as const;
 
 /**
  * The settings this launcher keeps whatever was saved: mods always go to the game (the mod's own
@@ -156,6 +164,28 @@ async function installCommandoMod(root: string): Promise<PluginView[]> {
   }
 
   return mods;
+}
+
+/** The mod's manifest writes a setting's texts twice, "English / Español" (the game's own menu, which
+ *  has no language of its own to go by, shows both). */
+const TWO_LANGUAGES = " / ";
+
+/** A manifest's text in this launcher's one language: its English half. */
+const english = (text: string): string => text.split(TWO_LANGUAGES, 1)[0] ?? text;
+
+/** SETTING of mod ID with its texts in English alone, as the pages around it are. Only the carried
+ *  mod's: another one's " / " is its own. Its heading (`section`) is English already. */
+export function inEnglish(id: string, setting: PluginSetting): PluginSetting {
+  if (!COMMANDO.on || id !== COMMANDO.mod.id) return setting;
+
+  return {
+    ...setting,
+    name: english(setting.name),
+    ...(setting.description ? { description: english(setting.description) } : {}),
+    ...(setting.choices
+      ? { choices: setting.choices.map((c) => ({ ...c, name: english(c.name) })) }
+      : {}),
+  };
 }
 
 /** The carried mod's folder in the launcher's copy of OpenRAC (`root`): <root>/mods/<id>. */

@@ -9,6 +9,7 @@ import {
   app,
   cancel,
   copyingDisc,
+  failedKey,
   forgetWarning,
   gameWindow,
   guard,
@@ -21,12 +22,13 @@ import {
   showLaunch,
   toast,
 } from "./app.svelte";
-import { COMMANDO, ensureCommandoMod, MOD_MODELS } from "./commando";
+import { COMMANDO, ensureCommandoMod, MOD_DISC_STEPS, MOD_MODELS } from "./commando";
+import { discSlots, missingMessage } from "./commandoDiscs.svelte";
 import { choiceFor, pickVersion } from "./discChoice";
 import { onIOS } from "./ios";
+import { beforePlay } from "./modAutoUpdate.svelte";
 import { phaseLabel } from "./progress";
 import type { Job } from "./queue";
-import { RAC3_GATE, RAC3_NOTE } from "./rac3Gate";
 import { PLAY_ACTIONS } from "./reports";
 
 export type PlayerKind =
@@ -51,6 +53,8 @@ export interface PlayerState {
   /** One line under the button: what it will do, or why it cannot. While a job runs, its step in plain
    *  words (progress.ts); the page shows that with the job's progress instead (JobProgress.svelte). */
   hint: string;
+  /** The hint is shown under the main action too: what it takes is not to be guessed. */
+  showHint?: boolean;
   /** The button is the page's main action (orange), not a stop or a dead end. */
   primary: boolean;
   disabled: boolean;
@@ -81,16 +85,22 @@ export function isPlaying(v: VersionView): boolean {
 const action = (v: VersionView, id: string): ActionView | null =>
   v.actions.find((a) => a.id === id && a.thisPlatform) ?? null;
 
+/** The one version of GAME this launcher plays, when it plays only one (OpenRAC: Commando: the
+ *  mod installs on that disc alone). */
+const onlyDisc = (game: string): string | null =>
+  COMMANDO.on && game === COMMANDO.game ? COMMANDO.versionKey : null;
+
 /** The image of GAME to set it up from: the one in the player's games folder, if it holds one;
- *  a developer's chosen disc when the launcher knows more than one, from the games folder or the
+ *  the chosen disc when the launcher knows more than one, from the games folder or the
  *  image it was set up from before. */
 export function foundDisc(game: string): { path: string; inFolder: boolean } | null {
   const choice = choiceFor(app.discChoices, game);
-  const chosen = choice?.chosen;
+  // OpenRAC: Commando sets up its own disc alone, whatever was chosen before.
+  const chosen = onlyDisc(game) ?? choice?.chosen;
   const found = app.discs.find((d) => d.game === game && (!chosen || d.version === chosen));
 
   if (found) return { path: found.path, inFolder: true };
-  const picked = choice ? choice.images[choice.chosen] : undefined;
+  const picked = choice && chosen ? choice.images[chosen] : undefined;
 
   return picked ? { path: picked, inFolder: false } : null;
 }
@@ -144,13 +154,20 @@ export async function chooseGamesFolder(): Promise<number | null> {
     return 0;
   }
 
+  if (COMMANDO.on && !found.some((d) => d.version === COMMANDO.versionKey)) {
+    toast(`${COMMANDO.name} needs the NTSC-U v1.01 disc: no image of it was found.`, "error");
+  }
+
   for (const disc of found) {
+    const only = onlyDisc(disc.game);
+
+    if (only && disc.version !== only) continue;
     const game = app.library?.games.find((g) => g.id === disc.game);
     const version = game?.versions.find((x) => x.key === disc.version);
     const play = version ? action(version, "play") : null;
 
     if (game && !game.install?.extracted && play && play.state !== "planned") {
-      // The game's disc a developer chose, when the folder holds two (for a player, this one).
+      // The game's disc the player chose, when two are known.
       await setUp(disc.game, disc.title, foundDisc(disc.game)?.path ?? disc.path);
     }
   }
@@ -159,9 +176,13 @@ export async function chooseGamesFolder(): Promise<number | null> {
 }
 
 /** The version a player means by "this game": the one their set-up disc is, else the first one
- *  whose disc image was found, else the first one that can be played. With developer tools on
- *  and two of its discs found, the one chosen on the game's page (discChoice.ts). */
+ *  whose disc image was found, else the first one that can be played. With two of its
+ *  discs known, the one chosen on the game's page (discChoice.ts). */
 export function playerVersion(game: GameView): VersionView | null {
+  const only = game.versions.find((v) => v.key === onlyDisc(game.id));
+
+  if (only) return only;
+
   return pickVersion(game.versions, {
     chosen: choiceFor(app.discChoices, game.id)?.chosen,
     own: game.install?.extracted?.version,
@@ -242,8 +263,9 @@ export function playerState(game: GameView, v: VersionView): PlayerState {
   const build = action(v, "port-build");
   const levels = action(v, "port-levels");
   const check = action(v, "port-levels-check");
-  /** Android: the game's code still in assembly, translated from the disc and compiled on the
-   *  device (tools/asm_part.py), as a desktop's Build the game does with the whole game. */
+  /** A copy that carries the game built without the disc (an installer's Up Your Arsenal): its code
+   *  still in assembly, translated from the disc and compiled on this machine (tools/asm_part.py),
+   *  as a checkout's Build the game does with the whole game. */
   const part = action(v, "port-part");
   /** The disc's files the game reads (tools/extractor.py writes them and their sector map): a
    *  set-up made before the game read them has only the image. */
@@ -293,17 +315,17 @@ export function playerState(game: GameView, v: VersionView): PlayerState {
     return {
       ...base,
       kind: "set-up",
-      label: found ? "Set up" : "Set up from your disc",
+      label: found ? "Setup" : "Setup from your disc",
       icon: "disc",
       hint: notInApp
-        ? `${noBuildHint} You can set your disc up now.`
+        ? `${noBuildHint} You can run Setup now.`
         : planned
-          ? "This game cannot be played yet. You can set your disc up now, ready for when it can."
+          ? "Not playable yet. You can run Setup now, so it is ready later."
           : found
             ? `${found.inFolder ? "Found in your games folder" : "Your disc image"}: ${fileName(found.path)}`
             : "Choose the image (.iso or .chd) of your own disc. OpenRAC never downloads a game.",
       primary: !planned,
-      status: planned ? "Not playable yet" : "Not set up",
+      status: planned ? "Not playable yet" : "No setup yet",
       tone: planned ? "info" : "warn",
     };
   }
@@ -314,7 +336,7 @@ export function playerState(game: GameView, v: VersionView): PlayerState {
       kind: "unavailable",
       label: "Not playable yet",
       icon: "play",
-      hint: "Your disc is set up. This game's PC port is not ready yet.",
+      hint: "Setup done. The PC port is not ready yet.",
       disabled: true,
       status: "Not playable yet",
       tone: "info",
@@ -334,6 +356,20 @@ export function playerState(game: GameView, v: VersionView): PlayerState {
     };
   }
 
+  // OpenRAC: Commando: another disc set up is said, and Setup from the right one is offered.
+  if (other && onlyDisc(v.game)) {
+    return {
+      ...base,
+      kind: "set-up",
+      label: "Setup from your NTSC-U disc",
+      icon: "disc",
+      hint: `${COMMANDO.name} needs the NTSC-U v1.01 disc. The setup here is from another one.`,
+      primary: true,
+      status: "Wrong disc",
+      tone: "warn",
+    };
+  }
+
   if (other) {
     return {
       ...base,
@@ -342,9 +378,9 @@ export function playerState(game: GameView, v: VersionView): PlayerState {
       icon: "play",
       // Only a developer view shows another version than the disc's (playerVersion picks the
       // disc's): no region words, which a player never needs.
-      hint: "This is set up from another disc. Set up from this one to play it.",
+      hint: "Setup is from another disc. Run Setup from this one to play it.",
       disabled: true,
-      status: "Set up from another disc",
+      status: "Setup from another disc",
       tone: "info",
     };
   }
@@ -388,6 +424,7 @@ export function playerState(game: GameView, v: VersionView): PlayerState {
     "port-part",
     "port-levels",
     "port-levels-check",
+    ...MOD_DISC_STEPS.map((s) => s.id),
     MOD_MODELS,
   ]);
 
@@ -408,7 +445,37 @@ export function playerState(game: GameView, v: VersionView): PlayerState {
     };
   }
 
-  if (play.runnable) {
+  // OpenRAC: Commando: all three discs, or no Play, and what is missing said.
+  const discsMissing = commandoMissingDiscs(game, v);
+
+  if (discsMissing) {
+    return {
+      ...base,
+      kind: "blocked",
+      label: "Play",
+      icon: "play",
+      hint: discsMissing,
+      disabled: true,
+      status: "Disc missing",
+      tone: "warn",
+    };
+  }
+
+  // OpenRAC: Commando: the discs' pieces are still to read or the models to build, also when Play
+  // could start without them (a build of the models cut short after the armour pieces Play waits
+  // for): half done is not ready. Not after the builder failed in this run: Play is offered then.
+  const commandoToDo =
+    COMMANDO.on &&
+    v.key === COMMANDO.versionKey &&
+    play.done &&
+    !(play.runnable && modelsFailed.has(v.key)) &&
+    [...MOD_DISC_STEPS.map((s) => s.id), MOD_MODELS].some((id) => {
+      const step = action(v, id);
+
+      return !!step && !step.done;
+    });
+
+  if (play.runnable && !commandoToDo) {
     // Play never builds: an outdated game is recommended a rebuild, in a notice on its page.
     return {
       ...base,
@@ -447,6 +514,23 @@ export function playerState(game: GameView, v: VersionView): PlayerState {
       tone: "warn",
     };
   }
+
+  // OpenRAC: Commando: one press does it all, levels included (after an update too), and the line
+  // under the button says how long.
+  // Not "update the launcher": a newer one may not have it either, and players reported that as a bug.
+  const commandoStep: PlayerState = {
+    ...base,
+    kind: "levels",
+    label: "Get ready and play",
+    icon: "disc",
+    hint: "Reads your discs and builds the mod's models for this version, then starts the game. 20 to 45 minutes, once. Your saves are kept.",
+    showHint: true,
+    primary: true,
+    status: "Needs getting ready",
+    tone: "warn",
+  };
+
+  if (commandoToDo) return commandoStep;
 
   // The levels are ready when the game itself has read every one of them (the check's stamp),
   // not when their folder is there: an export cut short was a black world behind the HUD.
@@ -493,28 +577,17 @@ export function playerState(game: GameView, v: VersionView): PlayerState {
     };
   }
 
+  if (COMMANDO.on && v.key === COMMANDO.versionKey) return commandoStep;
+
   if (missingProgram(v)) {
     return {
       ...base,
       kind: "blocked",
-      label: "Play",
+      label: "Not ready",
       icon: "play",
-      hint: "This launcher has no program for this game and cannot build it. Update the launcher (Settings): a newer one builds it from your disc.",
+      hint: "This game is not ready on this device yet. This is on purpose, not a bug, so there is no need to report it.",
       disabled: true,
-      status: "Needs a newer launcher",
-      tone: "warn",
-    };
-  }
-
-  if (play.blockers.includes(RAC3_GATE)) {
-    return {
-      ...base,
-      kind: "blocked",
-      label: "Play",
-      icon: "play",
-      hint: RAC3_NOTE,
-      disabled: true,
-      status: "In development",
+      status: "Not ready",
       tone: "warn",
     };
   }
@@ -568,6 +641,8 @@ async function addVisibility(v: VersionView): Promise<void> {
  * when the game can be played.
  */
 export async function prepare(v: VersionView): Promise<boolean> {
+  // A press tries the mod's models again, also after a failure in this run.
+  modelsFailed.delete(v.key);
   const scope = { kind: "version" as const, key: v.key };
   // The disc's files first: the game reads them, never the image (a set-up made before has none).
   const files = action(v, "disc-files");
@@ -610,11 +685,44 @@ export async function prepare(v: VersionView): Promise<boolean> {
   return !!action(freshVersion(v), "play")?.runnable;
 }
 
+/**
+ * OpenRAC: Commando: the words that say which disc is missing, or null when all three are known
+ * (or this is not its game). An extra disc whose data was already read counts as there: the
+ * player may have moved the image since. Not Deadlocked's while the models are still to build
+ * (a new version of the mod): the model builder reads its image too.
+ */
+export function commandoMissingDiscs(game: GameView, v: VersionView): string | null {
+  if (!COMMANDO.on || v.key !== COMMANDO.versionKey) return null;
+  const setUp = game.install?.extracted?.version === v.key;
+  const models = action(v, MOD_MODELS);
+  const toBuild = !!models && !models.done;
+  const slots = discSlots(
+    setUp ? (game.install?.dir ?? "set up") : (foundDisc(v.game)?.path ?? null),
+  ).map((slot) => {
+    const step = MOD_DISC_STEPS.find((s) => s.key === slot.key);
+
+    const enough = !!step && action(v, step.id)?.done && !(step.id === "mod-dl" && toBuild);
+
+    return !slot.path && enough ? { ...slot, path: "(read)" } : slot;
+  });
+
+  // English: it goes under the main button, on a page that is English (the discs panel has its own).
+  return missingMessage(slots, "en");
+}
+
 /** The versions whose mod's models failed to build in this run of the launcher: tried once, not at
  *  every Play (the builder that cannot start, a Python without numpy, would fail the same way). */
 // Not shown, so not reactive.
 // eslint-disable-next-line svelte/prefer-svelte-reactivity
 const modelsFailed = new Set<string>();
+
+/** The last run of step ID ended badly by itself: not one the player stopped, nor one that never
+ *  started (the launcher has said why). */
+function failedItself(id: string): boolean {
+  const last = jobs.list.findLast((j) => j.actionId === id);
+
+  return last?.state === "failed" && last.id !== null;
+}
 
 /**
  * OpenRAC: Commando, after the levels: the mod it carries installed in the game's set-up folder
@@ -634,20 +742,50 @@ async function prepareCommando(v: VersionView): Promise<void> {
   }
 
   await refresh();
+  const scope = { kind: "version" as const, key: v.key };
+
+  // Up Your Arsenal's and Deadlocked's discs are required: each is read into the data folder, and
+  // a disc that cannot be read stops here with its name (never a mod without its armour pieces).
+  for (const step of MOD_DISC_STEPS) {
+    const read = action(freshVersion(v), step.id);
+
+    if (!read?.runnable || read.done) continue;
+
+    if (!(await runChain(scope, [read]))) {
+      if (!failedItself(step.id)) return;
+      const title = discSlots(null).find((s) => s.key === step.key)?.title.en ?? step.key;
+
+      toast(
+        `Could not read the ${title} disc. Check that it is the right image; Activity has the log.`,
+        "error",
+      );
+
+      return;
+    }
+
+    await refresh();
+  }
+
   const models = action(freshVersion(v), MOD_MODELS);
 
   if (!models?.runnable || models.done || modelsFailed.has(v.key)) return;
-  const scope = { kind: "version" as const, key: v.key };
 
   if (!(await runChain(scope, [models]))) {
+    if (!failedItself(MOD_MODELS)) return;
     modelsFailed.add(v.key);
     toast(
-      "Some of the mod's models could not be built: the game's own models are used for those. Activity has the builder's log.",
-      "info",
+      "The model builder failed: the mod needs its armour pieces. Activity has the builder's log.",
+      "error",
     );
   }
 
   await refresh();
+  const play = action(freshVersion(v), "play");
+
+  // The armour pieces (armaduras/*_piezas) must be in the mod's folder: Play's `needs` names each.
+  if (play && !play.runnable && play.blockers.length) {
+    toast("The mod's armour pieces are missing: " + play.blockers.join(", "), "error");
+  }
 }
 
 /**
@@ -694,7 +832,17 @@ async function prepareLevels(v: VersionView): Promise<boolean> {
   const ok = !!again && (await runChain(scope, [again]));
 
   await refresh();
-  if (!ok) toast("The levels still cannot be drawn: see Activity for which, and why.", "error");
+  // It takes the place of the check's own failure toast: one message, not two.
+  if (!ok)
+    toast(
+      "The levels still cannot be drawn: see Activity for which, and why.",
+      "error",
+      undefined,
+      undefined,
+      {
+        key: failedKey("port-levels-check", v.key),
+      },
+    );
 
   return ok;
 }
@@ -791,8 +939,6 @@ async function play(v: VersionView): Promise<void> {
   // Mods load: they are brought up to date first (lib/modAutoUpdate), never holding Play long.
   // (Not OpenRAC: Commando's: its one mod comes with it, and no mod index is asked.)
   if (app.config?.playWithMods && !COMMANDO.on) {
-    const { beforePlay } = await import("./modAutoUpdate.svelte");
-
     await beforePlay(v.key);
   }
 

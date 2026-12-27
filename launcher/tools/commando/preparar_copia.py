@@ -14,13 +14,17 @@ Steps (the --trabajo folder holds what they stage; it is emptied first):
 4. tools/bundle_standalone.py with --only rac2/ntsc, the three above and --mod, the mod of the beta
    download (the project's build/beta/OpenRAC Commando/mod/commando-protocol, made by
    tools/beta/armar_descarga.py from the mod built on the project's main: no models from the disc).
+5. The copy carries the extractor at the game build's commit (--exe-dir/COMMIT.txt), not this checkout's,
+   so the levels it exports match what the builder expects (bundle_standalone.py --extractor).
 
 Nothing here runs Python inside the staged or carried copy (it would leave .pyc files there).
 """
 import argparse
+import io
 import os
 import shutil
 import subprocess
+import tarfile
 import sys
 from pathlib import Path
 
@@ -40,7 +44,7 @@ def main() -> int:
     ap.add_argument("--licencias-port", type=Path,
                     help="the port's third-party notices; default: those of the beta download "
                          "(<proyecto>/build/beta/OpenRAC Commando/licenses/openrac/licenses)")
-    ap.add_argument("--constructor", default="sub/beta-constructor", help="branch with tools/beta/constructor")
+    ap.add_argument("--constructor", default="sub/union", help="branch or commit of --proyecto with tools/beta/constructor")
     a = ap.parse_args()
 
     proyecto = a.proyecto.resolve()
@@ -82,12 +86,26 @@ def main() -> int:
     builder = work / "builder"
     builder.mkdir()
     commit = armar_descarga.constructor_de_git(a.constructor, builder)
+    # As in the beta download: no personal name in the comments and notes that go to players.
+    print("3. builder: name taken out of", armar_descarga.limpiar_nombres(work), "files")
     print("3. builder:", builder, f"({a.constructor} {commit})")
+
+    # 3b. The extractor of the game build. The builder's armour pieces expect the skeletons it exports
+    # (measured 18-12: this checkout's own extractor exports Ratchet with 113 bones, the build's with 111,
+    # and the armour pieces fail with "different skeletons"); the format of its levels also names the stamps
+    # the actions wait for, so the copy carries it and bundle_standalone.py --extractor names them.
+    build_commit = (exe_dir / "COMMIT.txt").read_text(encoding="utf-8-sig", errors="replace").split()[0]
+    git = subprocess.run(["git", "-C", str(FORK), "archive", build_commit, "extractor"], capture_output=True)
+    if git.returncode:
+        sys.exit(f"git archive {build_commit} extractor failed: {git.stderr.decode(errors='replace')}")
+    tarfile.open(fileobj=io.BytesIO(git.stdout)).extractall(work / "extractor-build")
+    print("3b. extractor of the build:", build_commit)
 
     # 4. The copy.
     cmd = [sys.executable, "-X", "utf8", str(FORK / "tools" / "bundle_standalone.py"), str(COPY),
            "--only", "rac2/ntsc", "--game-build", str(game), "--python", str(python),
-           "--mod", str(mod), "--builder", str(builder)]
+           "--mod", str(mod), "--builder", str(builder),
+           "--extractor", str(work / "extractor-build" / "extractor")]
     r = subprocess.run(cmd, cwd=FORK)
     if r.returncode:
         return r.returncode

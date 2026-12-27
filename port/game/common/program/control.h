@@ -33,6 +33,14 @@ bool quitting();
 // command holds. Buttons are active low, as the pad reports them; sticks right x, y, left x, y.
 void pad(std::uint16_t& buttons, std::uint8_t analog[4]);
 
+// Whether nobody will picture the tick being run: a `step` of a hidden OPENRAC_TURBO run that said,
+// with "shot_in", that its next shot is still some ticks away. The window leaves its frame out
+// (frontend/frame.cpp). False with OPENRAC_DRAW_ALL, OPENRAC_SHOT or OPENRAC_PERF_CAPTURE.
+bool tick_unpictured();
+
+// The window left that tick's frame out: counted, for the log.
+void left_unpictured();
+
 // The file a picture of the window goes to, once, as the next frame is drawn (debug_overlay.cpp), or
 // empty.
 std::string take_shot();

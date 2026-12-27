@@ -19,10 +19,8 @@ export interface ReleaseNote {
   name: string;
   /** When it was published (ISO); null when only the installer's copy knows it. */
   date: string | null;
-  /** Its notes, in Markdown (as published, in English). */
+  /** Its notes, in Markdown: English, the app's language (englishOnly). */
   body: string;
-  /** Its notes in Spanish, when the installer carries them (release-v<version>.es.md). */
-  bodyEs: string | null;
   /** A pre-release on GitHub (the first test builds): the updater never offers those. */
   prerelease: boolean;
   /** Published on GitHub (seen there, or kept from there). */
@@ -59,7 +57,6 @@ export function fromGitHub(list: GitHubRelease[]): ReleaseNote[] {
         name: r.name?.trim() ? r.name.trim() : `OpenRAC: Commando ${version}`,
         date: r.published_at ?? null,
         body: r.body ?? "",
-        bodyEs: null,
         prerelease: !!r.prerelease,
         published: true,
         url: r.html_url ?? null,
@@ -68,34 +65,36 @@ export function fromGitHub(list: GitHubRelease[]): ReleaseNote[] {
   });
 }
 
-const BUNDLED_NAME = /release-v([0-9][\w.-]*?)(\.es)?\.md$/;
+const BUNDLED_NAME = /release-v([0-9][\w.-]*?)\.md$/;
 
-/** The installer's copy (file path -> its text, as Vite's import.meta.glob gives it) as notes. */
+/** The installer's copy (file path -> its text, as Vite's import.meta.glob gives it) as notes: the
+ *  English ones (release-v<version>.es.md is the download page's Spanish text, not the app's). */
 export function fromBundled(files: Record<string, string>): ReleaseNote[] {
-  const byVersion = new Map<string, ReleaseNote>();
+  return Object.entries(files).flatMap(([path, text]) => {
+    const version = BUNDLED_NAME.exec(path.replace(/\\/g, "/"))?.[1];
 
-  for (const [path, text] of Object.entries(files)) {
-    const m = BUNDLED_NAME.exec(path.replace(/\\/g, "/"));
+    if (!version || version.endsWith(".es") || !text) return [];
 
-    if (!m?.[1]) continue;
-    const version = m[1];
-    const note = byVersion.get(version) ?? {
-      version,
-      name: `OpenRAC: Commando ${version}`,
-      date: null,
-      body: "",
-      bodyEs: null,
-      prerelease: version.includes("-"),
-      published: false,
-      url: null,
-    };
+    return [
+      {
+        version,
+        name: `OpenRAC: Commando ${version}`,
+        date: null,
+        body: text,
+        prerelease: version.includes("-"),
+        published: false,
+        url: null,
+      },
+    ];
+  });
+}
 
-    if (m[2]) note.bodyEs = text;
-    else note.body = text;
-    byVersion.set(version, note);
-  }
+/** BODY without its Spanish copy: some releases' pages (0.2.10, 0.2.11) carry one after their English
+ *  text, under "# En español", and the app is in English. */
+export function englishOnly(body: string): string {
+  const at = body.search(/^#{1,2}[ \t]+En español[ \t]*\r?$/m);
 
-  return [...byVersion.values()].filter((n) => n.body || n.bodyEs);
+  return at < 0 ? body : body.slice(0, at).replace(/\s*(\r?\n-{3,})?\s*$/, "\n");
 }
 
 /** Newest first: by version, a pre-release after its release. */
@@ -107,7 +106,7 @@ export function newestFirst(a: ReleaseNote, b: ReleaseNote): number {
 
 /**
  * LISTS merged by version, later lists over earlier ones (bundled, then kept, then GitHub's): a later
- * one's text, date and page win, and what it lacks (a Spanish text only the installer has) is kept.
+ * one's text, date and page win, and what it lacks is kept. Every text comes out in English only.
  */
 export function mergeNotes(...lists: ReleaseNote[][]): ReleaseNote[] {
   const byVersion = new Map<string, ReleaseNote>();
@@ -123,7 +122,6 @@ export function mergeNotes(...lists: ReleaseNote[][]): ReleaseNote[] {
               ...was,
               ...note,
               body: note.body || was.body,
-              bodyEs: note.bodyEs ?? was.bodyEs,
               date: note.date ?? was.date,
               url: note.url ?? was.url,
               published: note.published || was.published,
@@ -134,7 +132,9 @@ export function mergeNotes(...lists: ReleaseNote[][]): ReleaseNote[] {
     }
   }
 
-  return [...byVersion.values()].sort(newestFirst);
+  return [...byVersion.values()]
+    .map((n) => ({ ...n, body: englishOnly(n.body) }))
+    .sort(newestFirst);
 }
 
 export type NoteState = "installed" | "available" | "newer" | "older";
@@ -190,8 +190,6 @@ export const KEPT_KEY = "commando-release-notes";
 
 export const SEEN_KEY = "commando-notes-seen";
 
-export const LANG_KEY = "commando-notes-lang";
-
 export function readKept(storage: Pick<Storage, "getItem"> | null): KeptNotes | null {
   try {
     const kept = JSON.parse(storage?.getItem(KEPT_KEY) ?? "null") as KeptNotes | null;
@@ -244,99 +242,52 @@ export async function fetchReleases(
 
 // ---- words ----------------------------------------------------------------------------------------
 
-export type Lang = "en" | "es";
-
 export const NOTES_TEXT = {
-  en: {
-    tab: "What's new",
-    title: "What's new",
-    lead: "Every version of OpenRAC: Commando, newest first.",
-    installed: "Installed",
-    available: "Available",
-    newer: "Newer",
-    prerelease: "Pre-release",
-    fullNotes: "Full notes",
-    onGitHub: "On GitHub",
-    refresh: "Refresh",
-    checking: "Checking GitHub…",
-    fromGitHub: (when: string) => `Up to date with GitHub · checked ${when}`,
-    offline: "GitHub could not be reached: these are the notes saved on this computer.",
-    limit: "GitHub's hourly limit is used up: these are the notes saved on this computer.",
-    failed: (why: string) => `GitHub could not be read (${why}): these are the saved notes.`,
-    savedAt: (when: string) => `Saved ${when}.`,
-    bundledOnly: "Only the notes that came with this version are here so far.",
-    updateReady: (v: string) => `Version ${v} is ready to install.`,
-    seeUpdate: "See the update",
-    none: "No patch notes yet.",
-    inEnglish: "These notes are written in English.",
-    newTitle: (v: string) => `What's new in ${v}`,
-    newLead: "The launcher has been updated. This is what changed:",
-    allNotes: "All patch notes",
-    ok: "OK",
-    since: "Since your version",
-    noDate: "date not known yet",
-  },
-  es: {
-    tab: "Novedades",
-    title: "Novedades",
-    lead: "Todas las versiones de OpenRAC: Commando, la más nueva arriba.",
-    installed: "Instalada",
-    available: "Disponible",
-    newer: "Más nueva",
-    prerelease: "Prueba",
-    fullNotes: "Notas completas",
-    onGitHub: "En GitHub",
-    refresh: "Actualizar",
-    checking: "Mirando GitHub…",
-    fromGitHub: (when: string) => `Al día con GitHub · mirado ${when}`,
-    offline: "No se pudo llegar a GitHub: estas son las notas guardadas en este equipo.",
-    limit:
-      "Se ha gastado el límite por hora de GitHub: estas son las notas guardadas en este equipo.",
-    failed: (why: string) => `No se pudo leer GitHub (${why}): estas son las notas guardadas.`,
-    savedAt: (when: string) => `Guardadas ${when}.`,
-    bundledOnly: "De momento solo están las notas que venían con esta versión.",
-    updateReady: (v: string) => `La versión ${v} está lista para instalar.`,
-    seeUpdate: "Ver la actualización",
-    none: "Todavía no hay notas.",
-    inEnglish: "Estas notas están escritas en inglés.",
-    newTitle: (v: string) => `Novedades de la ${v}`,
-    newLead: "El launcher se ha actualizado. Esto es lo que ha cambiado:",
-    allNotes: "Todas las notas",
-    ok: "Vale",
-    since: "Desde tu versión",
-    noDate: "fecha aún sin saber",
-  },
+  tab: "What's new",
+  title: "What's new",
+  lead: "Every version of OpenRAC: Commando, newest first.",
+  installed: "Installed",
+  available: "Available",
+  newer: "Newer",
+  prerelease: "Pre-release",
+  fullNotes: "Full notes",
+  onGitHub: "On GitHub",
+  refresh: "Refresh",
+  checking: "Checking GitHub…",
+  fromGitHub: (when: string) => `Up to date with GitHub · checked ${when}`,
+  offline: "GitHub could not be reached: these are the notes saved on this computer.",
+  limit: "GitHub's hourly limit is used up: these are the notes saved on this computer.",
+  failed: (why: string) => `GitHub could not be read (${why}): these are the saved notes.`,
+  savedAt: (when: string) => `Saved ${when}.`,
+  bundledOnly: "Only the notes that came with this version are here so far.",
+  updateReady: (v: string) => `Version ${v} is ready to install.`,
+  seeUpdate: "See the update",
+  none: "No patch notes yet.",
+  newTitle: (v: string) => `What's new in ${v}`,
+  newLead: "The launcher has been updated. This is what changed:",
+  allNotes: "All patch notes",
+  ok: "OK",
+  since: "Since your version",
 } as const;
 
-/** NOTE's text in LANG: the Spanish one when the installer carries it, else the English one. */
-export function bodyIn(note: ReleaseNote, lang: Lang): { text: string; translated: boolean } {
-  if (lang === "es" && note.bodyEs) return { text: note.bodyEs, translated: true };
-
-  return { text: note.body ? note.body : (note.bodyEs ?? ""), translated: lang === "en" };
-}
-
-/** ISO as a short date in LANG: `28 Nov 2026`, `28 nov 2026`. */
-export function shortDate(iso: string, lang: Lang): string {
+/** ISO as a short date: `28 Nov 2026`. */
+export function shortDate(iso: string): string {
   const d = new Date(iso);
 
   if (Number.isNaN(d.getTime())) return "";
 
-  return d.toLocaleDateString(lang === "es" ? "es-ES" : "en-GB", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  });
+  return d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
 }
 
-/** How long ago AT was, in LANG: `just now`, `5 min ago`, `3 h ago`, else its date. */
-export function ago(at: number, now: number, lang: Lang): string {
+/** How long ago AT was: `just now`, `5 min ago`, `3 h ago`, else its date. */
+export function ago(at: number, now: number): string {
   const min = Math.max(0, Math.round((now - at) / 60_000));
 
-  if (min < 1) return lang === "es" ? "ahora mismo" : "just now";
-  if (min < 60) return lang === "es" ? `hace ${min} min` : `${min} min ago`;
+  if (min < 1) return "just now";
+  if (min < 60) return `${min} min ago`;
   const h = Math.round(min / 60);
 
-  if (h < 24) return lang === "es" ? `hace ${h} h` : `${h} h ago`;
+  if (h < 24) return `${h} h ago`;
 
-  return shortDate(new Date(at).toISOString(), lang);
+  return shortDate(new Date(at).toISOString());
 }
