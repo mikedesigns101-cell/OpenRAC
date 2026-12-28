@@ -38,8 +38,6 @@
 #define MOBY_SPHERE 0x00u
 #define MOBY_POS 0x10u
 #define MOBY_STATE 0x20u
-#define MOBY_OCCLUSION 0x36u
-#define OCCLUSION_ALWAYS 0x7F80u
 #define MOBY_PVARS 0x68u
 #define MOBY_OCLASS 0xAAu
 #define MOBY_SIZE 0x100u
@@ -222,9 +220,6 @@ int rac2_moby_relocate(int32_t slot, float to[3], uint32_t flags) {
         delta[k] = to[k] - was[k];
     }
     put_floats(m + MOBY_POS, to);
-    /* The level's baked visibility is of the place it was put at: always drawn, as the game's own spawns are
-     * (LEVEL.md, moby record +0x5C). Left as it was, a level's enemy moved elsewhere was never drawn nor woke. */
-    GREF(uint16_t, m + MOBY_OCCLUSION) = OCCLUSION_ALWAYS;
     /* The sphere is kept in 1/1024 units (func_002A4E68; profile.cpp's moby_sphere): moved in world
      * units it stayed at the old place, and MobyProc's distance test culled the moby there (a
      * Chickenbot copied out of its drop ship ran at Ratchet unseen). */
