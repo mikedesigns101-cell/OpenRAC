@@ -143,8 +143,10 @@ void solids_frame() {
             continue;
         }
         const float origin[3] = {p.matrix[12], p.matrix[13], p.matrix[14]};
+        // Its own number even when its carrier went (a death's reload clears the mobys, not the program): asked for a
+        // new one, each death kept the old ones taken, and the third had none left of the 64.
         const int id = detail::g_play->solid_set(
-            alive ? s.host : -1, origin, world.data(), static_cast<int>(n), s.triangles.data(),
+            s.host, origin, world.data(), static_cast<int>(n), s.triangles.data(),
             static_cast<int>(s.triangles.size() / 3), s.surface
         );
         if (id < 0) {
