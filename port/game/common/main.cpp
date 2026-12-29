@@ -644,7 +644,9 @@ void load_mods() {
                 return 0;
             }
 
-            const auto pose = scene::moby_pose_matrices(ram, moby);
+            // Held: a mod reads a moby's joints one by one, and posing it again for each is the
+            // joint count squared.
+            const auto& pose = scene::moby_pose_matrices_held(ram, moby);
 
             // A joint the pose does not have gives no frame.
             if (static_cast<std::size_t>(joint) >= pose.size()) {

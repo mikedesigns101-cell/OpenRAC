@@ -108,6 +108,43 @@ int main() {
     CHECK(scene::moby_palette(ram, kMoby) == in_ram);
     CHECK(scene::moby_pose_matrices(ram, kMoby).size() == 2);
 
+    // The held pose: given again while nothing it is made from changed, and never a stale one.
+    {
+        const auto same = [&] {
+            const auto& held = scene::moby_pose_matrices_held(ram, kMoby);
+            CHECK(held == scene::moby_pose_matrices(ram, kMoby));
+            return held.data();
+        };
+        const auto changed = [&](const auto& write) {
+            const auto before = scene::moby_pose_matrices_held(ram, kMoby);
+            write();
+            CHECK(scene::moby_pose_matrices_held(ram, kMoby) != before);
+            same();
+        };
+        const auto* first = same();
+
+        CHECK(same() == first);
+        // A key rewritten where it stands (a blend's snapshot slot).
+        changed([&] { put<std::int16_t>(ram, kKey + 0x18 + 0, kOne / 2); });
+        // The rest table.
+        changed([&] { put<float>(ram, kRest + 0x10, 32.0f); });
+        // Another key, as moby_play_anim points the moby at one.
+        constexpr std::uint32_t kOtherKey = 0x3800;
+        std::memcpy(ram.data() + kOtherKey, ram.data() + kKey, 0x20);
+        put<std::int16_t>(ram, kOtherKey + 0x10 + 4, kOne / 2);
+        changed([&] { put<std::uint32_t>(ram, kMoby + kFields + 0x18, kOtherKey); });
+        // The moby's own modifier, rewritten where it stands.
+        changed([&] { put<float>(port, kPortNode + 0x30, 100.0f); });
+        // The port's own modifiers (moby_set_joints).
+        openrac::assets::rac1::JointModifier m;
+        m.joint = 1;
+        m.trans = {0.0f, 50.0f, 0.0f};
+        changed([&] { scene::set_extra_joint_modifiers(kMoby, {m}); });
+        m.trans = {0.0f, 60.0f, 0.0f};
+        changed([&] { scene::set_extra_joint_modifiers(kMoby, {m}); });
+        changed([&] { scene::set_extra_joint_modifiers(kMoby, {}); });
+    }
+
     // A pose that comes out NaN is not drawn posed (the moby is drawn as stored).
     put<float>(port, kPortNode + 0x10, std::numeric_limits<float>::quiet_NaN());
     CHECK(scene::moby_palette(ram, kMoby).empty());

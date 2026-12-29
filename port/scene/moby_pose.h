@@ -92,6 +92,14 @@ std::vector<assets::rac1::JointMatrix> moby_pose_matrices(
     std::span<const std::uint8_t> ram, std::uint32_t moby
 );
 
+// moby_pose_matrices for a caller that asks for one joint at a time (openrac_api.moby_joint_frame):
+// the last pose is kept, and given again only when the evaluator would be given exactly the same
+// (keys, blend, rest, modifiers and layers, all read again here), so never a stale one. The
+// reference holds until this thread's next call.
+const std::vector<assets::rac1::JointMatrix>& moby_pose_matrices_held(
+    std::span<const std::uint8_t> ram, std::uint32_t moby
+);
+
 // How far apart two frames of a class pose its joints: the largest turn of any joint (radians) and
 // the largest move of any joint's translation (packed model units). A joint a frame does not
 // translate stands at its rest translation, as the evaluator leaves it.
