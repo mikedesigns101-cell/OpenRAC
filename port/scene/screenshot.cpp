@@ -2,10 +2,12 @@
 // Copyright (c) 2026 the OpenRAC contributors
 //
 // screenshot.h's PNG writing: stb_image_write encodes the frame, png_text adds the text chunks,
-// and one background thread writes the queued shots in order.
+// and a background thread writes the queued shots in order (or several, out of order:
+// OPENRAC_SHOT_THREADS).
 
 #include "scene/screenshot.h"
 
+#include <algorithm>
 #include <condition_variable>
 #include <deque>
 #include <filesystem>
@@ -15,7 +17,9 @@
 #include <optional>
 #include <stb_image_write.h>
 #include <thread>
+#include <vector>
 
+#include "common/env.h"
 #include "common/jpeg_text.h"
 #include "common/log.h"
 
@@ -23,7 +27,8 @@ namespace openrac::scene {
 
 namespace {
 
-// One thread, so a run's shots are written one at a time, in order.
+// One thread, so a run's shots are written one at a time, in order. A test run that takes dozens
+// and waits for them at exit asks for more (OPENRAC_SHOT_THREADS).
 struct Writer {
     // Guards `jobs` and `closing`.
     std::mutex lock;
@@ -33,27 +38,50 @@ struct Writer {
     std::deque<std::function<void()>> jobs;
     // True once the writer is being destroyed. Guarded by `lock`.
     bool closing = false;
-    // The writer's thread, started with the Writer.
-    std::thread thread{[this] { run(); }};
+    // The writer's threads, started with the Writer.
+    std::vector<std::thread> threads;
 
-    Writer() = default;
+    Writer() {
+        constexpr std::int64_t kMostThreads = 8;
+        const auto count =
+            std::clamp<std::int64_t>(env::integer(env::Var::ShotThreads, 1), 1, kMostThreads);
+
+        // The same pixels, encoded in a fraction of the time: one filter for every row instead of
+        // five tried on each, and a shorter search. Set before any thread reads them.
+        if (count > 1) {
+            constexpr int kFilterUp = 2;
+            constexpr int kQuickSearch = 5;  // the least stb takes
+            stbi_write_force_png_filter = kFilterUp;
+            stbi_write_png_compression_level = kQuickSearch;
+        }
+
+        // Each takes the oldest job left.
+        for (std::int64_t i = 0; i < count; ++i) {
+            threads.emplace_back([this] { run(); });
+        }
+    }
+
     Writer(const Writer&) = delete;
     Writer& operator=(const Writer&) = delete;
     Writer(Writer&&) = delete;
     Writer& operator=(Writer&&) = delete;
 
-    // Writes the jobs still queued, then stops and joins the thread (at exit, for the static
+    // Writes the jobs still queued, then stops and joins the threads (at exit, for the static
     // writer).
     ~Writer() {
         {
             const std::lock_guard held(lock);
             closing = true;
         }
-        wake.notify_one();
-        thread.join();
+        wake.notify_all();
+
+        // Each ends once the queue is empty.
+        for (std::thread& thread : threads) {
+            thread.join();
+        }
     }
 
-    // Runs the jobs on the writer's thread until it is closing and the queue is empty.
+    // Runs the jobs on a writer's thread until it is closing and the queue is empty.
     void run() {
         std::unique_lock held(lock);
 

@@ -231,6 +231,7 @@ enum class Var : std::uint16_t {
     Shot,
     ShotBetween,
     ShotFrom,
+    ShotThreads,
     ShowMissing,
     SkipScenes,
     SkySpriteOrderOff,
