@@ -149,7 +149,7 @@ WATER_PROFILES = "port/enhanced/water/profiles"
 # Every assets/<x> of the package must be listed here or in MOD_SKIP: copy_mod refuses an unknown one.
 MOD_KEEP = ("openrac-mod.json", "README.md", "LICENSE", "LICENSE-OFL-Inter.txt", "LICENSE-OFL-Orbitron.txt",
             "lib", "efectos", "forja", "assets/misiones", "assets/commandos", "assets/armas", "assets/bench", "assets/accesorios")
-MOD_SKIP = ()
+MOD_SKIP = ("assets/planetas",)  # the new planets, not finished: not for the player yet
 # Where the launcher's page keeps the mod's id and version (--mod checks the package against it).
 COMMANDO_TS = "launcher/src/lib/commando.ts"
 
