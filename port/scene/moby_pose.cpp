@@ -940,14 +940,25 @@ bool pose_finite(const std::vector<rac1::JointMatrix>& pose) {
     return true;
 }
 
-std::vector<rac1::JointMatrix> evaluate_moby(
+// Everything the evaluator is given for a moby, as read from memory now. Move it, never copy it:
+// `layers` points into `layer_keys`.
+struct PoseInputs {
+    rac1::MobyAnimClass anim;
+    MobyKeys key;
+    std::vector<rac1::JointModifier> mods;
+    std::vector<rac1::MobyFrame> layer_keys;
+    std::vector<rac1::PoseLayer> layers;
+};
+
+// Reads them; none when the moby cannot be posed.
+std::optional<PoseInputs> read_pose_inputs(
     std::span<const std::uint8_t> ram, std::uint32_t moby, bool bind, const AnimKeys* keys
 ) {
     const auto cls = at<std::uint32_t>(ram, moby + 0x24);
 
     // A moby whose class header cannot be read is drawn as stored.
     if (!inside(ram, cls, 0x48)) {
-        return {};
+        return std::nullopt;
     }
 
     const std::size_t joints = at<std::uint8_t>(ram, cls + 0x08);
@@ -957,27 +968,38 @@ std::vector<rac1::JointMatrix> evaluate_moby(
     // A class with no joints, too many, or an unreadable skeleton or rest table is not posed.
     if (joints == 0 || joints > kMaxJoints || !inside(ram, skeleton, 0x40 * joints)
         || !inside(ram, common_trans, 0x10 * joints)) {
-        return {};
+        return std::nullopt;
     }
 
     const std::uint32_t fields = moby + g_pose_setup.anim_fields;
-    const MobyKeys key = read_moby_keys(ram, fields, joints, keys);
+    PoseInputs in;
+
+    in.key = read_moby_keys(ram, fields, joints, keys);
 
     // No readable key: the moby is drawn as stored.
-    if (!key.a) {
-        return {};
+    if (!in.key.a) {
+        return std::nullopt;
     }
 
-    const rac1::MobyAnimClass anim = read_anim_class(ram, joints, skeleton, common_trans, bind);
-    std::vector<rac1::JointModifier> mods = read_modifiers(ram, fields);
-    std::vector<rac1::MobyFrame> layer_keys;
+    in.anim = read_anim_class(ram, joints, skeleton, common_trans, bind);
+    in.mods = read_modifiers(ram, fields);
+    in.layer_keys.reserve(16);
+    in.layers = read_pose_layers(ram, fields, joints, in.layer_keys);
+    add_extra_modifiers(moby, in.mods);
 
-    layer_keys.reserve(16);
-    const std::vector<rac1::PoseLayer> layers = read_pose_layers(ram, fields, joints, layer_keys);
+    return in;
+}
 
-    add_extra_modifiers(moby, mods);
+// The evaluator on them: a pure function of what `in` holds.
+std::vector<rac1::JointMatrix> solve_pose(const PoseInputs& in) {
     std::vector<rac1::JointMatrix> pose = rac1::evaluate_keys(
-        anim, &*key.a, key.b ? &*key.b : nullptr, key.t, key.plain, mods, layers
+        in.anim,
+        &*in.key.a,
+        in.key.b ? &*in.key.b : nullptr,
+        in.key.t,
+        in.key.plain,
+        in.mods,
+        in.layers
     );
 
     // A joint the console would have sent to infinity or NaN (whatever its data held): the moby is
@@ -989,7 +1011,68 @@ std::vector<rac1::JointMatrix> evaluate_moby(
     return pose;
 }
 
+// Whether two keys are the same one, or both none: the records are read from the payload.
+bool same_frame(const rac1::MobyFrame* a, const rac1::MobyFrame* b) {
+    if (a == nullptr || b == nullptr) {
+        return a == b;
+    }
+
+    return std::memcmp(&a->header, &b->header, sizeof a->header) == 0 && a->payload == b->payload;
+}
+
+bool same_modifier(const rac1::JointModifier& a, const rac1::JointModifier& b) {
+    return a.joint == b.joint && a.mode == b.mode && a.weight == b.weight && a.quat == b.quat
+           && a.scale == b.scale && a.trans == b.trans;
+}
+
+bool same_record(const rac1::PoseRecord& a, const rac1::PoseRecord& b) {
+    return a.joint == b.joint && a.quat == b.quat && a.scale == b.scale && a.trans == b.trans;
+}
+
+bool same_layer(const rac1::PoseLayer& a, const rac1::PoseLayer& b) {
+    return a.t == b.t && a.plain == b.plain && a.weight == b.weight && a.joints == b.joints
+           && same_frame(a.a, b.a) && same_frame(a.b, b.b)
+           && std::ranges::equal(a.records, b.records, same_record);
+}
+
+// Whether solve_pose would be given the same: every member of PoseInputs it takes.
+bool same_inputs(const PoseInputs& a, const PoseInputs& b) {
+    return a.key.t == b.key.t && a.key.plain == b.key.plain
+           && same_frame(a.key.a ? &*a.key.a : nullptr, b.key.a ? &*b.key.a : nullptr)
+           && same_frame(a.key.b ? &*a.key.b : nullptr, b.key.b ? &*b.key.b : nullptr)
+           && a.anim.joint_count == b.anim.joint_count && a.anim.parent_word == b.anim.parent_word
+           && a.anim.rest == b.anim.rest && a.anim.skeleton == b.anim.skeleton
+           && std::ranges::equal(a.mods, b.mods, same_modifier)
+           && std::ranges::equal(a.layers, b.layers, same_layer);
+}
+
+std::vector<rac1::JointMatrix> evaluate_moby(
+    std::span<const std::uint8_t> ram, std::uint32_t moby, bool bind, const AnimKeys* keys
+) {
+    const auto in = read_pose_inputs(ram, moby, bind, keys);
+
+    return in ? solve_pose(*in) : std::vector<rac1::JointMatrix>{};
+}
+
 }  // namespace
+
+const std::vector<rac1::JointMatrix>& moby_pose_matrices_held(
+    std::span<const std::uint8_t> ram, std::uint32_t moby
+) {
+    thread_local std::optional<PoseInputs> held;
+    thread_local std::vector<rac1::JointMatrix> pose;
+    std::optional<PoseInputs> now = read_pose_inputs(ram, moby, false, nullptr);
+
+    if (!now) {
+        held.reset();
+        pose.clear();
+    } else if (!held || !same_inputs(*held, *now)) {
+        pose = solve_pose(*now);
+        held = std::move(now);
+    }
+
+    return pose;
+}
 
 void set_extra_joint_modifiers(std::uint32_t moby, std::vector<rac1::JointModifier> mods) {
     const std::lock_guard<std::mutex> lock(g_pose_setup.extra_lock);

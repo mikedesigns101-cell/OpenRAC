@@ -662,6 +662,9 @@ openrac_add_c_test(rac2_bolt_limit)
 # LoadLevelData leaves one.
 openrac_add_c_test(rac2_enemy_copies NO_STRICT_ALIASING MATH
   INCLUDES tests/rac2_host game/rac2/host game/rac2-ntsc/host runtime/include)
+# Going Commando's level recipes: a level's gameplay file changed as it loads.
+openrac_add_c_test(rac2_level_recipe NO_STRICT_ALIASING MATH
+  INCLUDES tests/rac2_host game/rac2/host game/rac2-ntsc/host runtime/include)
 openrac_add_c_test(rac2_options_language
   INCLUDES runtime/include game/common/include "${PROJECT_SOURCE_DIR}/../sdk/include")
 # Going Commando's weapon shots for the mods (on_weapon_fire, weapon_refire, on_shot_end,

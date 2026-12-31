@@ -622,3 +622,27 @@ rac2.moby.item_reward_trigger.update (Moby_ItemRewardTrigger_Update) void(u32): 
 ```lua
 type Moby_ItemRewardTrigger_UpdateFn = (moby: number) -> ()
 ```
+
+### `Moby_WalkByFrameFn`
+
+rac2.moby.walk_by_frame (Moby_WalkByFrame) void(u32,u32): The walk of a big enemy, each tick of its walking states: moby steps along its facing by the walk table's entry for its animation frame, turns towards target (the game address of a point, three f32) and, on frames 5 and 15, scatters dust at a foot. Three copies, one hook point: Barlow's saurian (class 2234, object_move_along_anim_sparks), which also takes its height from the floor below, 0 where there is none (it then deletes itself for being under 40), and Joba's Saur-Beast (3335, joba_walk_and_scatter_dust) and arena fighters (3575 and 3577, joba_fighter_walk_dust). The frame is not held to the table, which ends with the class's own walk: shown another clip there, the step is whatever word follows it. A replacement can call the original and put moby back.
+
+```lua
+type Moby_WalkByFrameFn = (moby: number, target: number) -> ()
+```
+
+### `Moby_DeleteFn`
+
+rac2.moby.delete (Moby_Delete) void(u32): A moby deleted (moby_mark_spawned in the decompilation: its state byte to 0xFE, or 0xFD in the pool, and the tick its slot is free): every deletion of the game's comes here, a class's own update's and a script's, and the port's own. It may run in the middle of that moby's update, which goes on after it. A replacement that does not call the original leaves the moby alive and in play.
+
+```lua
+type Moby_DeleteFn = (moby: number) -> ()
+```
+
+### `Moby_WanderFn`
+
+rac2.moby.wander (Moby_Wander) void(u32,u32,f32,f32): The walk around a spot of the classes that patrol one (moby_wander_around_home_point: Barlow's saurian 2234, Joba's Saur-Beast 3335 and others), each tick of it: moby turns to the heading of state (its spot, heading and timers, 0x30 bytes in its pvars) and steps along it by that state's speed. Its height is then the floor's below it, 0 where there is none, whatever its height was. A replacement can call the original and put moby back.
+
+```lua
+type Moby_WanderFn = (moby: number, state: number, speed: number, slope: number) -> ()
+```

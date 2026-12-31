@@ -1028,6 +1028,66 @@
         "ntsc2": "func_003342A8"
       },
       "about": "Updates a reward trigger (item_reward_trigger_update): the scene of a story or reward spot on any level. It waits for the hero in its region, plays its scenes, then puts its planet on the ship's map (Planet_Unlock) and marks its moby group done. At its first update it deletes itself, unplayed, when its planet is on the map already (the byte at 0x1A7BC8 + planet, NTSC-U v1.01) or its group is done, so a replacement can show it another state of the map around the original."
+    },
+    {
+      "id": "rac2.moby.walk_by_frame",
+      "name": "Moby_WalkByFrame",
+      "signature": "void(u32,u32)",
+      "params": [
+        "moby",
+        "target"
+      ],
+      "symbols": {
+        "ntsc": "func_L04_003E5B10",
+        "pal": "func_L04_003E99C0",
+        "ntsc2": "func_L04_003E6FC0"
+      },
+      "copies": {
+        "ntsc": [
+          "func_L11_00432628",
+          "func_L11_00456070"
+        ],
+        "pal": [
+          "func_L11_00437B08",
+          "func_L11_0045BC60"
+        ],
+        "ntsc2": [
+          "func_L11_00433E68",
+          "func_L11_00457AC8"
+        ]
+      },
+      "about": "The walk of a big enemy, each tick of its walking states: moby steps along its facing by the walk table's entry for its animation frame, turns towards target (the game address of a point, three f32) and, on frames 5 and 15, scatters dust at a foot. Three copies, one hook point: Barlow's saurian (class 2234, object_move_along_anim_sparks), which also takes its height from the floor below, 0 where there is none (it then deletes itself for being under 40), and Joba's Saur-Beast (3335, joba_walk_and_scatter_dust) and arena fighters (3575 and 3577, joba_fighter_walk_dust). The frame is not held to the table, which ends with the class's own walk: shown another clip there, the step is whatever word follows it. A replacement can call the original and put moby back."
+    },
+    {
+      "id": "rac2.moby.delete",
+      "name": "Moby_Delete",
+      "signature": "void(u32)",
+      "params": [
+        "moby"
+      ],
+      "symbols": {
+        "ntsc": "func_0029F338",
+        "pal": "func_0029FCF8",
+        "ntsc2": "func_002A0170"
+      },
+      "about": "A moby deleted (moby_mark_spawned in the decompilation: its state byte to 0xFE, or 0xFD in the pool, and the tick its slot is free): every deletion of the game's comes here, a class's own update's and a script's, and the port's own. It may run in the middle of that moby's update, which goes on after it. A replacement that does not call the original leaves the moby alive and in play."
+    },
+    {
+      "id": "rac2.moby.wander",
+      "name": "Moby_Wander",
+      "signature": "void(u32,u32,f32,f32)",
+      "params": [
+        "moby",
+        "state",
+        "speed",
+        "slope"
+      ],
+      "symbols": {
+        "ntsc": "func_002AE8C0",
+        "pal": "func_002AF420",
+        "ntsc2": "func_002AF728"
+      },
+      "about": "The walk around a spot of the classes that patrol one (moby_wander_around_home_point: Barlow's saurian 2234, Joba's Saur-Beast 3335 and others), each tick of it: moby turns to the heading of state (its spot, heading and timers, 0x30 bytes in its pvars) and steps along it by that state's speed. Its height is then the floor's below it, 0 where there is none, whatever its height was. A replacement can call the original and put moby back."
     }
   ]
 }

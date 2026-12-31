@@ -4,7 +4,8 @@
  * The collision triangles in a box, for mods (openrac_api.collision_triangles). The level's
  * collision uses Ratchet & Clank's format (rac1/host/collision.c): a tree of 4-unit cells whose
  * leaves hold packed vertices and faces. Its root is the first word of g_collision_hit. After the
- * level come the collision meshes of the live mobys near the box (crates, ships, doors). */
+ * level come the collision meshes of the live mobys near the box (crates, ships, doors, and the
+ * carriers of the mods' solids, bench.c). */
 #include <math.h>
 #include <stdint.h>
 
@@ -243,8 +244,8 @@ static void level_triangles(gaddr mesh, Sink* s) {
 static void moby_mesh(gaddr m, int32_t slot, Sink* s) {
     const gaddr blob = U32(m + MOBY_COLLISION);
 
-    /* A moby whose collision pointer is not in guest RAM has no mesh to read. */
-    if (!rac2_ram_at(blob, 0x10u)) {
+    /* A moby whose collision pointer is not memory (a solid's is the port's) has no mesh to read. */
+    if (!rac2_memory_at(blob, 0x10u)) {
         return;
     }
 
@@ -261,8 +262,8 @@ static void moby_mesh(gaddr m, int32_t slot, Sink* s) {
     const gaddr verts = blob + 0x10u + (primitives & 0x7fffffffu);
     const gaddr faces = verts + (gaddr)vertex_bytes;
 
-    /* Sizes that run past guest RAM are bad data; the moby is skipped. */
-    if (!rac2_ram_at(verts, (uint32_t)vertex_bytes + (uint32_t)face_bytes)) {
+    /* Sizes that run past the memory are bad data; the moby is skipped. */
+    if (!rac2_memory_at(verts, (uint32_t)vertex_bytes + (uint32_t)face_bytes)) {
         return;
     }
 

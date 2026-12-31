@@ -184,7 +184,7 @@ Its developer traces (the `OPENRAC_*` switches below) print to stderr.
 ## Configuration
 
 The game fixes of `differences.json` (the launcher's game fixes), and the `OPENRAC_*` variables
-read through `openrac/host_env.h`: `OPENRAC_DEVELOPER`, `OPENRAC_DIRECT`, `OPENRAC_MAP_WATCH`,
+read through `openrac/host_env.h`: `OPENRAC_DEVELOPER`, `OPENRAC_DIRECT`, `OPENRAC_LEVEL_RECIPES`, `OPENRAC_MAP_WATCH`,
 `OPENRAC_MOBY_EXTRA`, `OPENRAC_PICK_TRACE`, `OPENRAC_PLAY_TRACE`, `OPENRAC_PLAY_TRACE_SAVE`,
 `OPENRAC_RAC2_DEATH_TRACE`, `OPENRAC_STRIP_TRACE`, `OPENRAC_UI_LOG` and `OPENRAC_UI_SKIP`; see
 [DEBUGGING.md](../../../docs/port/DEBUGGING.md).
@@ -196,6 +196,7 @@ read through `openrac/host_env.h`: `OPENRAC_DEVELOPER`, `OPENRAC_DIRECT`, `OPENR
 - `rac2_effect_attachment`, `rac2_hero_attachments`: render anchors and the hero shadow rig.
 - `rac2_enemy_copies`, `rac2_weapon_shots`, `rac2_weapon_culling`: the mods' enemy copies, weapon
   shots and target picks.
+- `rac2_level_recipe`: a level put together by a recipe as it loads.
 - `rac2_options_language`, `rac2_save`: the options' language rows and the save reads.
 - `rac2_moby_view`: the profile's view of the mobys.
 - `keyboard_mouse_rac2`: the built-in keyboard and mouse.

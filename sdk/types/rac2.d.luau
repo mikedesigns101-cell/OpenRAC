@@ -76,6 +76,9 @@ type HookPoint =
     | "rac2.camera.follow.read_stick"
     | "rac2.moby.boldan_clock.update"
     | "rac2.moby.item_reward_trigger.update"
+    | "rac2.moby.walk_by_frame"
+    | "rac2.moby.delete"
+    | "rac2.moby.wander"
     | "Arena_Prize"
     | "ArmorVendor_BuildList"
     | "ArmorVendor_Buy"
@@ -110,6 +113,7 @@ type HookPoint =
     | "Moby_BoxBreakerPickup_Update"
     | "Moby_ChargeBootsRider_Update"
     | "Moby_CountKill"
+    | "Moby_Delete"
     | "Moby_DynamoPickup_Update"
     | "Moby_EndakoRescue_Update"
     | "Moby_GetHitMessage"
@@ -133,6 +137,8 @@ type HookPoint =
     | "Moby_ThermanatorSeller_Update"
     | "Moby_TodanoTrader_Update"
     | "Moby_TractorBeamSeller_Update"
+    | "Moby_WalkByFrame"
+    | "Moby_Wander"
     | "Planet_Unlock"
     | "PlatinumBolts_CountTotal"
     | "QuickSelect_Draw"
@@ -291,6 +297,12 @@ type FollowCamera_ReadStickFn = (camera: number, turn: number, tilt: number) -> 
 type Moby_BoldanClock_UpdateFn = (moby: number) -> ()
 -- rac2.moby.item_reward_trigger.update (Moby_ItemRewardTrigger_Update) void(u32): Updates a reward trigger (item_reward_trigger_update): the scene of a story or reward spot on any level. It waits for the hero in its region, plays its scenes, then puts its planet on the ship's map (Planet_Unlock) and marks its moby group done. At its first update it deletes itself, unplayed, when its planet is on the map already (the byte at 0x1A7BC8 + planet, NTSC-U v1.01) or its group is done, so a replacement can show it another state of the map around the original.
 type Moby_ItemRewardTrigger_UpdateFn = (moby: number) -> ()
+-- rac2.moby.walk_by_frame (Moby_WalkByFrame) void(u32,u32): The walk of a big enemy, each tick of its walking states: moby steps along its facing by the walk table's entry for its animation frame, turns towards target (the game address of a point, three f32) and, on frames 5 and 15, scatters dust at a foot. Three copies, one hook point: Barlow's saurian (class 2234, object_move_along_anim_sparks), which also takes its height from the floor below, 0 where there is none (it then deletes itself for being under 40), and Joba's Saur-Beast (3335, joba_walk_and_scatter_dust) and arena fighters (3575 and 3577, joba_fighter_walk_dust). The frame is not held to the table, which ends with the class's own walk: shown another clip there, the step is whatever word follows it. A replacement can call the original and put moby back.
+type Moby_WalkByFrameFn = (moby: number, target: number) -> ()
+-- rac2.moby.delete (Moby_Delete) void(u32): A moby deleted (moby_mark_spawned in the decompilation: its state byte to 0xFE, or 0xFD in the pool, and the tick its slot is free): every deletion of the game's comes here, a class's own update's and a script's, and the port's own. It may run in the middle of that moby's update, which goes on after it. A replacement that does not call the original leaves the moby alive and in play.
+type Moby_DeleteFn = (moby: number) -> ()
+-- rac2.moby.wander (Moby_Wander) void(u32,u32,f32,f32): The walk around a spot of the classes that patrol one (moby_wander_around_home_point: Barlow's saurian 2234, Joba's Saur-Beast 3335 and others), each tick of it: moby turns to the heading of state (its spot, heading and timers, 0x30 bytes in its pvars) and steps along it by that state's speed. Its height is then the floor's below it, 0 where there is none, whatever its height was. A replacement can call the original and put moby back.
+type Moby_WanderFn = (moby: number, state: number, speed: number, slope: number) -> ()
 
 declare openrac: {
     game: string,
