@@ -146,8 +146,7 @@ def reparse_points(folder: Path) -> list[Path]:
 def remove_worktree(proyecto: Path, wt: Path):
     """Takes away a release worktree (this script made it), unless it holds links to somewhere else."""
     if not wt.exists():
-        git(proyecto, "worktree", "prune")
-        return
+        return  # no prune: the project keeps the records of other worktrees whose folder is away
     links = reparse_points(wt)
     if links:
         sys.exit(f"{wt} has links to other folders ({links[0]}): take them out by hand before it is removed")
@@ -299,7 +298,7 @@ def main() -> int:
     # 1. The project at the mod's commit, and the SDK of the game's commit.
     wt = proyecto / ".worktrees" / f"release-{main_commit}"
     remove_worktree(proyecto, wt)
-    run(["git", "-C", proyecto, "worktree", "add", "--detach", wt, main_commit])
+    run(["git", "-C", proyecto, "worktree", "add", "-f", "--detach", wt, main_commit])
     sdk = wt / "build" / f"sdk-{exe_commit}"
     sdk.mkdir(parents=True, exist_ok=True)
     tar = subprocess.run(["git", "-C", str(port), "archive", exe_commit, "sdk"], check=True, capture_output=True).stdout
