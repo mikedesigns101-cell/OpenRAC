@@ -22,7 +22,10 @@
 
   /** Closed while it was being sent: a toast says how it went. */
   let closed = false;
-  onDestroy(() => (closed = true));
+  onDestroy(() => {
+    closed = true;
+    if (!sending) busy = false;
+  });
   let sending = $state(false);
   let error = $state<string | null>(null);
   /** The code this very press got back: thanked for. */
@@ -31,6 +34,8 @@
   let before = $state<string | null>(null);
   let open = $state(false);
   let text = $state<string | null>(null);
+  /** The file that text is of. */
+  let shown = "";
 
   $effect(() => {
     if (app.reportsChanged >= 0 && game)
@@ -45,6 +50,9 @@
     if (!open) return;
     const line = note;
     const what = file;
+
+    if (what !== shown) text = null;
+    shown = what;
     let live = true;
     const show = (t: string) => {
       if (live) text = t;
@@ -72,6 +80,7 @@
       thanks = await api.reportSend(game, file, note);
       if (ask) note = "";
       app.reportsChanged++; // the other button for the same report says it went
+      if (closed) busy = false;
       if (ask && closed) toast(`Sent. Thank you! Report ${thanks}`);
     } catch (e) {
       error = e instanceof Error ? e.message : String(e);
@@ -113,7 +122,7 @@
         rows="6"
         maxlength="2000"
         bind:value={note}
-        disabled={sending}
+        disabled={busy}
         aria-label={ask}
         placeholder={`${ask} Add your Discord name if you would like an answer.`}></textarea>
     {/if}
@@ -121,7 +130,7 @@
       <button
         class="primary"
         onclick={() => void send()}
-        disabled={sending || (!!ask && !note.trim())}
+        disabled={busy || (!!ask && !note.trim())}
       >
         {#if sending}<span class="spinner"></span>Sending…{:else}<Icon
             name="upload"

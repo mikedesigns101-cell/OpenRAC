@@ -1,6 +1,7 @@
 <script module lang="ts">
-  /** What is written and not sent yet: closing the window does not lose it. */
-  const draft = $state({ note: "" });
+  /** What is written and not sent yet, which kind, and whether it is on its way: closing the window
+   *  does not lose it. */
+  const draft = $state({ note: "", at: 0, busy: false });
 </script>
 
 <script lang="ts">
@@ -18,9 +19,7 @@
     { file: "bug", label: "Report a bug", ask: "What happened, and where in the game?" },
     { file: "suggestion", label: "Suggest something", ask: "What would you add or change?" },
   ] as const;
-  let at = $state(0);
-  let busy = $state(false);
-  const kind = $derived(KINDS[at] ?? KINDS[0]);
+  const kind = $derived(KINDS[draft.at] ?? KINDS[0]);
 </script>
 
 <svelte:window
@@ -47,8 +46,11 @@
     <div class="body">
       <div class="segmented" role="radiogroup" aria-label="What is it?">
         {#each KINDS as k, i (k.file)}
-          <button role="radio" aria-checked={at === i} disabled={busy} onclick={() => (at = i)}
-            >{k.label}</button
+          <button
+            role="radio"
+            aria-checked={draft.at === i}
+            disabled={draft.busy}
+            onclick={() => (draft.at = i)}>{k.label}</button
           >
         {/each}
       </div>
@@ -57,7 +59,7 @@
         file={kind.file}
         ask={kind.ask}
         bind:note={draft.note}
-        bind:busy
+        bind:busy={draft.busy}
       />
     </div>
   </div>
@@ -131,6 +133,10 @@
     border: none;
     color: var(--dim);
     padding: 4px 8px;
+  }
+
+  .segmented {
+    align-self: flex-start;
   }
 
   .body {
