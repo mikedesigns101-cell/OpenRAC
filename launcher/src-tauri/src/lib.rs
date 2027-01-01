@@ -1221,7 +1221,11 @@ async fn report_out(
     note: String,
     send: bool,
 ) -> Result<String, String> {
-    let data = game_data(&state, &game)?;
+    let data = match game_data(&state, &game) {
+        // Nothing set up yet: what the player writes still goes, with this launcher's own log.
+        Err(_) if report_send::WRITTEN.contains(&file.as_str()) => sent_reports()?.with_extension("none"),
+        data => data?,
+    };
     let version = app.package_info().version.to_string();
     // The online name and its key say who this is too.
     let more = {
