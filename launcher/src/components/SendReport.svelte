@@ -4,16 +4,25 @@
   // "What is sent", the very text that goes. Nothing is sent until the button is pressed; a report
   // already sent says so instead of going again. Its parent shows it only with a mailbox
   // (api.reportMailbox). With `ask` it is the player's own words that go (FeedbackModal.svelte): a
-  // box to write them in, and nothing to send while it is empty.
-  import { untrack } from "svelte";
+  // box to write them in, and nothing to send while it is empty. Its parent keeps the words (`note`)
+  // until they went, and hears that they are on their way or there (`busy`).
+  import { onDestroy } from "svelte";
 
   import Icon from "$components/Icon.svelte";
   import { api } from "$lib/api";
-  import { app } from "$lib/app.svelte";
+  import { app, toast } from "$lib/app.svelte";
 
-  let { game, file, ask }: { game: string; file: string; ask?: string } = $props();
+  let {
+    game,
+    file,
+    ask,
+    note = $bindable(""),
+    busy = $bindable(false),
+  }: { game: string; file: string; ask?: string; note?: string; busy?: boolean } = $props();
 
-  let note = $state("");
+  /** Closed while it was being sent: a toast says how it went. */
+  let closed = false;
+  onDestroy(() => (closed = true));
   let sending = $state(false);
   let error = $state<string | null>(null);
   /** The code this very press got back: thanked for. */
@@ -31,40 +40,43 @@
         .catch(() => (before = null));
   });
 
-  // The other kind, picked after one went: a new one to write.
-  $effect(() => {
-    if (file)
-      untrack(() => {
-        if (thanks) thanks = note = "";
-      });
-  });
-
   // The text of What is sent, read again as the note changes while it is open.
   $effect(() => {
     if (!open) return;
     const line = note;
     const what = file;
+    let live = true;
+    const show = (t: string) => {
+      if (live) text = t;
+    };
     const timer = setTimeout(() => {
       void api
         .reportPreview(game, what, line)
-        .then((t) => (text = t))
-        .catch((e: unknown) => (text = String(e)));
+        .then(show)
+        .catch((e: unknown) => {
+          show(String(e));
+        });
     }, 250);
 
     return () => {
+      live = false;
       clearTimeout(timer);
     };
   });
 
   async function send() {
-    sending = true;
+    sending = busy = true;
     error = null;
 
     try {
       thanks = await api.reportSend(game, file, note);
+      if (ask) note = "";
       app.reportsChanged++; // the other button for the same report says it went
+      if (ask && closed) toast(`Sent. Thank you! Report ${thanks}`);
     } catch (e) {
       error = e instanceof Error ? e.message : String(e);
+      busy = false;
+      if (ask && closed) toast(`Not sent. ${error}`, "error");
     } finally {
       sending = false;
     }
@@ -78,6 +90,16 @@
         >Sent. Thank you! Report <strong class="mono">{thanks}</strong></span
       >
     </p>
+    {#if ask}
+      <div class="line">
+        <button
+          onclick={() => {
+            thanks = null;
+            busy = false;
+          }}>Write another</button
+        >
+      </div>
+    {/if}
   {:else if before}
     <div class="line">
       <button disabled>
@@ -121,7 +143,9 @@
     <details ontoggle={(e) => (open = e.currentTarget.open)}>
       <summary>What is sent</summary>
       <p class="hint">
-        This text, packed, and nothing else: no saves, nothing from your disc, not your name.
+        This text, packed, and nothing else: no saves, nothing from your disc{ask
+          ? ""
+          : ", not your name"}.
       </p>
       {#if text === null}
         <p class="hint"><span class="spinner"></span>Reading the report…</p>

@@ -298,15 +298,6 @@
       {/if}
 
       <div class="end">
-        {#if mailbox}
-          <button
-            class="update feedback"
-            onclick={() => (feedback = true)}
-            title="Report a bug or suggest something"
-            aria-label="Bugs & suggestions"
-            ><Icon name="chat" size={17} /><span class="words">Bugs & suggestions</span></button
-          >
-        {/if}
         <!-- Android says it with a dot on Settings, where the update is (a pill at the rail's foot
          looked like a stray bar). -->
         {#if app.update && !onAndroid}
@@ -366,6 +357,16 @@
       </div>
     </div>
   </div>
+  <!-- Outside the row that scrolls: in sight whatever else the bar holds. -->
+  {#if mailbox}
+    <button
+      class="update feedback"
+      onclick={() => (feedback = true)}
+      title="Report a bug or suggest something"
+      aria-label="Bugs & suggestions"
+      ><Icon name="chat" size={17} /><span class="words">Bugs & suggestions</span></button
+    >
+  {/if}
   <WindowControls side="end" />
 </header>
 

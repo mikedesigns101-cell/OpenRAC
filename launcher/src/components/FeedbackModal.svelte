@@ -1,3 +1,8 @@
+<script module lang="ts">
+  /** What is written and not sent yet: closing the window does not lose it. */
+  const draft = $state({ note: "" });
+</script>
+
 <script lang="ts">
   // The header's Bugs & suggestions: what the player writes, a bug or an idea, to the same private
   // mailbox as the crash reports (SendReport.svelte, core/src/report_send.rs `WRITTEN`).
@@ -14,6 +19,7 @@
     { file: "suggestion", label: "Suggest something", ask: "What would you add or change?" },
   ] as const;
   let at = $state(0);
+  let busy = $state(false);
   const kind = $derived(KINDS[at] ?? KINDS[0]);
 </script>
 
@@ -41,10 +47,18 @@
     <div class="body">
       <div class="segmented" role="radiogroup" aria-label="What is it?">
         {#each KINDS as k, i (k.file)}
-          <button role="radio" aria-checked={at === i} onclick={() => (at = i)}>{k.label}</button>
+          <button role="radio" aria-checked={at === i} disabled={busy} onclick={() => (at = i)}
+            >{k.label}</button
+          >
         {/each}
       </div>
-      <SendReport game={COMMANDO.game} file={kind.file} ask={kind.ask} />
+      <SendReport
+        game={COMMANDO.game}
+        file={kind.file}
+        ask={kind.ask}
+        bind:note={draft.note}
+        bind:busy
+      />
     </div>
   </div>
 </div>

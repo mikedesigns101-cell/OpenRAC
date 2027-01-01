@@ -344,6 +344,8 @@ struct Limits {
 /// (buzon.js `check`), so it goes as a session whose reason says what it is.
 fn written(ask: &Ask, limits: &Limits) -> Vec<(&'static str, String)> {
     let clean = |text: &str| scrub(text, ask.who);
+    // A name in the player's own words is one they chose to give, to be answered.
+    let own = Who { home: ask.who.home.clone(), names: Vec::new() };
     let last = (ask.file == "bug").then(|| reports::list(ask.data).into_iter().next()).flatten();
     let (crash, log) = last.as_ref().map_or((None, None), |e| pair(ask.data, e));
     let version = clean(&mod_version(ask.data));
@@ -362,7 +364,7 @@ fn written(ask: &Ask, limits: &Limits) -> Vec<(&'static str, String)> {
     let summary = format!("A {} the player wrote. Launcher {}, mod {version}.\n", ask.file, ask.launcher_version);
     let mut out = vec![
         ("report.json", format!("{head:#}\n")),
-        ("note.txt", format!("{}\n", clean(&cap(ask.note.trim(), MAX_WRITTEN)))),
+        ("note.txt", format!("{}\n", scrub(&cap(ask.note.trim(), MAX_WRITTEN), &own))),
         ("summary.txt", summary),
     ];
     if let Some(text) = crash.and_then(|p| ends(&p, limits.head * 4, limits.head * 2)) {
@@ -532,7 +534,12 @@ pub fn send_once(store: &Path, url: &str, ask: &Ask) -> Result<String, String> {
     static ONE: Mutex<()> = Mutex::new(());
     let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
     if WRITTEN.contains(&ask.file) {
-        return post(url, &package(ask)?.1);
+        // No file of it to save instead, which some of the errors offer.
+        let short = |e: String| match e.find(": save ").or_else(|| e.find(" Save it")) {
+            Some(at) => e[..at].to_string(),
+            None => e,
+        };
+        return package(ask).and_then(|(_, zip)| post(url, &zip)).map_err(short);
     }
     let key = key(ask.data, ask.game, ask.file)?;
     if let Some(code) = sent_code(store, &key) {
@@ -718,8 +725,9 @@ mod tests {
         ask.file = "bug";
         let files = package(&ask).unwrap().0;
         assert_eq!(names(&ask), ["report.json", "note.txt", "summary.txt", "crash.txt", "session.log", "launcher.log"]);
-        assert_eq!(files[1].1, "It never starts.\n<user>\n");
-        assert!(files.iter().all(|(_, text)| !text.to_lowercase().contains("perez")));
+        // The name they signed with goes; the one in the logs does not.
+        assert_eq!(files[1].1, "It never starts.\nJuan Perez\n");
+        assert!(files.iter().all(|(name, text)| *name == "note.txt" || !text.to_lowercase().contains("perez")));
         ask.file = "suggestion";
         assert_eq!(names(&ask), ["report.json", "note.txt", "summary.txt", "session.log"]);
         // Nothing played yet, the setup failed: the launcher's log still goes.

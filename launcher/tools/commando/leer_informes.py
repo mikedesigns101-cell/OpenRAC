@@ -134,7 +134,8 @@ def informe(zip_path):
     version = f"mod {cabecera.get('mod', '?')} / launcher {cabecera.get('launcher', '?')}"
     # Iguales: misma versión, mismo motivo sin las direcciones y mismo sitio de la pila.
     sitio = del_mod or primero
-    clave = (version, re.sub(r"0x[0-9A-Fa-f]+", "0x?", str(motivo)), sitio) if sitio else (codigo,)
+    escrito = str(motivo).endswith("written by the player")  # el cierre que lleve es el ultimo, no su motivo
+    clave = (version, re.sub(r"0x[0-9A-Fa-f]+", "0x?", str(motivo)), sitio) if sitio and not escrito else (codigo,)
     return {
         "clave": clave,
         "codigo": codigo,
@@ -143,7 +144,7 @@ def informe(zip_path):
         "planeta": limpio(cabecera.get("planet") or "-", 30),
         "motivo": limpio(motivo, 90),
         "mod": limpio(del_mod or "-", 90),
-        "nota": limpio(ficheros.get("note.txt", ""), 2000),
+        "nota": limpio(ficheros.get("note.txt", ""), 4000),
     }
 
 
