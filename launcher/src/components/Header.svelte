@@ -15,6 +15,7 @@
   import { channelName, updateLabel, versionLabel } from "$lib/updates";
 
   import commandoIcon from "../assets/commando-icon.png";
+  import FeedbackModal from "./FeedbackModal.svelte";
   import Icon, { type IconName } from "./Icon.svelte";
   import Logo from "./Logo.svelte";
   import WindowControls from "./WindowControls.svelte";
@@ -50,6 +51,17 @@
       : []),
     { page: "settings", label: "Settings", icon: "gear" },
   ]);
+
+  /** Bugs & suggestions: shown with a mailbox to send them to, and its window open. */
+  let mailbox = $state(false);
+  let feedback = $state(false);
+  $effect(() => {
+    if (COMMANDO.on)
+      void api
+        .reportMailbox()
+        .then((there) => (mailbox = there))
+        .catch(() => (mailbox = false));
+  });
 
   const running = $derived(runningJob());
   const pending = $derived(pendingJobs());
@@ -286,6 +298,15 @@
       {/if}
 
       <div class="end">
+        {#if mailbox}
+          <button
+            class="update feedback"
+            onclick={() => (feedback = true)}
+            title="Report a bug or suggest something"
+            aria-label="Bugs & suggestions"
+            ><Icon name="chat" size={17} /><span class="words">Bugs & suggestions</span></button
+          >
+        {/if}
         <!-- Android says it with a dot on Settings, where the update is (a pill at the rail's foot
          looked like a stray bar). -->
         {#if app.update && !onAndroid}
@@ -347,6 +368,8 @@
   </div>
   <WindowControls side="end" />
 </header>
+
+{#if feedback}<FeedbackModal onclose={() => (feedback = false)} />{/if}
 
 <style>
   .site-header {
@@ -811,6 +834,22 @@
      scrolls when it does not fit (.strip). */
   @media (max-width: 1240px) {
     .preview {
+      display: none;
+    }
+  }
+
+  /* Bugs & suggestions: its words while they fit, and its icon always. */
+  .feedback {
+    flex: none;
+    white-space: nowrap;
+  }
+
+  @media (max-width: 1100px) {
+    .feedback {
+      padding: 4px 8px;
+    }
+
+    .feedback .words {
       display: none;
     }
   }

@@ -4461,7 +4461,9 @@ export async function mockCall(
         return Promise.reject(
           new Error("Could not reach us. Check your internet connection and try again."),
         );
-      mockSent.set(String(args.file), "ABCD-1234");
+      // What the player writes (Bugs & suggestions) never went before.
+      if (!["bug", "suggestion"].includes(String(args.file)))
+        mockSent.set(String(args.file), "ABCD-1234");
 
       return delay("ABCD-1234");
     case "report_text":

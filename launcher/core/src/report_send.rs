@@ -2,6 +2,7 @@
 //! (launcher/tools/commando/buzon). [`package`] is what goes, and the same list is what the page
 //! shows under "What is sent" ([`preview`]); [`send_once`] posts it. Nothing here runs unless the
 //! player presses the button, and nothing names the player or the computer ([`scrub`]).
+//! What the player writes in Bugs & suggestions goes the same way, as a file of [`WRITTEN`].
 
 use std::io::{Cursor, Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
@@ -22,6 +23,13 @@ pub const MAX_ZIP: usize = 1_000_000;
 
 /// The player's line about what they were doing.
 pub const MAX_NOTE: usize = 500;
+
+/// In place of a report's file: the player's own words, with the latest game's logs for a bug
+/// and none for a suggestion. Each goes as new, and needs no game played before.
+pub const WRITTEN: [&str; 2] = ["bug", "suggestion"];
+
+/// The most the player writes there.
+pub const MAX_WRITTEN: usize = 2000;
 
 /// Where reports go, or None: no mailbox yet, or a system without `curl`.
 pub fn mailbox_url() -> Option<String> {
@@ -332,7 +340,48 @@ struct Limits {
     launcher: u64,
 }
 
+/// The files of a [`WRITTEN`] one. The mailbox takes the kinds and names of a crash report alone
+/// (buzon.js `check`), so it goes as a session whose reason says what it is.
+fn written(ask: &Ask, limits: &Limits) -> Vec<(&'static str, String)> {
+    let clean = |text: &str| scrub(text, ask.who);
+    let last = (ask.file == "bug").then(|| reports::list(ask.data).into_iter().next()).flatten();
+    let (crash, log) = last.as_ref().map_or((None, None), |e| pair(ask.data, e));
+    let version = clean(&mod_version(ask.data));
+    let head = serde_json::json!({
+        "format": "openrac-commando-report",
+        "v": 1,
+        "kind": "session",
+        "launcher": cap(ask.launcher_version, 40),
+        "mod": cap(&version, 40),
+        "game": cap(ask.game, 16),
+        "planet": last.as_ref().and_then(|e| e.planet.as_deref()).map(|p| cap(p, 60)),
+        "level": last.as_ref().and_then(|e| e.level),
+        "reason": format!("{}, written by the player", ask.file),
+        "when": crate::discord::now_sec(),
+    });
+    let summary = format!("A {} the player wrote. Launcher {}, mod {version}.\n", ask.file, ask.launcher_version);
+    let mut out = vec![
+        ("report.json", format!("{head:#}\n")),
+        ("note.txt", format!("{}\n", clean(&cap(ask.note.trim(), MAX_WRITTEN)))),
+        ("summary.txt", summary),
+    ];
+    if let Some(text) = crash.and_then(|p| ends(&p, limits.head * 4, limits.head * 2)) {
+        out.push(("crash.txt", clean(&text)));
+    }
+    let text = log.and_then(|p| ends(&p, limits.head, limits.tail));
+    out.push(("session.log", text.map_or_else(|| "(no game log goes with it)\n".into(), |t| clean(&t))));
+    if ask.file == "bug" {
+        if let Some(text) = ask.launcher_log.and_then(|p| ends(p, 0, limits.launcher)) {
+            out.push(("launcher.log", clean(&text)));
+        }
+    }
+    out
+}
+
 fn files(ask: &Ask, limits: &Limits) -> Result<Vec<(&'static str, String)>, String> {
+    if WRITTEN.contains(&ask.file) {
+        return Ok(written(ask, limits));
+    }
     let entry = entry_of(ask.data, ask.file)?;
     let (crash, log) = pair(ask.data, &entry);
     let clean = |text: &str| scrub(text, ask.who);
@@ -482,6 +531,9 @@ fn post(url: &str, zip: &[u8]) -> Result<String, String> {
 pub fn send_once(store: &Path, url: &str, ask: &Ask) -> Result<String, String> {
     static ONE: Mutex<()> = Mutex::new(());
     let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
+    if WRITTEN.contains(&ask.file) {
+        return post(url, &package(ask)?.1);
+    }
     let key = key(ask.data, ask.game, ask.file)?;
     if let Some(code) = sent_code(store, &key) {
         return Ok(code);
@@ -653,6 +705,34 @@ mod tests {
             key(dir.path(), "rac2", ask.file).unwrap(),
             key(dir.path(), "rac2", "openrac-rac2-ntsc.log").unwrap()
         );
+    }
+
+    #[test]
+    fn what_the_player_writes_goes_with_or_without_a_game() {
+        let dir = data_with_leaks();
+        let launcher = dir.path().join("launcher.log");
+        let store = dir.path().join("sent-reports.json");
+        let who = who();
+        let mut ask = ask(dir.path(), &launcher, &who, " It never starts.\nJuan Perez ");
+        let names = |ask: &Ask| package(ask).unwrap().0.into_iter().map(|f| f.0).collect::<Vec<_>>();
+        ask.file = "bug";
+        let files = package(&ask).unwrap().0;
+        assert_eq!(names(&ask), ["report.json", "note.txt", "summary.txt", "crash.txt", "session.log", "launcher.log"]);
+        assert_eq!(files[1].1, "It never starts.\n<user>\n");
+        assert!(files.iter().all(|(_, text)| !text.to_lowercase().contains("perez")));
+        ask.file = "suggestion";
+        assert_eq!(names(&ask), ["report.json", "note.txt", "summary.txt", "session.log"]);
+        // Nothing played yet, the setup failed: the launcher's log still goes.
+        let empty = tempfile::tempdir().unwrap();
+        ask.data = empty.path();
+        ask.file = "bug";
+        assert_eq!(names(&ask), ["report.json", "note.txt", "summary.txt", "session.log", "launcher.log"]);
+        // Two are two, not one sent before.
+        let (url, count) =
+            server("HTTP/1.1 200 OK\r\nContent-Length: 20\r\nConnection: close\r\n\r\n{\"code\":\"ABCD-1234\"}");
+        assert_eq!(send_once(&store, &url, &ask).unwrap(), "ABCD-1234");
+        assert_eq!(send_once(&store, &url, &ask).unwrap(), "ABCD-1234");
+        assert_eq!(count.load(Ordering::SeqCst), 2);
     }
 
     #[test]

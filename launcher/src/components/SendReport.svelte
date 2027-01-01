@@ -3,12 +3,15 @@
   // (core/src/report_send.rs), with an optional line about what the player was doing and, under
   // "What is sent", the very text that goes. Nothing is sent until the button is pressed; a report
   // already sent says so instead of going again. Its parent shows it only with a mailbox
-  // (api.reportMailbox).
+  // (api.reportMailbox). With `ask` it is the player's own words that go (FeedbackModal.svelte): a
+  // box to write them in, and nothing to send while it is empty.
+  import { untrack } from "svelte";
+
   import Icon from "$components/Icon.svelte";
   import { api } from "$lib/api";
   import { app } from "$lib/app.svelte";
 
-  let { game, file }: { game: string; file: string } = $props();
+  let { game, file, ask }: { game: string; file: string; ask?: string } = $props();
 
   let note = $state("");
   let sending = $state(false);
@@ -28,13 +31,22 @@
         .catch(() => (before = null));
   });
 
+  // The other kind, picked after one went: a new one to write.
+  $effect(() => {
+    if (file)
+      untrack(() => {
+        if (thanks) thanks = note = "";
+      });
+  });
+
   // The text of What is sent, read again as the note changes while it is open.
   $effect(() => {
     if (!open) return;
     const line = note;
+    const what = file;
     const timer = setTimeout(() => {
       void api
-        .reportPreview(game, file, line)
+        .reportPreview(game, what, line)
         .then((t) => (text = t))
         .catch((e: unknown) => (text = String(e)));
     }, 250);
@@ -74,21 +86,36 @@
       <span class="code">Report <strong class="mono">{before}</strong></span>
     </div>
   {:else}
+    {#if ask}
+      <textarea
+        rows="6"
+        maxlength="2000"
+        bind:value={note}
+        disabled={sending}
+        aria-label={ask}
+        placeholder={`${ask} Add your Discord name if you would like an answer.`}></textarea>
+    {/if}
     <div class="line">
-      <button class="primary" onclick={() => void send()} disabled={sending}>
+      <button
+        class="primary"
+        onclick={() => void send()}
+        disabled={sending || (!!ask && !note.trim())}
+      >
         {#if sending}<span class="spinner"></span>Sending…{:else}<Icon
             name="upload"
             size={16}
-          />{error ? "Try again" : "Send report"}{/if}
+          />{error ? "Try again" : ask ? "Send" : "Send report"}{/if}
       </button>
-      <input
-        type="text"
-        maxlength="500"
-        bind:value={note}
-        disabled={sending}
-        aria-label="What were you doing? (optional)"
-        placeholder="What were you doing? (optional)"
-      />
+      {#if !ask}
+        <input
+          type="text"
+          maxlength="500"
+          bind:value={note}
+          disabled={sending}
+          aria-label="What were you doing? (optional)"
+          placeholder="What were you doing? (optional)"
+        />
+      {/if}
     </div>
     {#if error}<p class="error" role="alert">{error}</p>{/if}
     <details ontoggle={(e) => (open = e.currentTarget.open)}>
@@ -127,6 +154,12 @@
     min-width: 0;
     max-width: 460px;
     padding: 9px 12px;
+  }
+
+  textarea {
+    width: 100%;
+    padding: 10px 12px;
+    resize: vertical;
   }
 
   .done {

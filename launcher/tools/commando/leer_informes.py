@@ -143,7 +143,7 @@ def informe(zip_path):
         "planeta": limpio(cabecera.get("planet") or "-", 30),
         "motivo": limpio(motivo, 90),
         "mod": limpio(del_mod or "-", 90),
-        "nota": limpio(ficheros.get("note.txt", ""), 200),
+        "nota": limpio(ficheros.get("note.txt", ""), 2000),
     }
 
 
