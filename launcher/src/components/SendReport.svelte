@@ -24,7 +24,7 @@
   let closed = false;
   onDestroy(() => {
     closed = true;
-    if (!sending) busy = false;
+    if (thanks) busy = false;
   });
   let sending = $state(false);
   let error = $state<string | null>(null);
