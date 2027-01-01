@@ -127,7 +127,8 @@ struct State {
 
 /// What every job gets in its environment: unbuffered, UTF-8 Python output, no `__pycache__`
 /// (an installed launcher's copy is inside its own bundle: the macOS app in /Applications, the
-/// AppImage, /usr/lib for a package), and the checkout, for tools that want it.
+/// AppImage, /usr/lib for a package), and the checkout, for tools that want it. Nothing of another Python of
+/// the player's reaches the one the launcher carries: its home, its paths and the player's own packages do not.
 pub(crate) fn environment(cmd: &mut Command, root: Option<&std::path::Path>) {
     // An AppImage's own environment (the AppRun's PYTHONHOME, its paths, its
     // libraries) would follow the job: a Python told that its home is the
@@ -139,6 +140,7 @@ pub(crate) fn environment(cmd: &mut Command, root: Option<&std::path::Path>) {
 /// [`environment`] for an AppImage mounted at `appdir` (`None`: not from one).
 fn environment_with(cmd: &mut Command, root: Option<&std::path::Path>, appdir: Option<&std::path::Path>) {
     cmd.env("PYTHONUNBUFFERED", "1").env("PYTHONIOENCODING", "utf-8").env("PYTHONDONTWRITEBYTECODE", "1");
+    cmd.env_remove("PYTHONHOME").env_remove("PYTHONPATH").env("PYTHONNOUSERSITE", "1");
     if let Some(root) = root {
         cmd.env("OPENRAC_ROOT", root);
     }
