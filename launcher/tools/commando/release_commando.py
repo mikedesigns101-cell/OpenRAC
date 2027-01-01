@@ -198,6 +198,31 @@ def clean(paths, proyecto: Path) -> bool:
     return not found
 
 
+def build_as_a_player(a, copy: Path, work: Path) -> bool:
+    """The mod's models built by the installer's OWN Python and builder, with nothing else of this PC in
+    reach, from a player's set-up game: every one must come out. 0.3.3 went out with a recipe that needed
+    scipy, which this PC's Python has and the one players get does not, and the game started for nobody."""
+    data = a.datos_jugador
+    mod = work / "mod"
+    (work / "builder_log").mkdir(parents=True, exist_ok=True)
+    shutil.copytree(copy / "mods" / "commando-protocol", mod, dirs_exist_ok=True)
+    root = os.environ["SYSTEMROOT"]
+    env = {"SYSTEMROOT": root, "PATH": os.pathsep.join([str(Path(root) / "System32"), root]), "TEMP": str(work),
+           "TMP": str(work)}
+    with open(work / "salida.txt", "w", encoding="utf-8") as said:
+        r = subprocess.run([str(copy / "python" / "python.exe"), "-X", "utf8", "-B", str(copy / "builder" / "construir.py"),
+                            "--datos", str(data / "port" / "ntsc"), "--extractor", str(copy / "extractor"),
+                            "--mod", str(mod), "--registro", str(work / "builder_log"),
+                            "--datos-rac3", str(data / "port" / "rac3" / "ntsc"),
+                            "--datos-dl", str(data / "port" / "dl" / "ntsc"), "--iso-dl", str(a.iso_dl)],
+                           cwd=copy, env=env, stdout=said, stderr=subprocess.STDOUT)
+    lines = (work / "salida.txt").read_text(encoding="utf-8").splitlines()
+    print("7. as a player:", next((x for x in reversed(lines) if x.startswith("built ")), lines[-1:]), flush=True)
+    if r.returncode:
+        print(f"7. BAD: the installer's own builder ends with {r.returncode}: {work / 'salida.txt'}")
+    return r.returncode == 0
+
+
 def look_inside(a, wt: Path, setup: Path, exe_dir: Path, main_commit: str, proyecto: Path, out: Path) -> bool:
     """The installer taken apart: what a player gets."""
     if not SIETE.is_file():
@@ -246,6 +271,12 @@ def main() -> int:
                     default=Path(os.environ.get("LOCALAPPDATA", "")) / "Python" / "pythoncore-3.14-64" / "python.exe",
                     help="a Windows Python with Pillow (the mod's effects) and numpy 2.5.4 / Pillow 12.3.0")
     ap.add_argument("--salida", type=Path)
+    ap.add_argument("--datos-jugador", type=Path, required=True,
+                    help="a set-up game's data folder (<game folder>/active/rac2/data; only read): the installer's "
+                         "own builder is run on it")
+    ap.add_argument("--iso-dl", type=Path, required=True, help="the Deadlocked image that builder reads")
+    ap.add_argument("--obra-jugador", type=Path, required=True,
+                    help="where it builds; kept between releases, so only what changed is built again")
     ap.add_argument("--notas", default="", help="latest.json's notes (default: the notes' 'New in this build')")
     ap.add_argument("--ensayo", action="store_true",
                     help="a rehearsal: unfilled notes and uncommitted changes pass, and RELEASE.txt says so")
@@ -283,6 +314,10 @@ def main() -> int:
     dirty = git(FORK, "status", "--porcelain", "--untracked-files=no")
     if dirty:
         (warnings if a.ensayo else problems).append(f"uncommitted changes in {FORK}:\n{dirty}")
+    for p in (a.datos_jugador / "port" / "ntsc", a.datos_jugador / "port" / "rac3" / "ntsc",
+              a.datos_jugador / "port" / "dl" / "ntsc", a.iso_dl):
+        if not p.exists():
+            problems.append(f"the installer could not be tried as a player has it: no {p}")
     if not a.clave.is_file():
         problems.append(f"no key at {a.clave}")
     for w in warnings:
@@ -358,6 +393,7 @@ def main() -> int:
         f"game {exe_commit} ({exe_dir.name})\nsetup: {setup.name} {setup.stat().st_size} bytes, sha256 {digest}\n",
         encoding="utf-8")
     ok = look_inside(a, wt, setup, exe_dir, main_commit, proyecto, salida)
+    ok &= build_as_a_player(a, wt / "build" / "instalador-extraido" / "openrac", a.obra_jugador.resolve())
     if not a.conservar:
         remove_worktree(proyecto, wt)
     print("done:" if ok else "NOT CLEAN, do not publish:", salida, flush=True)

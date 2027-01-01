@@ -252,17 +252,6 @@ RAC3_STAMP = "levels-21.json"
 DL_STAMP = f"{DL_DATA}/armaduras.json"
 
 
-def armour_destinations(builder: Path) -> list[str]:
-    """The folders the builder's armour recipes (recetas/armadura_*_piezas.json) build the pieces
-    into, relative to the mod: Play does not start without them."""
-    found = []
-    for recipe in sorted((builder / "recetas").glob("armadura_*_piezas.json")):
-        found.append(json.loads(recipe.read_text(encoding="utf-8"))["destino"])
-    if not found:
-        sys.exit(f"{builder}/recetas has no armadura_*_piezas.json: the mod's armour pieces would not be checked")
-    return found
-
-
 # Deadlocked's image, which two steps read: its armours (mod-dl) and, from the model builder, the DreadZone
 # pieces of the weapon forms. Both wait for it with the same words.
 DL_IMAGE_NEED = {"path": "{disc_dl}", "from": "your Deadlocked disc image"}
@@ -350,13 +339,13 @@ def restamp(actions: dict, extractor: Path) -> dict:
 
 def player_actions(android: bool = False, android_games: set[str] | None = None,
                    only: list[str] | None = None, mod_models: str | None = None,
-                   parts: dict[str, str] | None = None, pieces: list[str] | None = None) -> dict:
+                   parts: dict[str, str] | None = None) -> dict:
     """launcher/actions.json cut down to what works from a carried copy. ANDROID_GAMES: the
     games an APK carries (rac1-pal, ...); a Play for any other is not Android's there. ONLY: the
     versions kept (all when None). MOD_MODELS: a mod's id, whose model builder's step
     (mod_models_action) each kept version gets after its levels, after the steps that read the player's
-    Up Your Arsenal and Deadlocked discs (mod_disc_actions); PIECES: the armour folders (armour_destinations)
-    Play needs in the mod, with those discs' data. PARTS: by port game, what the
+    Up Your Arsenal and Deadlocked discs (mod_disc_actions); Play then waits for
+    those discs' data and the builder's list. PARTS: by port game, what the
     part the copy builds from the player's disc is built from (part_tag)."""
     source = json.loads((ROOT / "launcher/actions.json").read_text())
     out = {key: value for key, value in source.items() if key not in ("repository", "versions")}
@@ -427,13 +416,14 @@ def player_actions(android: bool = False, android_games: set[str] | None = None,
                     # screenshot) has a place there, and the copy has no folder for each version.
                     action["cwd"] = "{data}"
                     if mod_models and action["id"] == "play":
-                        # No Play without the discs' data and the armour pieces built from it.
+                        # No Play without the discs' data and the builder's own list, which it leaves last, also
+                        # when a model failed: that one is the game's own, and never keeps the game from starting.
                         action["needs"] = action["needs"] + [
                             {"path": f"{RAC3_DATA}/{RAC3_STAMP}", "from": "your Up Your Arsenal disc (read)"},
                             {"path": DL_STAMP, "from": "your Deadlocked disc (read)"},
-                        ] + [{"path": f"{{data}}/plugins/{mod_models}/{piece}",
-                              "from": f"the mod's armour pieces ({piece}: Build the mod's models)"}
-                             for piece in pieces or []]
+                            {"path": f"{{data}}/plugins/{mod_models}/modelos_construidos.json",
+                             "from": "the mod's models (Build the mod's models)"},
+                        ]
                 action.pop("todo", None)
             kept.append(action)
             if mod_models and action["id"] == "port-levels":
@@ -705,8 +695,7 @@ def main() -> int:
     mod_id = copy_mod(args.mod, out) if args.mod else None
     if args.builder:
         copy_builder(args.builder, out / "builder")
-    actions = player_actions(args.android, android_games, only, mod_id if args.builder else None, parts,
-                             armour_destinations(out / "builder") if args.builder else None)
+    actions = player_actions(args.android, android_games, only, mod_id if args.builder else None, parts)
     if args.extractor:
         actions = restamp(actions, args.extractor)
     (out / "launcher/actions.json").write_text(json.dumps(actions, indent=2) + "\n")

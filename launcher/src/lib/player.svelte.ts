@@ -681,8 +681,11 @@ export async function prepare(v: VersionView): Promise<boolean> {
   }
 
   await prepareCommando(v);
+  const start = action(freshVersion(v), "play");
 
-  return !!action(freshVersion(v), "play")?.runnable;
+  if (!start?.runnable) sayNotReady(start);
+
+  return !!start?.runnable;
 }
 
 /**
@@ -773,19 +776,29 @@ async function prepareCommando(v: VersionView): Promise<void> {
   if (!(await runChain(scope, [models]))) {
     if (!failedItself(MOD_MODELS)) return;
     modelsFailed.add(v.key);
+    await refresh();
+    // A model that failed never keeps the game from starting: it is the game's own (the builder leaves
+    // its list all the same, which is what Play waits for). Without the list, nothing was built.
     toast(
-      "The model builder failed: the mod needs its armour pieces. Activity has the builder's log.",
+      action(freshVersion(v), MOD_MODELS)?.done
+        ? "Some of the mod's models could not be built, so the game uses its own for those. You can play; Activity has the log."
+        : "The mod's models could not be built. Press the button to try again; Activity has the log.",
       "error",
     );
   }
 
   await refresh();
-  const play = action(freshVersion(v), "play");
+}
 
-  // The armour pieces (armaduras/*_piezas) must be in the mod's folder: Play's `needs` names each.
-  if (play && !play.runnable && play.blockers.length) {
-    toast("The mod's armour pieces are missing: " + play.blockers.join(", "), "error");
-  }
+/** Play was asked for and cannot start: what it waits for is said, so that a press never does nothing
+ *  without a word. */
+function sayNotReady(start: ActionView | null): void {
+  const needs = start?.blockers.map((b) => b.replace(/^needs /, "")).join(", ");
+
+  toast(
+    needs ? `The game is not ready: it needs ${needs}.` : "The game is not ready yet.",
+    "error",
+  );
 }
 
 /**
@@ -934,7 +947,11 @@ async function play(v: VersionView): Promise<void> {
   const fresh = freshVersion(v);
   const start = action(fresh, "play");
 
-  if (!start?.runnable) return;
+  if (!start?.runnable) {
+    sayNotReady(start);
+
+    return;
+  }
 
   // Mods load: they are brought up to date first (lib/modAutoUpdate), never holding Play long.
   // (Not OpenRAC: Commando's: its one mod comes with it, and no mod index is asked.)

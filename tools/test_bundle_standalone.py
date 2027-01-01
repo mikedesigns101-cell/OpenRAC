@@ -601,14 +601,15 @@ class Commando(unittest.TestCase):
         dl = actions["versions"]["rac2/ntsc"][ids.index("mod-dl")]
         self.assertIn("{disc_dl}", dl["args"])
         self.assertEqual(dl["makes"], "{data}/port/dl/ntsc/armaduras.json")
-        # No Play without the discs' data and the armour pieces.
-        pieces = ["armaduras/commando_piezas", "armaduras/gladiador_piezas"]
-        with_pieces = bundle.player_actions(only=["rac2/ntsc"], mod_models="commando-protocol", pieces=pieces)
-        play = next(a for a in with_pieces["versions"]["rac2/ntsc"] if a["id"] == "play")
+        # No Play without the discs' data and the builder's list; no single model of it is waited for (0.3.3:
+        # one suit that failed kept the game from starting for everyone).
+        play = next(a for a in actions["versions"]["rac2/ntsc"] if a["id"] == "play")
         needed = [n["path"] for n in play["needs"]]
         for path in ("{data}/port/rac3/ntsc/" + bundle.RAC3_STAMP, "{data}/port/dl/ntsc/armaduras.json",
-                     *(f"{{data}}/plugins/commando-protocol/{p}" for p in pieces)):
+                     "{data}/plugins/commando-protocol/modelos_construidos.json"):
             self.assertIn(path, needed)
+        self.assertEqual([p for p in needed if "plugins/" in p],
+                         ["{data}/plugins/commando-protocol/modelos_construidos.json"])
         # Without a builder, no step for it.
         plain = bundle.player_actions(only=["rac2/ntsc"])
         self.assertNotIn("mod-models", [a["id"] for a in plain["versions"]["rac2/ntsc"]])
